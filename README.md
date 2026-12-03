@@ -23,7 +23,7 @@
 | 績效 | 未實現損益、年化 ROC（依擔保金／成本）、時間加權報酬與基準比較 |
 | 選擇權工具 | Black–Scholes 定價、隱含波動率、Greeks、賣方風險條、到期日曆 |
 | 提醒 | 美日休市前一週提示、持倉的財報日（7 天前、1 天前） |
-| 股息 | 依除息日持股計算，在發放日入帳；稅率與發放日可手動調整 |
+| 股息 | 依除息日持股計算，在發放日入帳；發放日依序取 Nasdaq、Massive（選用）、Yahoo，都沒有時估算；稅率與發放日可手動調整 |
 | AI（選用） | 用 Claude 或 ChatGPT 查財報日、讀 SEC 財報寫分析；ChatGPT 會先檢查每日免費額度 |
 
 ## 本機開發
@@ -84,6 +84,7 @@ pnpm build
 | `OPENAI_MODEL` | Variable | 設定卡片沒指定時使用的 ChatGPT 模型 |
 | `ANTHROPIC_API_KEY` | Secret | Claude |
 | `SEC_CONTACT` | Variable | 向 SEC EDGAR 請求時放在 User-Agent 的聯絡 Email（SEC 規定） |
+| `MASSIVE_API_KEY` | Secret | Massive（舊名 Polygon.io）的 API 金鑰，免費方案即可；用來查 NYSE 股票與 ETF 的股息發放日（Nasdaq 只有 Nasdaq 掛牌的股票）。沒設定時改用 Yahoo 的下一次發放日或估算 |
 
 **新增 Secret 後要重新部署一次**，新的版本才讀得到。
 

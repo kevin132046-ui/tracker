@@ -36,6 +36,8 @@ export type MarketRegimePayload = {
   futuresPrev: FuturesCurve | null;
   updatedAt: string;
   errors: string[];
+  /** 'fred': Yahoo couldn't be read for VIX or VIX3M, so FRED's daily closes stand in (closes only, a day behind). */
+  fallback?: 'fred' | null;
 };
 
 export type RegimeId = 0 | 1 | 2 | 3 | 4 | 5;
@@ -115,6 +117,33 @@ export function parseYahooIndexChart(symbol: IndexSymbol, payload: unknown): { q
   const sameDay = closes.find((row) => row.date === day);
   const official = clock >= sessionClose && sameDay ? sameDay.close : round(price, 2);
   return { quote: { symbol, price: official, prevClose: before.at(-1)?.close ?? null, time }, closes };
+}
+
+/**
+ * FRED's CSV of Cboe's daily closes (`fredgraph.csv?id=VIXCLS,VXVCLS`): VIXCLS is VIX, VXVCLS is VIX3M.
+ * Days without a value (blank or ".") are skipped; FRED lists some days for one series only.
+ */
+export function parseFredCsv(text: string, limit = 260): { VIX: DailyClose[]; VIX3M: DailyClose[] } {
+  const [header = '', ...rows] = text.trim().split(/\r?\n/);
+  const columns = header.split(',').map((cell) => cell.trim());
+  const at = { VIX: columns.indexOf('VIXCLS'), VIX3M: columns.indexOf('VXVCLS') };
+  const series = { VIX: [] as DailyClose[], VIX3M: [] as DailyClose[] };
+  for (const row of rows) {
+    const cells = row.split(',').map((cell) => cell.trim());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cells[0] ?? '')) continue;
+    for (const symbol of ['VIX', 'VIX3M'] as const) {
+      const value = at[symbol] > 0 ? Number(cells[at[symbol]]) : NaN;
+      if (cells[at[symbol]] && Number.isFinite(value) && value > 0) series[symbol].push({ date: cells[0], close: round(value, 2) });
+    }
+  }
+  const tail = (list: DailyClose[]) => list.sort((a, b) => a.date.localeCompare(b.date)).slice(-limit);
+  return { VIX: tail(series.VIX), VIX3M: tail(series.VIX3M) };
+}
+
+/** An index read from FRED's closes alone: the last close is the reading, timed at the 16:15 close (never intraday). */
+export function closesReading(symbol: IndexSymbol, closes: readonly DailyClose[]): { quote: IndexQuote | null; closes: DailyClose[] } {
+  const last = closes.at(-1);
+  return { quote: last ? { symbol, price: last.close, prevClose: closes.at(-2)?.close ?? null, time: `${last.date}T${sessionClose}:00` } : null, closes: [...closes] };
 }
 
 const monthlySymbol = /^VX\/[FGHJKMNQUVXZ]\d$/;

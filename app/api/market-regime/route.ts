@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { FuturesCurve, IndexQuote, IndexSymbol, MarketRegimePayload } from '@/lib/market-regime';
-import { easternDate, indexSymbols, isIntraday, mergeRatioHistory, parseSettlementCsv, parseYahooIndexChart, weekdaysBack } from '@/lib/market-regime';
+import { closesReading, easternDate, indexSymbols, isIntraday, mergeRatioHistory, parseFredCsv, parseSettlementCsv, parseYahooIndexChart, weekdaysBack } from '@/lib/market-regime';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,15 +8,20 @@ export const dynamic = 'force-dynamic';
  * 市場定調: Cboe's indices VIX9D … VIX1Y from Yahoo Finance's daily charts (the latest reading, and a
  * year of daily VIX and VIX3M closes for the ratio's history), and Cboe's VX futures daily settlements
  * (the latest day and the one before). Cboe's own quote and history files (cdn-api.cboe.com) were
- * found closed to other sites on 2026-12-03, so they aren't used. Cached in memory per isolate like the
- * benchmarks route; a failed source leaves its part empty and is listed in errors.
+ * found closed to other sites on 2026-12-03, so they aren't used. When Yahoo can't be read for VIX or
+ * VIX3M, FRED's copy of Cboe's daily closes (VIXCLS, VXVCLS) stands in for them: closes only, usually
+ * a day behind, flagged as `fallback: 'fred'`. Cached in memory per isolate like the benchmarks route;
+ * a failed source leaves its part empty and is listed in errors.
  */
 const yahooHosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
 const historySymbols: ReadonlySet<IndexSymbol> = new Set(['VIX', 'VIX3M']);
 const settlementUrl = (date: string) => `https://www.cboe.com/us/futures/market_statistics/settlement/csv?dt=${date}`;
+/** FRED's graph CSV, each series starting about 13 months back (`cosd` takes one date per series). */
+const fredUrl = (start: string) => `https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS,VXVCLS&cosd=${start},${start}`;
 const requestHeaders = { 'User-Agent': 'Mozilla/5.0 OptionFlow/1.0' };
 const timeoutMs = 6_000;
 const quoteFreshMs = 60_000;
+const fredFreshMs = 60 * 60_000;
 const settledFreshMs = 12 * 60 * 60_000;
 const pendingFreshMs = 15 * 60_000;
 
@@ -65,6 +70,15 @@ async function fetchChart(symbol: IndexSymbol) {
 
 const chart = (symbol: IndexSymbol, force: boolean) => cached(`chart:${symbol}`, () => fetchChart(symbol), () => quoteFreshMs, force);
 
+/** VIX and VIX3M daily closes from FRED, only fetched when Yahoo fails. */
+const fredCloses = (today: string) => cached('fred', async () => {
+  const start = new Date(`${today}T12:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 400);
+  const series = parseFredCsv(await fetchText(fredUrl(start.toISOString().slice(0, 10)), 'text/csv'));
+  if (!series.VIX.length || !series.VIX3M.length) throw new Error('FRED has no VIX or VIX3M closes.');
+  return series;
+}, () => fredFreshMs);
+
 /** One day's VX settlements; a day without them (not published yet, weekend, holiday) is rechecked later. */
 const settlement = (date: string) => cached(`vx:${date}`, async () => parseSettlementCsv(await fetchText(settlementUrl(date), 'text/csv')), (points) => points.length ? settledFreshMs : pendingFreshMs);
 
@@ -93,6 +107,10 @@ export async function GET(request: Request) {
     const result = chartResults[index];
     return result.status === 'fulfilled' ? [[symbol, result.value] as const] : [];
   }));
+  // Yahoo couldn't give VIX or VIX3M with its closes: FRED's closes take their place.
+  const short = (['VIX', 'VIX3M'] as const).filter((symbol) => !charts.get(symbol)?.closes.length);
+  const fred = short.length ? await fredCloses(today).catch(() => null) : null;
+  if (fred) for (const symbol of short) charts.set(symbol, closesReading(symbol, fred[symbol]));
   const quotes: IndexQuote[] = indexSymbols.flatMap((symbol) => charts.get(symbol)?.quote ?? []);
   const vixHistory = charts.get('VIX')?.closes ?? [];
   const vix3mHistory = charts.get('VIX3M')?.closes ?? [];
@@ -117,6 +135,7 @@ export async function GET(request: Request) {
     futuresPrev: curves?.[1] ?? null,
     updatedAt: new Date().toISOString(),
     errors,
+    fallback: fred ? 'fred' : null,
   };
   return NextResponse.json(payload, { headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=600' } });
 }

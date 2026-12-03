@@ -269,7 +269,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
       <p className="wafu-regime-lede">用它定調風險和倉位，不能當唯一的買賣觸發條件。</p>
     </div>
     <div className="wafu-regime-tags">
-      {data?.asOf && <span className="wafu-regime-tag is-mono">{`${shortDate(data.asOf)} ${data.intraday ? '盤中 · 延遲約 15 分鐘' : '收盤'} · Yahoo Finance`}</span>}
+      {data?.asOf && <span className="wafu-regime-tag is-mono">{`${shortDate(data.asOf)} ${data.intraday ? '盤中 · 延遲約 15 分鐘' : '收盤'} · ${data.fallback === 'fred' ? 'FRED（Yahoo 暫時讀不到）' : 'Yahoo Finance'}`}</span>}
       <span className="wafu-regime-tag">比率 = VIX ÷ VIX3M</span>
     </div>
   </div>;
@@ -359,6 +359,6 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
 
     <Fundamentals active={seen} />
 
-    <p className="wafu-regime-note is-foot">資料：Cboe 編製的 VIX 各期限指數，經 Yahoo Finance 的延遲報價（約 15 分鐘）與每日收盤；VX 期貨用 Cboe 的每日結算。只是定調參考，不是買賣建議。</p>
+    <p className="wafu-regime-note is-foot">資料：Cboe 編製的 VIX 各期限指數，經 Yahoo Finance 的延遲報價（約 15 分鐘）與每日收盤，Yahoo 讀不到時 VIX 與 VIX3M 改用 FRED 的每日收盤；VX 期貨用 Cboe 的每日結算。只是定調參考，不是買賣建議。</p>
   </article>;
 }

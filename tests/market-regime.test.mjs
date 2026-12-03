@@ -1,7 +1,7 @@
 // Run with `pnpm test`. Made-up index levels and a made-up report sentence set only.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { classifyRegime, easternDateTime, eventRatio, frontSpread, gaugePosition, isIntraday, mergeRatioHistory, parseSettlementCsv, parseYahooIndexChart, ratioZone, weekdaysBack } from '@/lib/market-regime';
+import { classifyRegime, closesReading, easternDateTime, eventRatio, frontSpread, gaugePosition, isIntraday, mergeRatioHistory, parseFredCsv, parseSettlementCsv, parseYahooIndexChart, ratioZone, weekdaysBack } from '@/lib/market-regime';
 import { hasInsight, parseEarningsInsight, reportDate } from '@/lib/earnings-insight';
 
 /** A ratio history from [vix, vix3m] pairs on consecutive weekdays (oldest first). */
@@ -54,6 +54,25 @@ describe('index charts and futures files', () => {
     assert.deepEqual(parseYahooIndexChart('VIX', null), { quote: null, closes: [] });
     assert.equal(parseYahooIndexChart('VIX', chartOf(bars, 0, at('2026-03-04T15:05:00Z'))).quote, null);
     assert.equal(parseYahooIndexChart('VIX', { chart: { result: [] } }).quote, null);
+  });
+
+  test('FRED closes: VIXCLS and VXVCLS by date, blanks and dots skipped', () => {
+    const csv = ['observation_date,VIXCLS,VXVCLS', '2026-11-25,21.1,22.4', '2026-11-26,22.8,', '2026-11-27,20.3,21.9', '2026-11-30,.,21.5', ''].join('\n');
+    const series = parseFredCsv(csv);
+    assert.deepEqual(series.VIX.map((row) => row.date), ['2026-11-25', '2026-11-26', '2026-11-27']);
+    assert.deepEqual(series.VIX3M, [{ date: '2026-11-25', close: 22.4 }, { date: '2026-11-27', close: 21.9 }, { date: '2026-11-30', close: 21.5 }]);
+    // Joined with VIX3M, the days with one series only drop out of the ratio history.
+    assert.deepEqual(mergeRatioHistory(series.VIX, series.VIX3M).map((point) => point.date), ['2026-11-25', '2026-11-27']);
+    assert.deepEqual(parseFredCsv('observation_date,OTHER\n2026-11-25,1'), { VIX: [], VIX3M: [] });
+    assert.equal(parseFredCsv(csv, 2).VIX3M.length, 2);
+  });
+
+  test('a reading from closes alone is the last close, never intraday', () => {
+    const { quote, closes } = closesReading('VIX', [{ date: '2026-11-25', close: 21.1 }, { date: '2026-11-27', close: 20.3 }]);
+    assert.deepEqual(quote, { symbol: 'VIX', price: 20.3, prevClose: 21.1, time: '2026-11-27T16:15:00' });
+    assert.equal(isIntraday(quote.time), false);
+    assert.equal(closes.length, 2);
+    assert.equal(closesReading('VIX3M', []).quote, null);
   });
 
   test('keeps monthly VX futures only, by expiry', () => {

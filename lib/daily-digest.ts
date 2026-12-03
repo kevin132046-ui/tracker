@@ -76,13 +76,15 @@ const round = (value: number, places = 2) => Number(value.toFixed(places));
  * What a market regime reading couldn't read, as 每日彙總 lists it under missing. Without a reading
  * (no payload, or a payload with no ratio history) the whole 市場定調 is missing; otherwise each failed
  * part (`errors` from /api/market-regime: index symbols, 'history', 'futures') is one stable item, so
- * the same outage reads the same way every day.
+ * the same outage reads the same way every day. A reading kept up by FRED's closes still counts Yahoo
+ * as missing, so a lasting Yahoo outage is noticed even though the panel works.
  */
-export function regimeMissing(payload: { errors?: readonly string[] } | null, hasReading: boolean): string[] {
+export function regimeMissing(payload: { errors?: readonly string[]; fallback?: 'fred' | null } | null, hasReading: boolean): string[] {
   if (!payload || !hasReading) return ['市場定調'];
   const errors = payload.errors ?? [];
   const items: string[] = [];
-  if (errors.some((error) => error !== 'history' && error !== 'futures')) items.push('市場定調的指數報價');
+  if (payload.fallback === 'fred') items.push('市場定調的 Yahoo 指數報價（改用 FRED 收盤）');
+  else if (errors.some((error) => error !== 'history' && error !== 'futures')) items.push('市場定調的指數報價');
   if (errors.includes('history')) items.push('市場定調的 VIX 歷史');
   if (errors.includes('futures')) items.push('市場定調的 VX 期貨結算');
   return items;

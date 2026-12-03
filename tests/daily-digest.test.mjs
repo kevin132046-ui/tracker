@@ -102,6 +102,8 @@ describe('sources that could not be read', () => {
     assert.deepEqual(regimeMissing({ errors: [] }, true), []);
     assert.deepEqual(regimeMissing({ errors: ['VIX9D', 'VIX6M', 'futures'] }, true), ['市場定調的指數報價', '市場定調的 VX 期貨結算']);
     assert.deepEqual(regimeMissing({ errors: ['history'] }, true), ['市場定調的 VIX 歷史']);
+    // FRED kept the reading up: Yahoo still counts as missing, once, instead of the generic quotes item.
+    assert.deepEqual(regimeMissing({ errors: ['VIX9D', 'VIX6M', 'VIX1Y'], fallback: 'fred' }, true), ['市場定調的 Yahoo 指數報價（改用 FRED 收盤）']);
   });
 
   const digest = (day, missing, status = 'ok') => ({ day, status, createdAt: `${day}T21:30:00Z`, body: status === 'ok' ? { day, missing } : null, error: null });

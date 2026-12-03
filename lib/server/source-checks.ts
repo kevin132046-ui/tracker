@@ -1,6 +1,6 @@
 /**
  * Data-source checks for 每日彙總: one small request to each source a panel reads on its own (the
- * dividend panel's Yahoo and Nasdaq, FactSet's Earnings Insight, SEC EDGAR), through the same code the
+ * dividend panel's Yahoo, Nasdaq and Massive, FactSet's Earnings Insight, SEC EDGAR), through the same code the
  * panels use and without the market cache, so a source that stopped answering shows up in the digest's
  * missing list and, after two sessions, in the bell (lib/daily-digest sourceOutages). The requests use
  * fixed public symbols, never the holdings.
@@ -9,7 +9,7 @@ import { GET as earningsInsightGet } from '@/app/api/earnings-insight/route';
 import { GET as filingsGet } from '@/app/api/filings/route';
 import type { SourceChecks } from '@/lib/daily-digest';
 import { addDaysToKey } from '@/lib/market-calendar';
-import { fetchHistory, fetchNasdaqPayDates } from '@/lib/server/dividend-pay-sources';
+import { fetchHistory, fetchMassivePayDates, fetchNasdaqPayDates, massiveApiKey } from '@/lib/server/dividend-pay-sources';
 
 const local = 'https://digest.local';
 /**
@@ -18,6 +18,8 @@ const local = 'https://digest.local';
  */
 const dividendSymbol = 'AAPL';
 const secSymbol = 'AAPL';
+/** An NYSE stock that pays every quarter: the case Massive is there for (Nasdaq's table has no NYSE listings). */
+const nyseDividendSymbol = 'KO';
 const checkMs = 10_000;
 
 /** A check's result, or `fallback` when it throws or takes longer than ten seconds. */
@@ -45,13 +47,15 @@ async function secCheck(): Promise<boolean | null> {
   return Boolean(body.filings?.[secSymbol]) && !(body.failed ?? []).includes(secSymbol);
 }
 
-/** Runs the four checks side by side (at most four connections) for the digest of `day`. */
+/** Runs the checks side by side (at most five connections) for the digest of `day`. Massive only with its key. */
 export async function checkSources(day: string): Promise<SourceChecks> {
-  const [yahooDividends, nasdaqDividends, factset, sec] = await Promise.all([
+  const massiveKey = massiveApiKey();
+  const [yahooDividends, nasdaqDividends, massiveDividends, factset, sec] = await Promise.all([
     within(fetchHistory(dividendSymbol, addDaysToKey(day, -400), day).then((history) => history.events.length > 0), false),
     within(fetchNasdaqPayDates(dividendSymbol).then((rows) => rows.length > 0), false),
+    massiveKey ? within(fetchMassivePayDates(nyseDividendSymbol, massiveKey).then((rows) => rows.length > 0), false) : Promise.resolve(null),
     within(factsetCheck(), { ok: false, date: null }),
     within(secCheck(), false),
   ]);
-  return { yahooDividends, nasdaqDividends, factset, sec };
+  return { yahooDividends, nasdaqDividends, massiveDividends, factset, sec };
 }

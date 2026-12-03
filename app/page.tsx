@@ -222,11 +222,11 @@ type DividendEvent = {
   adjustment: number;
   net: number;
   payDate: string;
-  paySource: 'nasdaq' | 'yahoo' | 'manual' | 'estimate';
+  paySource: 'nasdaq' | 'massive' | 'yahoo' | 'manual' | 'estimate';
   credited: boolean;
 };
 
-const paySourceLabels: Record<DividendEvent['paySource'], string> = { nasdaq: 'Nasdaq', yahoo: 'Yahoo', manual: '手動', estimate: '預估' };
+const paySourceLabels: Record<DividendEvent['paySource'], string> = { nasdaq: 'Nasdaq', massive: 'Massive', yahoo: 'Yahoo', manual: '手動', estimate: '預估' };
 
 const loadBrokerHub = () => import('@/components/BrokerHub');
 const loadDcfCalculator = () => import('@/components/DcfCalculator');

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import type { CreditOn, KnownPayDate, PaySource } from '@/lib/dividend-pay-dates';
 import { entitledOnExDate, resolvePayDate } from '@/lib/dividend-pay-dates';
 import { addDaysToKey, parseDateKey, zonedDate, zonedDateKey } from '@/lib/market-calendar';
-import { dividendHistory, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
+import { dividendHistory, massiveApiKey, massivePayDates, maxMassiveLookups, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
 import { MarketCache } from '@/lib/server/market-cache';
 import type { RequestBudget } from '@/lib/server/yahoo-summary';
 import { guarded } from '@/lib/server/data-gate';
@@ -183,7 +183,11 @@ async function handleGET(request: Request) {
     // Pay dates for tickers with a dividend recent enough to be unpaid; older ones are paid by now.
     const recentFrom = addDaysToKey(endDate, -payLookupDays);
     const budget: RequestBudget = { remaining: maxPayLookups };
-    const paySources = new Map<string, { nasdaq: KnownPayDate[]; yahoo: KnownPayDate[] }>();
+    // Massive (NYSE listings and ETFs, which Nasdaq doesn't cover) has its own, smaller budget: its free
+    // plan allows five calls a minute. Without the MASSIVE_API_KEY secret it is skipped.
+    const massiveKey = massiveApiKey();
+    const massiveBudget: RequestBudget = { remaining: maxMassiveLookups };
+    const paySources = new Map<string, { nasdaq: KnownPayDate[]; massive: KnownPayDate[]; yahoo: KnownPayDate[] }>();
     // The tickers are looked up together rather than one after another: a slow source can take its full
     // timeout (5 s) per ticker, which added up to tens of seconds. Each lookup takes from the budget
     // before its request goes out, so the budget still caps the total.
@@ -193,9 +197,11 @@ async function handleGET(request: Request) {
         if (item.status !== 'fulfilled' || !item.value.dividends.some((dividend) => dividend.date >= recentFrom)) return;
         const { ticker } = item.value;
         const latest = item.value.dividends.at(-1)!.date;
+        const covers = (dates: KnownPayDate[]) => dates.some((entry) => Math.abs(Date.parse(entry.exDate) - Date.parse(latest)) <= 3 * 86_400_000);
         const nasdaq = ticker.endsWith('.T') ? [] : await nasdaqPayDates(ticker, latest, budget, cache);
-        const yahoo = nasdaq.some((entry) => Math.abs(Date.parse(entry.exDate) - Date.parse(latest)) <= 3 * 86_400_000) ? [] : await yahooNextPayDate(ticker, latest, budget, cache);
-        paySources.set(ticker, { nasdaq, yahoo });
+        const massive = ticker.endsWith('.T') || !massiveKey || covers(nasdaq) ? [] : await massivePayDates(ticker, latest, massiveKey, massiveBudget, cache);
+        const yahoo = covers(nasdaq) || covers(massive) ? [] : await yahooNextPayDate(ticker, latest, budget, cache);
+        paySources.set(ticker, { nasdaq, massive, yahoo });
       }),
     ]);
     const payDatesAt = Date.now();
@@ -226,7 +232,7 @@ async function handleGET(request: Request) {
           ? Math.min(calculatedNet, Math.max(0, adjustment.net))
           : calculatedNet;
         const sources = paySources.get(ticker);
-        const { payDate, paySource } = resolvePayDate(dividend.date, currency, { manual: manualPayDates[eventKey], nasdaq: sources?.nasdaq, yahoo: sources?.yahoo });
+        const { payDate, paySource } = resolvePayDate(dividend.date, currency, { manual: manualPayDates[eventKey], nasdaq: sources?.nasdaq, massive: sources?.massive, yahoo: sources?.yahoo });
         const today = zonedDateKey(zonedDate(Date.now(), currency === 'JPY' ? 'Asia/Tokyo' : 'America/New_York'));
         const credited = settings.creditOn === 'ex' || payDate <= today;
         calculatedEvents.push({ eventKey, ticker, currency, date: dividend.date, amountPerShare: dividend.amount, quantity, gross, tax, calculatedNet, adjustment: calculatedNet - adjustedNet, net: adjustedNet, payDate, paySource, credited });
@@ -240,7 +246,7 @@ async function handleGET(request: Request) {
     const waiting = events.filter((event) => !event.credited);
     const cash = { USD: total(credited, 'USD'), JPY: total(credited, 'JPY') };
     const pending = { USD: total(waiting, 'USD'), JPY: total(waiting, 'JPY') };
-    return NextResponse.json({ settings, cash, pending, events, adjustmentCount: Object.keys(adjustments).length, failedTickers, updatedAt: new Date().toISOString(), source: settings.creditOn === 'ex' ? 'Yahoo Finance dividend events; credited on the ex-dividend date' : 'Yahoo Finance dividend events; credited on the pay date (Nasdaq / Yahoo / manual / estimated)' }, {
+    return NextResponse.json({ settings, cash, pending, events, adjustmentCount: Object.keys(adjustments).length, failedTickers, updatedAt: new Date().toISOString(), source: settings.creditOn === 'ex' ? 'Yahoo Finance dividend events; credited on the ex-dividend date' : 'Yahoo Finance dividend events; credited on the pay date (Nasdaq / Massive / Yahoo / manual / estimated)' }, {
       headers: { ...responseHeaders, 'Server-Timing': serverTiming([['db', readAt - started], ['history', historyAt - readAt], ['paydates', payDatesAt - historyAt], ['save', savedAt - payDatesAt], ['total', Date.now() - started]], cache.stats) },
     });
   } catch (error) {

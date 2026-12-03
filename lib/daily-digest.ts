@@ -98,6 +98,8 @@ export function regimeMissing(payload: { errors?: readonly string[]; fallback?: 
 export type SourceChecks = {
   yahooDividends: boolean;
   nasdaqDividends: boolean;
+  /** Massive's dividends for an NYSE stock; null without the MASSIVE_API_KEY secret (not used there). */
+  massiveDividends?: boolean | null;
   factset: { ok: boolean; date: string | null };
   sec: boolean | null;
 };
@@ -110,6 +112,7 @@ export function sourceCheckMissing(checks: SourceChecks, day: string): string[] 
   const items: string[] = [];
   if (!checks.yahooDividends) items.push('股息紀錄（Yahoo）');
   if (!checks.nasdaqDividends) items.push('股息發放日（Nasdaq）');
+  if (checks.massiveDividends === false) items.push('股息發放日（Massive）');
   if (!checks.factset.ok) items.push('FactSet 報告');
   else {
     const age = checks.factset.date ? (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${checks.factset.date}T00:00:00Z`)) / 86_400_000 : Infinity;

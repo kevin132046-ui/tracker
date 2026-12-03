@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { marketCacheTable } from '@/lib/server/database';
-import { dividendHistory, historyKey, nasdaqKey, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
+import { dividendHistory, historyKey, massiveKey, massivePayDates, nasdaqKey, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
 import { MarketCache, skipLookup } from '@/lib/server/market-cache';
 
 /** Just enough of D1 over node:sqlite: prepare, bind, all, run, and a batch that is one transaction. */
@@ -203,6 +203,38 @@ describe('dividend sources through the cache', () => {
     assert.equal((await nasdaqPayDates('ZZTB', '2026-08-12', { remaining: 0 }, spent)).length, 1);
     assert.equal(requests, 2);
     assert.equal(tickerOfKey(nasdaqKey('ZZTB')), 'ZZTB');
+  });
+
+  test('Massive pay dates: key in the header only, class shares with a dot, kept like Nasdaq\'s', async () => {
+    const { db } = fakeD1();
+    let now = Date.parse('2026-03-02T12:00:00Z');
+    const seen = [];
+    globalThis.fetch = async (url, init) => {
+      seen.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') });
+      return json({ results: [{ ex_dividend_date: '2026-02-11', pay_date: '2026-03-03' }, { ex_dividend_date: '2025-11-12', pay_date: '' }, { ex_dividend_date: 'soon', pay_date: '2026-01-01' }], status: 'OK' });
+    };
+    const budget = { remaining: 4 };
+    const cache = await (await newIsolate('massive')).open(db, 'dividend:', () => now);
+    assert.deepEqual(await massivePayDates('ZZ-B', '2026-02-11', 'test-key', budget, cache), [{ exDate: '2026-02-11', payDate: '2026-03-03' }]);
+    assert.equal(seen.length, 1);
+    assert.match(seen[0].url, /^https:\/\/api\.massive\.com\/stocks\/v1\/dividends\?/);
+    assert.equal(new URL(seen[0].url).searchParams.get('ticker'), 'ZZ.B');
+    assert.ok(!seen[0].url.includes('test-key'), 'the key never goes in the URL');
+    assert.equal(seen[0].auth, 'Bearer test-key');
+    await cache.save();
+
+    now += 2 * 24 * hour;
+    const later = await (await newIsolate('massive-2')).open(db, 'dividend:', () => now);
+    await massivePayDates('ZZ-B', '2026-02-11', 'test-key', budget, later);
+    assert.equal(seen.length, 1, 'stored dates that cover the latest dividend are not asked again');
+    await massivePayDates('ZZ-B', '2026-05-13', 'test-key', budget, later);
+    assert.equal(seen.length, 2, 'a newer dividend is asked about');
+    assert.equal(budget.remaining, 2);
+    // Out of its budget: nothing is asked.
+    const spent = await (await newIsolate('massive-3')).open(db, 'dividend:', () => now + 30 * 24 * hour);
+    await massivePayDates('ZZ-B', '2026-08-12', 'test-key', { remaining: 0 }, spent);
+    assert.equal(seen.length, 2);
+    assert.equal(tickerOfKey(massiveKey('ZZ-B')), 'ZZ-B');
   });
 
   test('a Yahoo lookup that runs out of request budget stores nothing; a failed one is held back for a while', async () => {

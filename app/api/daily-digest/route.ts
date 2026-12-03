@@ -1,13 +1,24 @@
 import { NextResponse } from 'next/server';
 import { guarded } from '@/lib/server/data-gate';
-import { cleanDigestSettings, digestDayFor } from '@/lib/daily-digest';
+import { cleanDigestSettings, digestDayFor, sourceCheckMissing } from '@/lib/daily-digest';
 import { digestDatabase, readDigests, readDigestSettings, runDailyDigest, writeDigestSettings } from '@/lib/server/daily-digest';
+import { checkSources } from '@/lib/server/source-checks';
 
 export const dynamic = 'force-dynamic';
 const noStore = { 'Cache-Control': 'no-store' };
 
-/** 每日彙總: the latest digests, the settings, and whether the session just closed still needs one. */
-async function handleGET() {
+/**
+ * 每日彙總: the latest digests, the settings, and whether the session just closed still needs one.
+ * `?check=sources` instead runs only the data-source checks a digest would run and returns what they
+ * found, writing nothing: to check by hand (on a preview too, which shares the database) that the
+ * dividend, FactSet and SEC sources still answer.
+ */
+async function handleGET(request: Request) {
+  if (new URL(request.url).searchParams.get('check') === 'sources') {
+    const day = digestDayFor(Date.now());
+    const checks = await checkSources(day);
+    return NextResponse.json({ day, checks, missing: sourceCheckMissing(checks, day) }, { headers: noStore });
+  }
   const db = await digestDatabase();
   const [settings, digests] = await Promise.all([readDigestSettings(db), readDigests(db)]);
   const day = digestDayFor(Date.now());

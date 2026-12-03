@@ -38,7 +38,8 @@ const isHistory = (value: unknown): value is DividendHistory => Boolean(value) &
   && typeof (value as DividendHistory).from === 'string' && Array.isArray((value as DividendHistory).events)
   && (value as DividendHistory).events.every((event) => event && typeof event.date === 'string' && Number.isFinite(event.amount));
 
-async function fetchHistory(ticker: string, from: string, endDate: string): Promise<DividendHistory> {
+/** Yahoo's dividend events for `ticker` between two dates, straight from the source (no cache; the health check in 每日彙總 uses it as is). */
+export async function fetchHistory(ticker: string, from: string, endDate: string): Promise<DividendHistory> {
   const period1 = Math.floor(new Date(`${from}T00:00:00Z`).getTime() / 1000);
   const period2 = Math.floor((new Date(`${endDate}T23:59:59Z`).getTime() + 86_400_000) / 1000);
   for (const host of yahooHosts) {
@@ -84,36 +85,43 @@ export async function dividendHistory(ticker: string, startDate: string, endDate
 }
 
 /** Nasdaq's pay dates for a US listing. Kept while they cover `latestExDate`, the newest dividend known. */
+/** Nasdaq's cash dividends of a US `ticker` (ex-date and pay date), straight from the source (no cache; the health check in 每日彙總 uses it as is). */
+export async function fetchNasdaqPayDates(ticker: string): Promise<KnownPayDate[]> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/dividends?assetclass=stocks`, {
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+        Origin: 'https://www.nasdaq.com',
+        Referer: 'https://www.nasdaq.com/',
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Nasdaq returned ${response.status}.`);
+    const payload = await response.json() as NasdaqPayload;
+    return (payload.data?.dividends?.rows ?? []).flatMap((row) => {
+      if (row.type && !/cash/i.test(row.type)) return [];
+      const exDate = usDateToKey(row.exOrEffDate);
+      const payDate = usDateToKey(row.paymentDate);
+      return exDate && payDate ? [{ exDate, payDate }] : [];
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function nasdaqPayDates(ticker: string, latestExDate: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
   return cache.load<KnownPayDate[]>(nasdaqKey(ticker), async () => {
     if (budget.remaining <= 0) return skipLookup;
     budget.remaining -= 1;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/dividends?assetclass=stocks`, {
-        headers: {
-          Accept: 'application/json, text/plain, */*',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
-          Origin: 'https://www.nasdaq.com',
-          Referer: 'https://www.nasdaq.com/',
-        },
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(`Nasdaq returned ${response.status}.`);
-      const payload = await response.json() as NasdaqPayload;
-      return (payload.data?.dividends?.rows ?? []).flatMap((row) => {
-        if (row.type && !/cash/i.test(row.type)) return [];
-        const exDate = usDateToKey(row.exOrEffDate);
-        const payDate = usDateToKey(row.paymentDate);
-        return exDate && payDate ? [{ exDate, payDate }] : [];
-      });
+      return await fetchNasdaqPayDates(ticker);
     } catch (error) {
       console.warn(`Nasdaq dividend dates unavailable for ${ticker}:`, error instanceof Error ? error.message : error);
       throw error;
-    } finally {
-      clearTimeout(timeout);
     }
   }, { freshMs: nasdaqFreshMs, retryMs, usable: isPayDates, keep: (value) => matchPayDate(latestExDate, value) !== null, keepMs: settledMs, fallback: [] });
 }

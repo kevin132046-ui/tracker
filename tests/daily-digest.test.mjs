@@ -1,7 +1,7 @@
 // Run with `pnpm test`. Made-up trades, prices and costs; no real account data.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, lineItemModel, regimeMissing, sortDigestEvents, sourceOutages, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
+import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, lineItemModel, regimeMissing, sortDigestEvents, sourceCheckMissing, sourceOutages, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
 
 const trade = (fields) => ({ id: 1, type: 'SDI', ticker: 'AAA', event: 'STOCK', strike: null, expiryDate: null, quantity: 10, currentPrice: 90, collateral: 0, ...fields });
 const quotes = { AAA: { price: 100, changePercent: 0.02 }, BBB: { price: 48, changePercent: -0.051 }, CCC: { price: 10, changePercent: 0.001 }, '7203.T': { price: 3000, changePercent: 0.01 } };
@@ -104,6 +104,19 @@ describe('sources that could not be read', () => {
     assert.deepEqual(regimeMissing({ errors: ['history'] }, true), ['市場定調的 VIX 歷史']);
     // FRED kept the reading up: Yahoo still counts as missing, once, instead of the generic quotes item.
     assert.deepEqual(regimeMissing({ errors: ['VIX9D', 'VIX6M', 'VIX1Y'], fallback: 'fred' }, true), ['市場定調的 Yahoo 指數報價（改用 FRED 收盤）']);
+  });
+
+  test('source checks: each failed source is one item; FactSet also when it stops updating', () => {
+    const fine = { yahooDividends: true, nasdaqDividends: true, factset: { ok: true, date: '2026-11-20' }, sec: true };
+    assert.deepEqual(sourceCheckMissing(fine, '2026-12-03'), []);
+    // A holiday week (two weeks since the last issue) is still fine; past three weeks it has stopped.
+    assert.deepEqual(sourceCheckMissing(fine, '2026-12-11'), []);
+    assert.deepEqual(sourceCheckMissing(fine, '2026-12-12'), ['FactSet 報告（超過 3 週沒有新的一期）']);
+    assert.deepEqual(sourceCheckMissing({ ...fine, factset: { ok: true, date: null } }, '2026-12-03'), ['FactSet 報告（超過 3 週沒有新的一期）']);
+    assert.deepEqual(sourceCheckMissing({ yahooDividends: false, nasdaqDividends: false, factset: { ok: false, date: null }, sec: false }, '2026-12-03'),
+      ['股息紀錄（Yahoo）', '股息發放日（Nasdaq）', 'FactSet 報告', 'SEC 財報資料']);
+    // SEC not set up (the desktop app): not checked, never an outage.
+    assert.deepEqual(sourceCheckMissing({ ...fine, sec: null }, '2026-12-03'), []);
   });
 
   const digest = (day, missing, status = 'ok') => ({ day, status, createdAt: `${day}T21:30:00Z`, body: status === 'ok' ? { day, missing } : null, error: null });

@@ -2,7 +2,7 @@
   "name": "optionflow-desktop",
   "productName": "OptionFlow",
   "desktopName": "optionflow.desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OptionFlow options and stock tracker as a desktop app: the same site, run on your own computer.",
   "author": "kevin132046-ui",
   "license": "MIT",

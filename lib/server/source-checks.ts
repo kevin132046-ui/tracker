@@ -12,8 +12,11 @@ import { addDaysToKey } from '@/lib/market-calendar';
 import { fetchHistory, fetchNasdaqPayDates } from '@/lib/server/dividend-pay-sources';
 
 const local = 'https://digest.local';
-/** A US stock that pays every quarter: Yahoo's events and Nasdaq's table always have rows for it. */
-const dividendSymbol = 'KO';
+/**
+ * A Nasdaq-listed stock that pays every quarter: Yahoo's events and Nasdaq's table always have rows for
+ * it. (Nasdaq's dividend table only covers Nasdaq listings: an NYSE stock such as KO comes back empty.)
+ */
+const dividendSymbol = 'AAPL';
 const secSymbol = 'AAPL';
 const checkMs = 10_000;
 

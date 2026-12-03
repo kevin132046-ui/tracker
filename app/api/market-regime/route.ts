@@ -1,20 +1,22 @@
 import { NextResponse } from 'next/server';
 import type { FuturesCurve, IndexQuote, IndexSymbol, MarketRegimePayload } from '@/lib/market-regime';
-import { easternDate, indexSymbols, isIntraday, mergeRatioHistory, parseCboeHistoryTail, parseCboeQuote, parseSettlementCsv, weekdaysBack } from '@/lib/market-regime';
+import { easternDate, indexSymbols, isIntraday, mergeRatioHistory, parseSettlementCsv, parseYahooIndexChart, weekdaysBack } from '@/lib/market-regime';
 
 export const dynamic = 'force-dynamic';
 
 /*
- * 市場定調: Cboe's delayed index quotes (VIX9D … VIX1Y), the daily VIX and VIX3M closes for the ratio's
- * history, and the VX futures daily settlements (the latest day and the one before). Cached in memory
- * per isolate like the benchmarks route; a failed source leaves its part empty and is listed in errors.
+ * 市場定調: Cboe's indices VIX9D … VIX1Y from Yahoo Finance's daily charts (the latest reading, and a
+ * year of daily VIX and VIX3M closes for the ratio's history), and Cboe's VX futures daily settlements
+ * (the latest day and the one before). Cboe's own quote and history files (cdn-api.cboe.com) were
+ * found closed to other sites on 2026-12-03, so they aren't used. Cached in memory per isolate like the
+ * benchmarks route; a failed source leaves its part empty and is listed in errors.
  */
-const quoteBase = 'https://cdn-api.cboe.com/api/global/delayed_quotes';
+const yahooHosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+const historySymbols: ReadonlySet<IndexSymbol> = new Set(['VIX', 'VIX3M']);
 const settlementUrl = (date: string) => `https://www.cboe.com/us/futures/market_statistics/settlement/csv?dt=${date}`;
 const requestHeaders = { 'User-Agent': 'Mozilla/5.0 OptionFlow/1.0' };
 const timeoutMs = 6_000;
 const quoteFreshMs = 60_000;
-const historyFreshMs = 30 * 60_000;
 const settledFreshMs = 12 * 60 * 60_000;
 const pendingFreshMs = 15 * 60_000;
 
@@ -45,17 +47,23 @@ async function fetchText(url: string, accept: string) {
   return response.text();
 }
 
-const quote = (symbol: IndexSymbol, force: boolean) => cached(`quote:${symbol}`, async () => {
-  const parsed = parseCboeQuote(symbol, JSON.parse(await fetchText(`${quoteBase}/quotes/_${symbol}.json`, 'application/json')));
-  if (!parsed) throw new Error(`${symbol} quote has no price.`);
-  return parsed;
-}, () => quoteFreshMs, force);
+/** One index's daily chart: a year of closes for VIX and VIX3M (the ratio's history), a few days for the others. */
+async function fetchChart(symbol: IndexSymbol) {
+  const range = historySymbols.has(symbol) ? '1y' : '5d';
+  let failure: unknown = null;
+  for (const host of yahooHosts) {
+    try {
+      const parsed = parseYahooIndexChart(symbol, JSON.parse(await fetchText(`https://${host}/v8/finance/chart/%5E${symbol}?interval=1d&range=${range}`, 'application/json')));
+      if (parsed.quote) return parsed;
+      failure = new Error(`${symbol} chart has no price.`);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure instanceof Error ? failure : new Error(`${symbol} chart is unavailable.`);
+}
 
-const history = (symbol: 'VIX' | 'VIX3M') => cached(`history:${symbol}`, async () => {
-  const rows = parseCboeHistoryTail(await fetchText(`${quoteBase}/charts/historical/_${symbol}.json`, 'application/json'));
-  if (!rows.length) throw new Error(`${symbol} history is empty.`);
-  return rows;
-}, () => historyFreshMs);
+const chart = (symbol: IndexSymbol, force: boolean) => cached(`chart:${symbol}`, () => fetchChart(symbol), () => quoteFreshMs, force);
 
 /** One day's VX settlements; a day without them (not published yet, weekend, holiday) is rechecked later. */
 const settlement = (date: string) => cached(`vx:${date}`, async () => parseSettlementCsv(await fetchText(settlementUrl(date), 'text/csv')), (points) => points.length ? settledFreshMs : pendingFreshMs);
@@ -77,23 +85,27 @@ async function futuresCurves(today: string): Promise<FuturesCurve[]> {
 export async function GET(request: Request) {
   const force = new URL(request.url).searchParams.has('refresh');
   const today = easternDate(new Date());
-  const [quoteResults, vixHistory, vix3mHistory, curves] = await Promise.all([
-    Promise.allSettled(indexSymbols.map((symbol) => quote(symbol, force))),
-    history('VIX').catch(() => null),
-    history('VIX3M').catch(() => null),
+  const [chartResults, curves] = await Promise.all([
+    Promise.allSettled(indexSymbols.map((symbol) => chart(symbol, force))),
     futuresCurves(today).catch(() => null),
   ]);
-  const quotes: IndexQuote[] = quoteResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  const charts = new Map(indexSymbols.flatMap((symbol, index) => {
+    const result = chartResults[index];
+    return result.status === 'fulfilled' ? [[symbol, result.value] as const] : [];
+  }));
+  const quotes: IndexQuote[] = indexSymbols.flatMap((symbol) => charts.get(symbol)?.quote ?? []);
+  const vixHistory = charts.get('VIX')?.closes ?? [];
+  const vix3mHistory = charts.get('VIX3M')?.closes ?? [];
   const errors = [
-    ...indexSymbols.filter((_, index) => quoteResults[index].status === 'rejected'),
-    ...(vixHistory && vix3mHistory ? [] : ['history']),
+    ...indexSymbols.filter((symbol) => !charts.has(symbol)),
+    ...(vixHistory.length && vix3mHistory.length ? [] : ['history']),
     ...(curves?.length ? [] : ['futures']),
   ];
   const vix = quotes.find((item) => item.symbol === 'VIX');
   const vix3m = quotes.find((item) => item.symbol === 'VIX3M');
   const latestDate = vix?.time?.slice(0, 10);
   const latest = vix && vix3m && latestDate && latestDate === vix3m.time?.slice(0, 10) ? { date: latestDate, vix: vix.price, vix3m: vix3m.price } : null;
-  const ratioHistory = mergeRatioHistory(vixHistory ?? [], vix3mHistory ?? [], latest);
+  const ratioHistory = mergeRatioHistory(vixHistory, vix3mHistory, latest);
   const asOf = ratioHistory.at(-1)?.date ?? null;
   if (errors.length) console.warn(`Market regime data unavailable: ${errors.join(', ')}`);
   const payload: MarketRegimePayload = {

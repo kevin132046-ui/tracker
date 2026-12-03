@@ -269,7 +269,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
       <p className="wafu-regime-lede">用它定調風險和倉位，不能當唯一的買賣觸發條件。</p>
     </div>
     <div className="wafu-regime-tags">
-      {data?.asOf && <span className="wafu-regime-tag is-mono">{`${shortDate(data.asOf)} ${data.intraday ? '盤中 · 延遲約 15 分鐘' : '收盤'} · Cboe`}</span>}
+      {data?.asOf && <span className="wafu-regime-tag is-mono">{`${shortDate(data.asOf)} ${data.intraday ? '盤中 · 延遲約 15 分鐘' : '收盤'} · Yahoo Finance`}</span>}
       <span className="wafu-regime-tag">比率 = VIX ÷ VIX3M</span>
     </div>
   </div>;
@@ -278,7 +278,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
     return <article ref={ref} className="panel wafu-regime-panel" id="market-regime" aria-busy={loading || !failed}>
       {heading}
       <div className="wafu-regime-empty">
-        {failed ? <><span>暫時讀不到 Cboe 的 VIX 資料。</span><button type="button" onClick={() => loadMarketRegime(true)}>重新讀取</button></> : <span>正在讀取 VIX 期限結構…</span>}
+        {failed ? <><span>暫時讀不到 VIX 資料。</span><button type="button" onClick={() => loadMarketRegime(true)}>重新讀取</button></> : <span>正在讀取 VIX 期限結構…</span>}
       </div>
     </article>;
   }
@@ -294,7 +294,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
     return quote ? [{ label: symbol, value: quote.price, title: `${symbol} ${fmtLevel(quote.price)}${quote.prevClose ? `（前收 ${fmtLevel(quote.prevClose)}）` : ''}` }] : [];
   });
   const futuresPoints: ChartPoint[] = futures?.points.map((point, index, all) => ({ label: monthLabel(point.expiry), value: point.price, title: `${point.symbol} · ${point.expiry} 到期 · ${point.price.toFixed(2)}`, shown: index < 2 || index === all.length - 1 })) ?? [];
-  const max6m = Math.max(...data.ratioHistory.map((point) => point.ratio));
+  const maxYear = Math.max(...data.ratioHistory.map((point) => point.ratio));
 
   return <article ref={ref} className={`panel wafu-regime-panel regime-${current} tone-${regimeTone[current]}`} id="market-regime" aria-busy={loading}>
     {heading}
@@ -354,11 +354,11 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
       <Metric label="VIX ÷ VIX3M" value={fmtRatio(reading.ratio)} sub={`影片的「比率」· ${zoneNames[zone]}`} tone={zone >= 2 ? 'negative' : undefined} />
       <Metric label="VIX9D ÷ VIX" value={nine === null ? '—' : fmtRatio(nine)} sub="> 1：近端事件壓力" tone={nine !== null && nine > 1 ? 'negative' : undefined} />
       <Metric label="近月期貨價差（2 ÷ 1 − 1）" value={spread === null ? '—' : signed(spread * 100)} sub="負值＝近月倒掛" tone={spread !== null && spread < 0 ? 'negative' : undefined} />
-      <div className="wafu-regime-metric is-spark"><span>比率近 6 個月</span><RatioSpark history={data.ratioHistory} /><small>{`最高 ${fmtRatio(max6m)} · 虛線為 1.0`}</small></div>
+      <div className="wafu-regime-metric is-spark"><span>比率近 1 年</span><RatioSpark history={data.ratioHistory} /><small>{`最高 ${fmtRatio(maxYear)} · 虛線為 1.0`}</small></div>
     </div>
 
     <Fundamentals active={seen} />
 
-    <p className="wafu-regime-note is-foot">資料：Cboe 延遲報價（約 15 分鐘）與 VX 期貨每日結算；每日收盤後更新。只是定調參考，不是買賣建議。</p>
+    <p className="wafu-regime-note is-foot">資料：Cboe 編製的 VIX 各期限指數，經 Yahoo Finance 的延遲報價（約 15 分鐘）與每日收盤；VX 期貨用 Cboe 的每日結算。只是定調參考，不是買賣建議。</p>
   </article>;
 }

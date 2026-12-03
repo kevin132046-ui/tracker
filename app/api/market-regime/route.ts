@@ -97,7 +97,8 @@ async function futuresCurves(today: string): Promise<FuturesCurve[]> {
 }
 
 export async function GET(request: Request) {
-  const force = new URL(request.url).searchParams.has('refresh');
+  const url = new URL(request.url);
+  const force = url.searchParams.has('refresh');
   const today = easternDate(new Date());
   const [chartResults, curves] = await Promise.all([
     Promise.allSettled(indexSymbols.map((symbol) => chart(symbol, force))),
@@ -107,8 +108,10 @@ export async function GET(request: Request) {
     const result = chartResults[index];
     return result.status === 'fulfilled' ? [[symbol, result.value] as const] : [];
   }));
-  // Yahoo couldn't give VIX or VIX3M with its closes: FRED's closes take their place.
-  const short = (['VIX', 'VIX3M'] as const).filter((symbol) => !charts.get(symbol)?.closes.length);
+  // Yahoo couldn't give VIX or VIX3M with its closes: FRED's closes take their place. `?source=fred`
+  // takes that path on purpose, to check by hand that the stand-in still reads.
+  const forceFred = url.searchParams.get('source') === 'fred';
+  const short = (['VIX', 'VIX3M'] as const).filter((symbol) => forceFred || !charts.get(symbol)?.closes.length);
   const fred = short.length ? await fredCloses(today).catch(() => null) : null;
   if (fred) for (const symbol of short) charts.set(symbol, closesReading(symbol, fred[symbol]));
   const quotes: IndexQuote[] = indexSymbols.flatMap((symbol) => charts.get(symbol)?.quote ?? []);

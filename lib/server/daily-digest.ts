@@ -3,7 +3,7 @@ import { GET as earningsGet } from '@/app/api/earnings/route';
 import { GET as marketRegimeGet } from '@/app/api/market-regime/route';
 import { GET as profileGet, type SymbolProfile } from '@/app/api/profile/route';
 import type { DigestBody, DigestOpenAi, DigestQuote, DigestRecord, DigestSettings, DigestStatus, DigestTrade } from '@/lib/daily-digest';
-import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, keptDigests, marketValueUsd, maxDigestSearches, quoteSymbolOf, sortDigestEvents, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
+import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, keptDigests, marketValueUsd, maxDigestSearches, quoteSymbolOf, regimeMissing, sortDigestEvents, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
 import type { EarningsEvent } from '@/lib/earnings';
 import { extractJson } from '@/lib/ai-trade-entry';
 import { cashLikeList, largestExposureGroup } from '@/lib/exposure-prefs';
@@ -246,12 +246,14 @@ async function gather(db: D1Database, day: string, settings: DigestSettings, now
   const top = largestExposureGroup(valued.map((item) => ({ ticker: item.trade.ticker ?? '', symbol: item.symbol, value: item.value, cash: !item.symbol })), exposure, sectors);
   const heldTickers = new Set(valued.flatMap((item) => item.symbol && item.trade.ticker ? [item.trade.ticker.toUpperCase(), item.symbol] : []));
 
+  // A payload without a usable history (every source failed) is as missing as no payload at all.
   let regime: DigestBody['regime'] = null;
-  if (regimePayload) {
-    const reading = classifyRegime(regimePayload.ratioHistory);
+  const reading = regimePayload ? classifyRegime(regimePayload.ratioHistory) : null;
+  if (regimePayload && reading) {
     const previousReading = classifyRegime(regimePayload.ratioHistory.slice(0, -1));
-    if (reading) regime = { id: reading.id, vix: reading.vix, ratio: Number(reading.ratio.toFixed(3)), previousId: previousReading?.id ?? null };
-  } else missing.push('市場定調');
+    regime = { id: reading.id, vix: reading.vix, ratio: Number(reading.ratio.toFixed(3)), previousId: previousReading?.id ?? null };
+  }
+  missing.push(...regimeMissing(regimePayload, Boolean(reading)));
 
   // News: 自動找資料 model, inside the free tokens, searches capped by count, by today's search cost and by the balance.
   const keys = secrets();

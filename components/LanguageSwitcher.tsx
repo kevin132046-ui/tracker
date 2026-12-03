@@ -147,6 +147,8 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['欄位對應', '列の対応付け', 'Column mapping'], ['買賣方向', '売買区分', 'Buy / sell'], ['（略過）', '（スキップ）', '(skip)'], ['預覽與檢查', 'プレビューとチェック', 'Preview and checks'], ['勾選建議列', '推奨行を選択', 'Select suggested rows'], ['全部取消', 'すべて解除', 'Clear selection'],
   ['檢查結果', 'チェック結果', 'Check result'], ['重複列預設不勾選，可逐列勾選。', '重複行は既定で未選択です。行ごとに選択できます。', 'Duplicate rows are unchecked by default; you can check them one by one.'], ['關閉匯入視窗', 'インポート画面を閉じる', 'Close import window'],
   // 每日彙總 (daily digest) and its settings card.
+  ['資料來源異常', 'データソースの異常', 'Data source problem'], ['：已連續 ', '：', ': unavailable for '], [' 個交易日讀不到', ' 営業日連続で取得できません', ' sessions in a row'], [' · 打開彙總', ' · サマリーを開く', ' · open digest'], [' 起', ' から', ' onward'],
+  ['市場定調的指數報價', 'マーケットレジームの指数価格', 'Market regime index quotes'], ['市場定調的 VIX 歷史', 'マーケットレジームの VIX 履歴', 'Market regime VIX history'], ['市場定調的 VX 期貨結算', 'マーケットレジームの VX 先物清算値', 'Market regime VX futures settlements'],
   ['每日彙總', '日次サマリー', 'Daily digest'], [' 收盤', ' 引け', ' close'], ['美股收盤後', '米国市場の引け後', 'after the US close'], ['彙總、到期與股息', 'サマリー・満期・配当', 'Digest, expiries and dividends'], ['目前沒有彙總、到期或股息通知。', 'サマリー・満期・配当の通知はありません。', 'No digest, expiry or dividend notices.'],
   ['OpenAI 免費額度', 'OpenAI 無料枠', 'OpenAI free tier'], ['免費額度內卻被收費', '無料枠内なのに課金されました', 'billed inside the free allowance'], [' 沒有產生', ' は作成されませんでした', ' was not written'],
   ['昨日變化', '前日からの変化', 'Since the last session'], ['追蹤市值 ', '追跡時価 ', 'Tracked value '], ['（第一份彙總，下次起和前一天比較）', '（初回のサマリー。次回から前日と比較します）', '(first digest; compared with the previous one from next time)'], ['變動最大：', '値動きが大きい銘柄：', 'Largest moves: '],

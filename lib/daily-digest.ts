@@ -72,6 +72,49 @@ export type DigestRecord = { day: string; status: DigestStatus; createdAt: strin
 
 const round = (value: number, places = 2) => Number(value.toFixed(places));
 
+/**
+ * What a market regime reading couldn't read, as 每日彙總 lists it under missing. Without a reading
+ * (no payload, or a payload with no ratio history) the whole 市場定調 is missing; otherwise each failed
+ * part (`errors` from /api/market-regime: index symbols, 'history', 'futures') is one stable item, so
+ * the same outage reads the same way every day.
+ */
+export function regimeMissing(payload: { errors?: readonly string[] } | null, hasReading: boolean): string[] {
+  if (!payload || !hasReading) return ['市場定調'];
+  const errors = payload.errors ?? [];
+  const items: string[] = [];
+  if (errors.some((error) => error !== 'history' && error !== 'futures')) items.push('市場定調的指數報價');
+  if (errors.includes('history')) items.push('市場定調的 VIX 歷史');
+  if (errors.includes('futures')) items.push('市場定調的 VX 期貨結算');
+  return items;
+}
+
+/** A part 每日彙總 couldn't read on several sessions in a row, ending with the latest digest. */
+export type SourceOutage = { key: string; label: string; days: number; since: string; latest: string };
+
+/** Missing items compare without their counts ("3 檔報價" and "1 檔報價" are the same source). */
+const outageKey = (item: string) => item.replace(/^\d+\s*/, '');
+
+/**
+ * The parts missing from the latest written digest that were also missing from the digests right
+ * before it, once that run reaches `minDays` sessions. Digests that failed or are still running are
+ * skipped (they say nothing about a source). `since` is the first session of the run, so one outage
+ * keeps one notification id however long it lasts.
+ */
+export function sourceOutages(digests: readonly DigestRecord[], minDays = 2): SourceOutage[] {
+  const written = digests.filter((digest) => digest.status === 'ok' && digest.body).sort((a, b) => b.day.localeCompare(a.day));
+  const latest = written[0];
+  if (!latest?.body) return [];
+  const keysOf = written.map((digest) => new Set((digest.body?.missing ?? []).map(outageKey)));
+  const outages: SourceOutage[] = [];
+  for (const item of new Set(latest.body.missing)) {
+    const key = outageKey(item);
+    let days = 0;
+    while (days < written.length && keysOf[days].has(key)) days += 1;
+    if (days >= minDays) outages.push({ key, label: item, days, since: written[days - 1].day, latest: latest.day });
+  }
+  return outages;
+}
+
 /** Minutes past midnight in New York. */
 export function easternMinutes(now: number) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(now));

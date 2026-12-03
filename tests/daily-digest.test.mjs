@@ -1,7 +1,7 @@
 // Run with `pnpm test`. Made-up trades, prices and costs; no real account data.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, lineItemModel, sortDigestEvents, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
+import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, lineItemModel, regimeMissing, sortDigestEvents, sourceOutages, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
 
 const trade = (fields) => ({ id: 1, type: 'SDI', ticker: 'AAA', event: 'STOCK', strike: null, expiryDate: null, quantity: 10, currentPrice: 90, collateral: 0, ...fields });
 const quotes = { AAA: { price: 100, changePercent: 0.02 }, BBB: { price: 48, changePercent: -0.051 }, CCC: { price: 10, changePercent: 0.001 }, '7203.T': { price: 3000, changePercent: 0.01 } };
@@ -92,4 +92,45 @@ test('news: one line per held ticker, https only', () => {
 test('settings default to on', () => {
   assert.deepEqual(cleanDigestSettings(null), { enabled: true, search: true });
   assert.deepEqual(cleanDigestSettings({ enabled: false, search: 'x' }), { enabled: false, search: true });
+});
+
+describe('sources that could not be read', () => {
+  test('market regime: whole when there is no reading, else the failed parts', () => {
+    assert.deepEqual(regimeMissing(null, false), ['市場定調']);
+    // A payload whose every source failed (no ratio history) is as missing as no payload.
+    assert.deepEqual(regimeMissing({ errors: ['VIX9D', 'VIX', 'VIX3M', 'VIX6M', 'VIX1Y', 'history'] }, false), ['市場定調']);
+    assert.deepEqual(regimeMissing({ errors: [] }, true), []);
+    assert.deepEqual(regimeMissing({ errors: ['VIX9D', 'VIX6M', 'futures'] }, true), ['市場定調的指數報價', '市場定調的 VX 期貨結算']);
+    assert.deepEqual(regimeMissing({ errors: ['history'] }, true), ['市場定調的 VIX 歷史']);
+  });
+
+  const digest = (day, missing, status = 'ok') => ({ day, status, createdAt: `${day}T21:30:00Z`, body: status === 'ok' ? { day, missing } : null, error: null });
+
+  test('an outage is listed once it reaches two sessions in a row, dated from its first session', () => {
+    const digests = [
+      digest('2026-11-23', ['市場定調', '2 檔報價']),
+      digest('2026-11-20', ['市場定調']),
+      digest('2026-11-19', []),
+    ];
+    assert.deepEqual(sourceOutages(digests), [{ key: '市場定調', label: '市場定調', days: 2, since: '2026-11-20', latest: '2026-11-23' }]);
+    // Counts in an item don't split the run.
+    const quotes = sourceOutages([digest('2026-11-24', ['1 檔報價']), ...digests]);
+    assert.deepEqual(quotes, [{ key: '檔報價', label: '1 檔報價', days: 2, since: '2026-11-23', latest: '2026-11-24' }]);
+  });
+
+  test('the id stays the same while the outage lasts, and it ends when the source reads again', () => {
+    const days = ['2026-12-02', '2026-12-01', '2026-11-30', '2026-11-27', '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-20'];
+    const run = days.map((day) => digest(day, ['市場定調']));
+    const [outage] = sourceOutages([...run, digest('2026-11-19', [])]);
+    assert.deepEqual([outage.days, outage.since, outage.latest], [8, '2026-11-20', '2026-12-02']);
+    assert.deepEqual(sourceOutages([digest('2026-12-03', []), ...run]), []);
+  });
+
+  test('failed or running digests are skipped; one bad day is not an outage', () => {
+    assert.deepEqual(sourceOutages([digest('2026-11-24', ['市場定調']), digest('2026-11-23', [], 'error'), digest('2026-11-20', ['市場定調'])]).map((item) => item.days), [2]);
+    assert.deepEqual(sourceOutages([digest('2026-11-24', ['財報日']), digest('2026-11-23', [])]), []);
+    assert.deepEqual(sourceOutages([]), []);
+    // Order of the input doesn't matter.
+    assert.equal(sourceOutages([digest('2026-11-20', ['財報日']), digest('2026-11-23', ['財報日'])])[0].since, '2026-11-20');
+  });
 });

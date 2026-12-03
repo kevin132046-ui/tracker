@@ -96,6 +96,7 @@ import TradeColumnPicker from '@/components/TradeColumnPicker';
 import { changeActionLabels, latestRecordDate, parseTradesChanged, type TradesChanged } from '@/lib/trades-changed';
 import DailyDigestPanel from '@/components/DailyDigestPanel';
 import type { DigestSettings } from '@/lib/daily-digest';
+import { sourceOutages } from '@/lib/daily-digest';
 import { loadDigests, runDigest, saveDigestSettings, shouldCatchUp, type DigestState } from '@/lib/daily-digest-client';
 
 type Trade = {
@@ -2251,6 +2252,13 @@ export default function Home() {
       if (check?.ok === false) items.push({ id: `OPENAI:${check.day}`, kind: 'alert', label: 'OpenAI 免費額度', text: '免費額度內卻被收費', when: `${short(check.day)}（UTC）`, date: check.day, action: open });
     } else if (latestDigest?.status === 'error') {
       items.push({ id: `DIGESTERR:${latestDigest.day}`, kind: 'alert', label: '每日彙總', text: `${short(latestDigest.day)} 沒有產生`, when: latestDigest.error ?? '', date: latestDigest.day, action: { label: ' · 查看', run: () => setDigestOpen(latestDigest.day) } });
+    }
+    // A data source that 每日彙總 couldn't read on two sessions in a row. One id per outage (its first
+    // session), so it is unread once, and it disappears when the source reads again.
+    if (digestState?.settings.enabled) {
+      for (const outage of sourceOutages(digestState.digests)) {
+        items.push({ id: `SOURCE:${outage.since}:${outage.key}`, kind: 'alert', label: '資料來源異常', text: `${outage.label}：已連續 ${outage.days} 個交易日讀不到`, when: `${short(outage.since)} 起`, date: outage.latest, action: { label: ' · 打開彙總', run: () => setDigestOpen(outage.latest) } });
+      }
     }
     for (const release of recentReleases) {
       items.push({ id: `FILED:${release.filed}:${release.symbol}`, kind: 'release', label: '財報已公布', text: release.symbol, when: `${short(release.filed)} 申報`, date: release.filed, action: { label: ' · 查看解讀', run: () => setFilingDialogSymbol(release.symbol) } });

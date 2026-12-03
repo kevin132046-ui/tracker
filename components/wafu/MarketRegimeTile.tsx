@@ -99,7 +99,7 @@ export function MarketRegimeTile() {
     <span className="wafu-regime-tile-text">
       <span>市場定調 · VIX 期限結構{data?.asOf ? ` · ${shortDate(data.asOf)} ${data.intraday ? '盤中' : '收盤'}` : ''}</span>
       {reading ? <strong>{regimeNames[reading.id]}：{regimeShort[reading.id]}</strong>
-        : <strong className="is-muted">{failed ? '暫時讀不到 Cboe 資料' : '正在讀取 VIX…'}</strong>}
+        : <strong className="is-muted">{failed ? '暫時讀不到 VIX 資料' : '正在讀取 VIX…'}</strong>}
       {reading && <small>VIX {fmtLevel(reading.vix)} · VIX÷VIX3M {fmtRatio(reading.ratio)}{nine !== null && <> · VIX9D÷VIX {nine.toFixed(2)}</>}</small>}
     </span>
     <span className="wafu-regime-go">查看期限結構 →</span>

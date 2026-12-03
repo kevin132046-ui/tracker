@@ -11,7 +11,8 @@
  * ⑤ 恐慌消退: the ratio back below 1.0 after reaching 1.10 within the last 30 trading days.
  * 0 倒掛觀察: the ratio at or above 1.0 without ③ or ④.
  *
- * Everything here is pure: the route fetches Cboe's files and these turn them into numbers.
+ * Everything here is pure: the route fetches the index charts (Cboe's indices through Yahoo Finance)
+ * and Cboe's VX settlement files, and these turn them into numbers.
  */
 
 export type IndexSymbol = 'VIX9D' | 'VIX' | 'VIX3M' | 'VIX6M' | 'VIX1Y';
@@ -29,7 +30,7 @@ export type MarketRegimePayload = {
   asOf: string | null;
   intraday: boolean;
   quotes: IndexQuote[];
-  /** About six months of daily VIX and VIX3M closes, the latest reading last. */
+  /** About a year of daily VIX and VIX3M closes, the latest reading last. */
   ratioHistory: RatioPoint[];
   futures: FuturesCurve | null;
   futuresPrev: FuturesCurve | null;
@@ -67,43 +68,53 @@ export type RegimeReading = {
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const round = (value: number, digits = 4) => Number(value.toFixed(digits));
 
-/**
- * One of Cboe's delayed-quote files (`{ data: { current_price, close, prev_day_close, price_change, last_trade_time } }`).
- * During the regular session the latest value is `current_price`. After 16:15 ET, overnight and at
- * weekends `last_trade_time` stays at the session's 16:15 while `current_price` follows the global
- * trading hours (GTH) value, and `prev_day_close` rolls over to that session's close: the session's
- * official close is `close`, and the one before it is `close − price_change`.
- */
-export function parseCboeQuote(symbol: IndexSymbol, payload: unknown): IndexQuote | null {
-  const data = (payload as { data?: Record<string, unknown> } | null)?.data;
-  if (!data || typeof data !== 'object') return null;
-  const current = data.current_price;
-  if (!finite(current) || current <= 0) return null;
-  const time = typeof data.last_trade_time === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(data.last_trade_time) ? data.last_trade_time : null;
-  const prev = finite(data.prev_day_close) && data.prev_day_close > 0 ? data.prev_day_close : null;
-  const close = finite(data.close) && data.close > 0 ? data.close : null;
-  if (isIntraday(time) || close === null) return { symbol, price: current, prevClose: prev, time };
-  // After the close. The session's change still holds while no GTH value has moved the price; otherwise
-  // the earlier close is only known when prev_day_close hasn't rolled over yet.
-  const change = finite(data.price_change) ? data.price_change : null;
-  const before = change !== null && current === close ? round(close - change, 2) : prev !== null && prev !== close ? prev : null;
-  return { symbol, price: close, prevClose: before !== null && before > 0 ? before : null, time };
-}
+type YahooIndexChart = {
+  chart?: { result?: Array<{
+    meta?: { regularMarketPrice?: unknown; regularMarketTime?: unknown };
+    timestamp?: unknown;
+    indicators?: { quote?: Array<{ close?: unknown }> };
+  }> };
+};
 
-const historyRow = /"date":\s*"(\d{4}-\d{2}-\d{2})"[^}]*?"close":\s*"?(\d+(?:\.\d+)?)"?/g;
+/** Where the regular session starts and the VIX calculation's official close (New York time). */
+const sessionOpen = '09:30';
+const sessionClose = '16:15';
 
 /**
- * The last `limit` daily closes from Cboe's historical chart file. The file runs back to 1990 (over a
- * megabyte), so only its tail is read, row by row, instead of parsing the whole document.
+ * One of Yahoo Finance's daily charts for a Cboe index (`/v8/finance/chart/^VIX?interval=1d`): the
+ * latest reading and the daily closes, dated in New York. Yahoo lists ^VIX on Chicago time with its
+ * day starting in the overnight (GTH) session, so the readings are pinned to official values:
+ * - before the 09:30 open the reading stays on the last official close (today's GTH bar is left out);
+ * - after the 16:15 close it is the day's official close (the day's bar), not a later GTH value.
+ * The previous close is the last daily close before the reading's day.
  */
-export function parseCboeHistoryTail(text: string, limit = 150): DailyClose[] {
-  const tail = text.length > limit * 160 ? text.slice(-limit * 160) : text;
-  const rows = new Map<string, number>();
-  for (const match of tail.matchAll(historyRow)) {
-    const close = Number(match[2]);
-    if (close > 0) rows.set(match[1], close);
+export function parseYahooIndexChart(symbol: IndexSymbol, payload: unknown): { quote: IndexQuote | null; closes: DailyClose[] } {
+  const result = (payload as YahooIndexChart | null)?.chart?.result?.[0];
+  const stamps = Array.isArray(result?.timestamp) ? result.timestamp as unknown[] : [];
+  const values = result?.indicators?.quote?.[0]?.close;
+  const list = Array.isArray(values) ? values as unknown[] : [];
+  const byDate = new Map<string, number>();
+  stamps.forEach((stamp, index) => {
+    const close = list[index];
+    if (finite(stamp) && finite(close) && close > 0) byDate.set(easternDateTime(stamp).slice(0, 10), round(close, 2));
+  });
+  let closes = [...byDate].map(([date, close]) => ({ date, close })).sort((a, b) => a.date.localeCompare(b.date));
+  const price = result?.meta?.regularMarketPrice;
+  const at = result?.meta?.regularMarketTime;
+  if (!finite(price) || price <= 0) return { quote: null, closes };
+  const time = finite(at) && at > 0 ? easternDateTime(at) : null;
+  if (!time) return { quote: { symbol, price: round(price, 2), prevClose: closes.at(-2)?.close ?? null, time: null }, closes };
+  const day = time.slice(0, 10);
+  const clock = time.slice(11, 16);
+  const before = closes.filter((row) => row.date < day);
+  if (clock < sessionOpen && before.length) {
+    closes = before;
+    const last = before.at(-1)!;
+    return { quote: { symbol, price: last.close, prevClose: before.at(-2)?.close ?? null, time: `${last.date}T${sessionClose}:00` }, closes };
   }
-  return [...rows].map(([date, close]) => ({ date, close })).sort((a, b) => a.date.localeCompare(b.date)).slice(-limit);
+  const sameDay = closes.find((row) => row.date === day);
+  const official = clock >= sessionClose && sameDay ? sameDay.close : round(price, 2);
+  return { quote: { symbol, price: official, prevClose: before.at(-1)?.close ?? null, time }, closes };
 }
 
 const monthlySymbol = /^VX\/[FGHJKMNQUVXZ]\d$/;
@@ -124,7 +135,7 @@ export function parseSettlementCsv(text: string, limit = 9): FuturesPoint[] {
  * VIX and VIX3M closes joined by date into ratios, with the latest quotes as the final point when
  * they are newer than the last close (or replace it on the same date).
  */
-export function mergeRatioHistory(vix: readonly DailyClose[], vix3m: readonly DailyClose[], latest?: { date: string; vix: number; vix3m: number } | null, limit = 130): RatioPoint[] {
+export function mergeRatioHistory(vix: readonly DailyClose[], vix3m: readonly DailyClose[], latest?: { date: string; vix: number; vix3m: number } | null, limit = 260): RatioPoint[] {
   const longer = new Map(vix3m.map((row) => [row.date, row.close]));
   const points: RatioPoint[] = [];
   for (const row of vix) {
@@ -200,6 +211,14 @@ export function easternDate(now: Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+const easternClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+
+/** New York wall-clock time (YYYY-MM-DDTHH:MM:SS) of a Unix time in seconds. */
+export function easternDateTime(seconds: number) {
+  const part = Object.fromEntries(easternClock.formatToParts(new Date(seconds * 1000)).map((item) => [item.type, item.value]));
+  return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}:${part.second}`;
+}
+
 /** The weekday dates from `date` going back, newest first (Cboe publishes no settlements at weekends). */
 export function weekdaysBack(date: string, count: number) {
   const days: string[] = [];
@@ -211,7 +230,7 @@ export function weekdaysBack(date: string, count: number) {
   return days;
 }
 
-/** A Cboe quote's time (New York) is intraday until the 16:15 close of the VIX calculation. */
+/** A quote's time (New York) is intraday until the 16:15 close of the VIX calculation. */
 export function isIntraday(time: string | null) {
-  return Boolean(time && time.slice(11, 16) < '16:15');
+  return Boolean(time && time.slice(11, 16) < sessionClose);
 }

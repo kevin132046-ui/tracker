@@ -1,7 +1,7 @@
 // Run with `pnpm test`. Made-up index levels and a made-up report sentence set only.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { classifyRegime, eventRatio, frontSpread, gaugePosition, isIntraday, mergeRatioHistory, parseCboeHistoryTail, parseCboeQuote, parseSettlementCsv, ratioZone, weekdaysBack } from '@/lib/market-regime';
+import { classifyRegime, easternDateTime, eventRatio, frontSpread, gaugePosition, isIntraday, mergeRatioHistory, parseSettlementCsv, parseYahooIndexChart, ratioZone, weekdaysBack } from '@/lib/market-regime';
 import { hasInsight, parseEarningsInsight, reportDate } from '@/lib/earnings-insight';
 
 /** A ratio history from [vix, vix3m] pairs on consecutive weekdays (oldest first). */
@@ -11,36 +11,49 @@ const series = (pairs, start = '2026-01-05') => {
 };
 const repeat = (pair, count) => Array.from({ length: count }, () => pair);
 
-describe('Cboe files', () => {
-  test('reads a delayed quote', () => {
-    const quote = parseCboeQuote('VIX', { data: { symbol: '^VIX', current_price: 18.5, prev_day_close: 19.25, last_trade_time: '2026-03-02T14:05:00' } });
-    assert.deepEqual(quote, { symbol: 'VIX', price: 18.5, prevClose: 19.25, time: '2026-03-02T14:05:00' });
-    assert.equal(parseCboeQuote('VIX', { data: { current_price: 0 } }), null);
+/** Unix seconds of an ISO time. */
+const at = (iso) => Date.parse(iso) / 1000;
+/** A Yahoo daily chart like ^VIX's: bars at 02:00 Chicago (08:00 UTC in winter), then the meta reading. */
+const chartOf = (bars, price, time, barTime = 'T08:00:00Z') => ({ chart: { result: [{
+  meta: { regularMarketPrice: price, regularMarketTime: time },
+  timestamp: bars.map(([date]) => at(`${date}${barTime}`)),
+  indicators: { quote: [{ close: bars.map(([, close]) => close) }] },
+}] } });
+const bars = [['2026-03-02', 18.004], ['2026-03-03', 19.2599], ['2026-03-04', 19.5]];
+
+describe('index charts and futures files', () => {
+  test('a Yahoo daily chart during the session: the live reading and the closes before it', () => {
+    const { quote, closes } = parseYahooIndexChart('VIX', chartOf([...bars.slice(0, 2), ['2026-03-03', null], bars[2]], 19.5, at('2026-03-04T15:05:00Z')));
+    assert.deepEqual(quote, { symbol: 'VIX', price: 19.5, prevClose: 19.26, time: '2026-03-04T10:05:00' });
+    assert.deepEqual(closes, [{ date: '2026-03-02', close: 18 }, { date: '2026-03-03', close: 19.26 }, { date: '2026-03-04', close: 19.5 }]);
+    assert.equal(isIntraday(quote.time), true);
   });
 
-  test('after the close: the official close, not the overnight (GTH) value', () => {
-    // 2026-11-11 22:40 ET: GTH hasn't moved yet, prev_day_close already rolled to the close.
-    assert.deepEqual(parseCboeQuote('VIX', { data: { current_price: 17.49, close: 17.49, prev_day_close: 17.49, price_change: -1.97, last_trade_time: '2026-11-11T16:15:01' } }),
-      { symbol: 'VIX', price: 17.49, prevClose: 19.46, time: '2026-11-11T16:15:01' });
-    // A weekend with GTH moving: the 11/6 close (25.64) stands; the close before it isn't known from this file.
-    assert.deepEqual(parseCboeQuote('VIX', { data: { current_price: 24.71, close: 25.64, prev_day_close: 25.64, price_change: -0.93, last_trade_time: '2026-11-06T16:15:01' } }),
-      { symbol: 'VIX', price: 25.64, prevClose: null, time: '2026-11-06T16:15:01' });
-    // Between 16:15 and the start of GTH, prev_day_close is still the session before.
-    assert.deepEqual(parseCboeQuote('VIX', { data: { current_price: 24.7, close: 25.64, prev_day_close: 28.18, last_trade_time: '2026-11-06T16:15:01' } }),
-      { symbol: 'VIX', price: 25.64, prevClose: 28.18, time: '2026-11-06T16:15:01' });
-    // During the session the live value is used, whatever close holds.
-    assert.equal(parseCboeQuote('VIX', { data: { current_price: 18.1, close: 17.49, prev_day_close: 17.49, last_trade_time: '2026-11-12T11:02:00' } }).price, 18.1);
-    assert.equal(parseCboeQuote('VIX', null), null);
+  test('before the 09:30 open: the last official close, not the overnight (GTH) value', () => {
+    const { quote, closes } = parseYahooIndexChart('VIX', chartOf(bars, 20.1, at('2026-03-04T13:25:00Z')));
+    assert.deepEqual(quote, { symbol: 'VIX', price: 19.26, prevClose: 18, time: '2026-03-03T16:15:00' });
+    assert.deepEqual(closes.map((row) => row.date), ['2026-03-02', '2026-03-03']);
+    assert.equal(isIntraday(quote.time), false);
   });
 
-  test('reads only the tail of the history file, in date order', () => {
-    const rows = Array.from({ length: 400 }, (_, index) => `{"date": "${weekdaysBack('2026-06-30', 400)[399 - index]}", "volume": "0.0", "open": "1", "high": "1", "low": "1", "close": "${(15 + index / 100).toFixed(6)}"}`);
-    const text = `{"timestamp": "x", "data": [${rows.join(', ')}], "symbol": "_VIX"}`;
-    const tail = parseCboeHistoryTail(text, 120);
-    assert.equal(tail.length, 120);
-    assert.equal(tail.at(-1).date, '2026-06-30');
-    assert.equal(tail.at(-1).close, 18.99);
-    assert.ok(tail.every((row, index) => index === 0 || row.date > tail[index - 1].date));
+  test('after the 16:15 close: the day\'s official close even when a later value moved', () => {
+    const { quote } = parseYahooIndexChart('VIX', chartOf(bars, 20.3, at('2026-03-04T21:15:01Z')));
+    assert.deepEqual(quote, { symbol: 'VIX', price: 19.5, prevClose: 19.26, time: '2026-03-04T16:15:01' });
+    assert.equal(isIntraday(quote.time), false);
+  });
+
+  test('New York time across daylight saving, bars at 09:30 like the other indices', () => {
+    assert.equal(easternDateTime(at('2026-07-01T20:15:01Z')), '2026-07-01T16:15:01');
+    assert.equal(easternDateTime(at('2026-01-05T05:00:00Z')), '2026-01-05T00:00:00');
+    const { quote, closes } = parseYahooIndexChart('VIX3M', chartOf([['2026-06-30', 21], ['2026-07-01', 21.5]], 21.5, at('2026-07-01T20:15:01Z'), 'T13:30:00Z'));
+    assert.deepEqual(quote, { symbol: 'VIX3M', price: 21.5, prevClose: 21, time: '2026-07-01T16:15:01' });
+    assert.equal(closes.length, 2);
+  });
+
+  test('a chart without a price has no quote', () => {
+    assert.deepEqual(parseYahooIndexChart('VIX', null), { quote: null, closes: [] });
+    assert.equal(parseYahooIndexChart('VIX', chartOf(bars, 0, at('2026-03-04T15:05:00Z'))).quote, null);
+    assert.equal(parseYahooIndexChart('VIX', { chart: { result: [] } }).quote, null);
   });
 
   test('keeps monthly VX futures only, by expiry', () => {
@@ -56,6 +69,13 @@ describe('Cboe files', () => {
     const merged = mergeRatioHistory(vix, vix3m, { date: '2026-03-04', vix: 21, vix3m: 20 });
     assert.deepEqual(merged.map((point) => point.ratio), [0.9, 1, 1.05]);
     assert.equal(mergeRatioHistory(vix, vix3m, { date: '2026-03-03', vix: 19, vix3m: 20 }).at(-1).ratio, 0.95);
+  });
+
+  test('keeps about a year of the joined history', () => {
+    const days = weekdaysBack('2026-12-31', 300).reverse().map((date) => ({ date, close: 20 }));
+    const merged = mergeRatioHistory(days, days);
+    assert.equal(merged.length, 260);
+    assert.equal(merged.at(-1).date, '2026-12-31');
   });
 
   test('intraday until the 16:15 close', () => {

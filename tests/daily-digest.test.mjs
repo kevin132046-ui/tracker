@@ -117,6 +117,10 @@ describe('sources that could not be read', () => {
       ['股息紀錄（Yahoo）', '股息發放日（Nasdaq）', 'FactSet 報告', 'SEC 財報資料']);
     // SEC not set up (the desktop app): not checked, never an outage.
     assert.deepEqual(sourceCheckMissing({ ...fine, sec: null }, '2026-12-03'), []);
+    // Massive: checked only with its key.
+    assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: false }, '2026-12-03'), ['股息發放日（Massive）']);
+    assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: null }, '2026-12-03'), []);
+    assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: true }, '2026-12-03'), []);
   });
 
   const digest = (day, missing, status = 'ok') => ({ day, status, createdAt: `${day}T21:30:00Z`, body: status === 'ok' ? { day, missing } : null, error: null });

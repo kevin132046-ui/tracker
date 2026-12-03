@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import type { KnownPayDate } from '@/lib/dividend-pay-dates';
 import { matchPayDate, usDateToKey } from '@/lib/dividend-pay-dates';
 import { parseDateKey, zonedDate, zonedDateKey } from '@/lib/market-calendar';
@@ -6,12 +7,15 @@ import { quoteSummary, type RequestBudget } from '@/lib/server/yahoo-summary';
 
 /**
  * Where the dividend data comes from: Yahoo's chart events (every dividend since a date), Nasdaq's
- * dividend history (US listings, pay dates of past and declared dividends) and Yahoo's calendarEvents
- * (the next dividend only, any market). All three go through the market cache (memory, then D1), so
- * a new isolate does not ask again; a failed pay-date source just leaves the date to the estimate.
+ * dividend history (pay dates of past and declared dividends, Nasdaq listings only), Massive's
+ * dividends (formerly Polygon.io: every US listing, NYSE and ETFs included, the last two years on the
+ * free plan; only with the MASSIVE_API_KEY secret) and Yahoo's calendarEvents (the next dividend only,
+ * any market). All of them go through the market cache (memory, then D1), so a new isolate does not
+ * ask again; a failed pay-date source just leaves the date to the next source or the estimate.
  */
 const historyFreshMs = 6 * 60 * 60_000;
 const nasdaqFreshMs = 12 * 60 * 60_000;
+const massiveFreshMs = 12 * 60 * 60_000;
 const yahooFreshMs = 6 * 60 * 60_000;
 // Pay dates that already cover the latest dividend don't change: no need to ask again every few hours.
 const settledMs = 14 * 24 * 60 * 60_000;
@@ -23,6 +27,9 @@ const yahooHosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'] as c
 export const historyKey = (ticker: string) => `dividend:history:${ticker}`;
 export const nasdaqKey = (ticker: string) => `dividend:nasdaq:${ticker}`;
 export const yahooPayKey = (ticker: string) => `dividend:yahoo:${ticker}`;
+export const massiveKey = (ticker: string) => `dividend:massive:${ticker}`;
+/** Massive's free plan allows five calls a minute: one request asks it about this many tickers at most (the rest wait for the next request; what was found stays in D1). */
+export const maxMassiveLookups = 4;
 /** The ticker a cache key belongs to ("dividend:nasdaq:KO" → "KO"). */
 export const tickerOfKey = (key: string) => key.split(':').slice(2).join(':');
 
@@ -30,6 +37,7 @@ export type DividendPayout = { date: string; amount: number };
 type DividendHistory = { from: string; events: DividendPayout[] };
 type YahooChart = { chart?: { result?: Array<{ events?: { dividends?: Record<string, { amount?: number; date?: number }> } }> } };
 type NasdaqPayload = { data?: { dividends?: { rows?: Array<{ exOrEffDate?: string; paymentDate?: string; type?: string }> | null } | null } | null };
+type MassivePayload = { results?: Array<{ ex_dividend_date?: string; pay_date?: string }> | null };
 type CalendarPayload = { quoteSummary?: { result?: Array<{ calendarEvents?: { exDividendDate?: { raw?: number }; dividendDate?: { raw?: number } } }> | null } };
 
 const isPayDates = (value: unknown): value is KnownPayDate[] => Array.isArray(value)
@@ -126,7 +134,51 @@ export function nasdaqPayDates(ticker: string, latestExDate: string, budget: Req
   }, { freshMs: nasdaqFreshMs, retryMs, usable: isPayDates, keep: (value) => matchPayDate(latestExDate, value) !== null, keepMs: settledMs, fallback: [] });
 }
 
-/** Yahoo's next dividend (ex-date and pay date), for when Nasdaq doesn't have the latest one. */
+/** The server's Massive API key (Cloudflare secret MASSIVE_API_KEY), or '' without one (the desktop app, local runs). */
+export const massiveApiKey = () => String(env.MASSIVE_API_KEY ?? '').trim();
+
+/**
+ * Massive's dividends of a US `ticker` (ex-date and pay date), newest first, straight from the source (no
+ * cache; the health check in 每日彙總 uses it as is). The key goes in the Authorization header, never in
+ * the URL. Yahoo-style class shares (BRK-B) are written with a dot (BRK.B).
+ */
+export async function fetchMassivePayDates(ticker: string, apiKey: string): Promise<KnownPayDate[]> {
+  const params = new URLSearchParams({ ticker: ticker.replace('-', '.'), sort: 'ex_dividend_date.desc', limit: '40' });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`https://api.massive.com/stocks/v1/dividends?${params}`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': 'OptionFlow/1.0' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Massive returned ${response.status}.`);
+    const payload = await response.json() as MassivePayload;
+    return (payload.results ?? []).flatMap((row) => {
+      const exDate = parseDateKey(row.ex_dividend_date ?? '') ? row.ex_dividend_date! : null;
+      const payDate = parseDateKey(row.pay_date ?? '') ? row.pay_date! : null;
+      return exDate && payDate ? [{ exDate, payDate }] : [];
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Massive's pay dates, for US tickers whose latest dividend Nasdaq doesn't have (NYSE listings, ETFs). */
+export function massivePayDates(ticker: string, latestExDate: string, apiKey: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
+  return cache.load<KnownPayDate[]>(massiveKey(ticker), async () => {
+    if (budget.remaining <= 0) return skipLookup;
+    budget.remaining -= 1;
+    try {
+      return await fetchMassivePayDates(ticker, apiKey);
+    } catch (error) {
+      console.warn(`Massive dividend dates unavailable for ${ticker}:`, error instanceof Error ? error.message : error);
+      throw error;
+    }
+  }, { freshMs: massiveFreshMs, retryMs, usable: isPayDates, keep: (value) => matchPayDate(latestExDate, value) !== null, keepMs: settledMs, fallback: [] });
+}
+
+/** Yahoo's next dividend (ex-date and pay date), for when Nasdaq and Massive don't have the latest one. */
 export function yahooNextPayDate(ticker: string, latestExDate: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
   return cache.load<KnownPayDate[]>(yahooPayKey(ticker), async () => {
     if (budget.remaining <= 0) return skipLookup;

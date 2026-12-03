@@ -5,7 +5,7 @@
  */
 import { addDaysToKey, parseDateKey } from '@/lib/market-calendar';
 
-export type PaySource = 'nasdaq' | 'yahoo' | 'manual' | 'estimate';
+export type PaySource = 'nasdaq' | 'massive' | 'yahoo' | 'manual' | 'estimate';
 export type KnownPayDate = { exDate: string; payDate: string };
 export type CreditOn = 'pay' | 'ex';
 
@@ -51,12 +51,14 @@ export function estimatePayDate(exDate: string, currency: 'USD' | 'JPY', known: 
   return addDaysToKey(exDate, currency === 'JPY' ? jpPayLagDays : medianPayLag(known) ?? defaultUsPayLagDays);
 }
 
-/** Pay date and its source: a manual date first, then a data source, then an estimate. */
-export function resolvePayDate(exDate: string, currency: 'USD' | 'JPY', sources: { manual?: string | null; nasdaq?: KnownPayDate[]; yahoo?: KnownPayDate[] }): { payDate: string; paySource: PaySource } {
+/** Pay date and its source: a manual date first, then Nasdaq, Massive and Yahoo, then an estimate. */
+export function resolvePayDate(exDate: string, currency: 'USD' | 'JPY', sources: { manual?: string | null; nasdaq?: KnownPayDate[]; massive?: KnownPayDate[]; yahoo?: KnownPayDate[] }): { payDate: string; paySource: PaySource } {
   if (sources.manual && parseDateKey(sources.manual)) return { payDate: sources.manual, paySource: 'manual' };
   const nasdaq = matchPayDate(exDate, sources.nasdaq ?? []);
   if (nasdaq) return { payDate: nasdaq, paySource: 'nasdaq' };
+  const massive = matchPayDate(exDate, sources.massive ?? []);
+  if (massive) return { payDate: massive, paySource: 'massive' };
   const yahoo = matchPayDate(exDate, sources.yahoo ?? []);
   if (yahoo) return { payDate: yahoo, paySource: 'yahoo' };
-  return { payDate: estimatePayDate(exDate, currency, sources.nasdaq ?? []), paySource: 'estimate' };
+  return { payDate: estimatePayDate(exDate, currency, [...(sources.nasdaq ?? []), ...(sources.massive ?? [])]), paySource: 'estimate' };
 }

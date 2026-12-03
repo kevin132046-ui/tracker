@@ -3,7 +3,7 @@ import { GET as earningsGet } from '@/app/api/earnings/route';
 import { GET as marketRegimeGet } from '@/app/api/market-regime/route';
 import { GET as profileGet, type SymbolProfile } from '@/app/api/profile/route';
 import type { DigestBody, DigestOpenAi, DigestQuote, DigestRecord, DigestSettings, DigestStatus, DigestTrade } from '@/lib/daily-digest';
-import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, keptDigests, marketValueUsd, maxDigestSearches, quoteSymbolOf, regimeMissing, sortDigestEvents, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
+import { cleanDigestSettings, cleanNews, customDigestEvents, digestDayFor, expiringSoon, freeTierCheck, keptDigests, marketValueUsd, maxDigestSearches, quoteSymbolOf, regimeMissing, sortDigestEvents, sourceCheckMissing, topMovers, trackedValue, upcomingEvents } from '@/lib/daily-digest';
 import type { EarningsEvent } from '@/lib/earnings';
 import { extractJson } from '@/lib/ai-trade-entry';
 import { cashLikeList, largestExposureGroup } from '@/lib/exposure-prefs';
@@ -14,6 +14,7 @@ import { dailyDigestTable, ensureDatabase } from '@/lib/server/database';
 import { readModelRoles } from '@/lib/server/ai-model-roles-store';
 import { readExposurePrefs } from '@/lib/server/exposure-prefs-store';
 import { readFreeTier } from '@/lib/server/openai-free-tier-store';
+import { checkSources } from '@/lib/server/source-checks';
 import { checkOpenAiQuota, freeTierList, recordOpenAiUsage, usageScope } from '@/lib/server/openai-quota';
 import { readBalance, readCosts } from '@/lib/server/openai-spend-store';
 import { fetchLatestPrice } from '@/lib/server/yahoo-quote';
@@ -254,6 +255,9 @@ async function gather(db: D1Database, day: string, settings: DigestSettings, now
     regime = { id: reading.id, vix: reading.vix, ratio: Number(reading.ratio.toFixed(3)), previousId: previousReading?.id ?? null };
   }
   missing.push(...regimeMissing(regimePayload, Boolean(reading)));
+  // The sources the panels read on their own (dividends, FactSet, SEC): one small request each, after the
+  // quotes and lookups above so they don't compete for the Worker's six connections.
+  missing.push(...sourceCheckMissing(await checkSources(day), day));
 
   // News: 自動找資料 model, inside the free tokens, searches capped by count, by today's search cost and by the balance.
   const keys = secrets();

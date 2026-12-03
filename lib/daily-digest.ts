@@ -90,6 +90,35 @@ export function regimeMissing(payload: { errors?: readonly string[]; fallback?: 
   return items;
 }
 
+/**
+ * What the data-source checks in 每日彙總 found (lib/server/source-checks): one small request each to
+ * the sources the panels read on their own. true read, false failed, null not checked (SEC without
+ * SEC_CONTACT, as in the desktop app).
+ */
+export type SourceChecks = {
+  yahooDividends: boolean;
+  nasdaqDividends: boolean;
+  factset: { ok: boolean; date: string | null };
+  sec: boolean | null;
+};
+
+/** FactSet writes weekly and skips at most a holiday week: an issue older than this has stopped updating. */
+export const factsetStaleDays = 21;
+
+/** The missing items for the source checks, worded to stay the same day after day. */
+export function sourceCheckMissing(checks: SourceChecks, day: string): string[] {
+  const items: string[] = [];
+  if (!checks.yahooDividends) items.push('股息紀錄（Yahoo）');
+  if (!checks.nasdaqDividends) items.push('股息發放日（Nasdaq）');
+  if (!checks.factset.ok) items.push('FactSet 報告');
+  else {
+    const age = checks.factset.date ? (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${checks.factset.date}T00:00:00Z`)) / 86_400_000 : Infinity;
+    if (!(age <= factsetStaleDays)) items.push('FactSet 報告（超過 3 週沒有新的一期）');
+  }
+  if (checks.sec === false) items.push('SEC 財報資料');
+  return items;
+}
+
 /** A part 每日彙總 couldn't read on several sessions in a row, ending with the latest digest. */
 export type SourceOutage = { key: string; label: string; days: number; since: string; latest: string };
 

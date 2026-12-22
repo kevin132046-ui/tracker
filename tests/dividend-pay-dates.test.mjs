@@ -8,11 +8,11 @@ describe('which pay date wins', () => {
   const massive = [{ exDate: '2026-02-11', payDate: '2026-03-04' }, { exDate: '2025-11-12', payDate: '2025-12-01' }];
   const yahoo = [{ exDate: '2026-02-11', payDate: '2026-03-06' }];
 
-  test('manual, then Nasdaq, then Massive, then Yahoo', () => {
+  test('manual, then Massive, then Nasdaq, then Yahoo', () => {
     assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { manual: '2026-03-09', nasdaq, massive, yahoo }), { payDate: '2026-03-09', paySource: 'manual' });
-    assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { nasdaq, massive, yahoo }), { payDate: '2026-03-05', paySource: 'nasdaq' });
-    // An NYSE listing: Nasdaq has nothing, Massive has it.
-    assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { nasdaq: [], massive, yahoo }), { payDate: '2026-03-04', paySource: 'massive' });
+    assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { nasdaq, massive, yahoo }), { payDate: '2026-03-04', paySource: 'massive' });
+    // Massive has no answer (no key, or not this time): Nasdaq's date stands in.
+    assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { nasdaq, massive: [], yahoo }), { payDate: '2026-03-05', paySource: 'nasdaq' });
     assert.deepEqual(resolvePayDate('2026-02-11', 'USD', { nasdaq: [], massive: [], yahoo }), { payDate: '2026-03-06', paySource: 'yahoo' });
   });
 

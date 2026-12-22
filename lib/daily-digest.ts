@@ -97,6 +97,7 @@ export function regimeMissing(payload: { errors?: readonly string[]; fallback?: 
  */
 export type SourceChecks = {
   yahooDividends: boolean;
+  /** Nasdaq's dividend table: the backup for pay dates where Massive is used, the first source without it. */
   nasdaqDividends: boolean;
   /** Massive's dividends for an NYSE stock; null without the MASSIVE_API_KEY secret (not used there). */
   massiveDividends?: boolean | null;
@@ -107,11 +108,15 @@ export type SourceChecks = {
 /** FactSet writes weekly and skips at most a holiday week: an issue older than this has stopped updating. */
 export const factsetStaleDays = 21;
 
-/** The missing items for the source checks, worded to stay the same day after day. */
+/**
+ * The missing items for the source checks, worded to stay the same day after day. Nasdaq only counts
+ * while Massive isn't answering: with Massive no pay date is missing, so its backup being down is no
+ * reason for an alert (`/api/daily-digest?check=sources` still shows it).
+ */
 export function sourceCheckMissing(checks: SourceChecks, day: string): string[] {
   const items: string[] = [];
   if (!checks.yahooDividends) items.push('股息紀錄（Yahoo）');
-  if (!checks.nasdaqDividends) items.push('股息發放日（Nasdaq）');
+  if (!checks.nasdaqDividends && checks.massiveDividends !== true) items.push('股息發放日（Nasdaq）');
   if (checks.massiveDividends === false) items.push('股息發放日（Massive）');
   if (!checks.factset.ok) items.push('FactSet 報告');
   else {

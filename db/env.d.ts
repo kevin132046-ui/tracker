@@ -15,7 +15,7 @@ declare namespace Cloudflare {
     OPENAI_MODEL?: string;
     // Contact email for the User-Agent SEC requires on EDGAR requests.
     SEC_CONTACT?: string;
-    // Massive (formerly Polygon.io) API key for dividend pay dates of NYSE listings and ETFs. Server only.
+    // Massive (formerly Polygon.io) API key: the first source of US dividend pay dates. Server only.
     MASSIVE_API_KEY?: string;
     // OpenAI admin key for the organisation Usage API (free-token checks). Server only.
     OPENAI_ADMIN_KEY?: string;

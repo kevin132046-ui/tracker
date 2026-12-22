@@ -181,8 +181,12 @@ describe('dividend sources through the cache', () => {
     const { db } = fakeD1();
     let now = Date.parse('2026-03-02T12:00:00Z');
     let requests = 0;
-    globalThis.fetch = async () => {
+    globalThis.fetch = async (_url, init) => {
       requests += 1;
+      // The request says who it is, not that it comes from a browser on nasdaq.com.
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('user-agent'), 'OptionFlow/1.0');
+      assert.equal(headers.get('origin') ?? headers.get('referer'), null);
       return json({ data: { dividends: { rows: [{ exOrEffDate: '02/11/2026', paymentDate: '03/05/2026', type: 'Cash' }] } } });
     };
     const budget = { remaining: 5 };

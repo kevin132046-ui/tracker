@@ -121,6 +121,10 @@ describe('sources that could not be read', () => {
     assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: false }, '2026-12-03'), ['股息發放日（Massive）']);
     assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: null }, '2026-12-03'), []);
     assert.deepEqual(sourceCheckMissing({ ...fine, massiveDividends: true }, '2026-12-03'), []);
+    // Nasdaq is only the backup while Massive answers; it counts without Massive, or when both fail.
+    assert.deepEqual(sourceCheckMissing({ ...fine, nasdaqDividends: false, massiveDividends: true }, '2026-12-03'), []);
+    assert.deepEqual(sourceCheckMissing({ ...fine, nasdaqDividends: false, massiveDividends: null }, '2026-12-03'), ['股息發放日（Nasdaq）']);
+    assert.deepEqual(sourceCheckMissing({ ...fine, nasdaqDividends: false, massiveDividends: false }, '2026-12-03'), ['股息發放日（Nasdaq）', '股息發放日（Massive）']);
   });
 
   const digest = (day, missing, status = 'ok') => ({ day, status, createdAt: `${day}T21:30:00Z`, body: status === 'ok' ? { day, missing } : null, error: null });

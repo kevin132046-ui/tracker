@@ -6,11 +6,11 @@ import { skipLookup, type MarketCache } from '@/lib/server/market-cache';
 import { quoteSummary, type RequestBudget } from '@/lib/server/yahoo-summary';
 
 /**
- * Where the dividend data comes from: Yahoo's chart events (every dividend since a date), Nasdaq's
- * dividend history (pay dates of past and declared dividends, Nasdaq listings only), Massive's
- * dividends (formerly Polygon.io: every US listing, NYSE and ETFs included, the last two years on the
- * free plan; only with the MASSIVE_API_KEY secret) and Yahoo's calendarEvents (the next dividend only,
- * any market). All of them go through the market cache (memory, then D1), so a new isolate does not
+ * Where the dividend data comes from: Yahoo's chart events (every dividend since a date), then the pay
+ * dates, in this order: Massive's dividends (formerly Polygon.io: every US listing, NYSE and ETFs
+ * included, the last two years on the free plan; only with the MASSIVE_API_KEY secret), Nasdaq's
+ * dividend history (Nasdaq listings only, no documented API, so only a backup) and Yahoo's
+ * calendarEvents (the next dividend only, any market). All of them go through the market cache (memory, then D1), so a new isolate does not
  * ask again; a failed pay-date source just leaves the date to the next source or the estimate.
  */
 const historyFreshMs = 6 * 60 * 60_000;
@@ -92,19 +92,17 @@ export async function dividendHistory(ticker: string, startDate: string, endDate
   return history.events;
 }
 
-/** Nasdaq's pay dates for a US listing. Kept while they cover `latestExDate`, the newest dividend known. */
-/** Nasdaq's cash dividends of a US `ticker` (ex-date and pay date), straight from the source (no cache; the health check in 每日彙總 uses it as is). */
+/**
+ * Nasdaq's cash dividends of a US `ticker` (ex-date and pay date), straight from the source (no cache;
+ * the health check in 每日彙總 uses it as is). The request says who it is: if Nasdaq refuses it, the date
+ * is left to the other sources rather than asked for under a browser's name.
+ */
 export async function fetchNasdaqPayDates(ticker: string): Promise<KnownPayDate[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/dividends?assetclass=stocks`, {
-      headers: {
-        Accept: 'application/json, text/plain, */*',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
-        Origin: 'https://www.nasdaq.com',
-        Referer: 'https://www.nasdaq.com/',
-      },
+      headers: { Accept: 'application/json', 'User-Agent': 'OptionFlow/1.0' },
       cache: 'no-store',
       signal: controller.signal,
     });
@@ -121,6 +119,7 @@ export async function fetchNasdaqPayDates(ticker: string): Promise<KnownPayDate[
   }
 }
 
+/** Nasdaq's pay dates for a US listing Massive didn't answer. Kept while they cover `latestExDate`, the newest dividend known. */
 export function nasdaqPayDates(ticker: string, latestExDate: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
   return cache.load<KnownPayDate[]>(nasdaqKey(ticker), async () => {
     if (budget.remaining <= 0) return skipLookup;
@@ -164,7 +163,7 @@ export async function fetchMassivePayDates(ticker: string, apiKey: string): Prom
   }
 }
 
-/** Massive's pay dates, for US tickers whose latest dividend Nasdaq doesn't have (NYSE listings, ETFs). */
+/** Massive's pay dates, the first source for any US ticker. Kept while they cover `latestExDate`. */
 export function massivePayDates(ticker: string, latestExDate: string, apiKey: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
   return cache.load<KnownPayDate[]>(massiveKey(ticker), async () => {
     if (budget.remaining <= 0) return skipLookup;
@@ -178,7 +177,7 @@ export function massivePayDates(ticker: string, latestExDate: string, apiKey: st
   }, { freshMs: massiveFreshMs, retryMs, usable: isPayDates, keep: (value) => matchPayDate(latestExDate, value) !== null, keepMs: settledMs, fallback: [] });
 }
 
-/** Yahoo's next dividend (ex-date and pay date), for when Nasdaq and Massive don't have the latest one. */
+/** Yahoo's next dividend (ex-date and pay date), for when Massive and Nasdaq don't have the latest one. */
 export function yahooNextPayDate(ticker: string, latestExDate: string, budget: RequestBudget, cache: MarketCache): Promise<KnownPayDate[]> {
   return cache.load<KnownPayDate[]>(yahooPayKey(ticker), async () => {
     if (budget.remaining <= 0) return skipLookup;

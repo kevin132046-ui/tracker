@@ -18,7 +18,7 @@ const local = 'https://digest.local';
  */
 const dividendSymbol = 'AAPL';
 const secSymbol = 'AAPL';
-/** An NYSE stock that pays every quarter: the case Massive is there for (Nasdaq's table has no NYSE listings). */
+/** An NYSE stock that pays every quarter: only Massive has its past pay dates (Nasdaq's table has no NYSE listings). */
 const nyseDividendSymbol = 'KO';
 const checkMs = 10_000;
 

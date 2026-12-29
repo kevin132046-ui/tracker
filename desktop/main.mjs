@@ -1,10 +1,11 @@
 // OptionFlow desktop: one window onto the site, served from this computer (server.mjs).
-import { app, BrowserWindow, Menu, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defaultPort, keyHeader, seedDefaultBackground, startServer } from './server.mjs';
+import { tileBounds } from './tiles.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -45,6 +46,11 @@ function writeSettings(patch) {
 let server = null;
 let window = null;
 
+const about = () => dialog.showMessageBox(window, { type: 'info', title: 'OptionFlow', message: `OptionFlow 桌面版 ${app.getVersion()}`, detail: `資料存在：\n${dataDir}\n\n程式碼以 MIT License 釋出。` });
+const openProject = () => shell.openExternal('https://github.com/kevin132046-ui/tracker');
+
+// The window has no menu bar; the page's 「⋯」 menu shows the commands. This menu keeps the system
+// shortcuts working (editing, zoom, full screen, close) even if the page itself fails to load.
 function buildMenu() {
   const template = [
     {
@@ -53,13 +59,26 @@ function buildMenu() {
         { label: '開啟資料資料夾', click: () => shell.openPath(dataDir) },
         { label: '開啟記錄檔資料夾', click: () => shell.openPath(logDir) },
         { type: 'separator' },
+        { label: '關閉視窗', role: 'close' },
         { label: '結束', role: 'quit' },
+      ],
+    },
+    {
+      label: '編輯',
+      submenu: [
+        { label: '還原', role: 'undo' },
+        { label: '重做', role: 'redo' },
+        { type: 'separator' },
+        { label: '剪下', role: 'cut' },
+        { label: '拷貝', role: 'copy' },
+        { label: '貼上', role: 'paste' },
+        { label: '全選', role: 'selectAll' },
       ],
     },
     {
       label: '檢視',
       submenu: [
-        { label: '重新載入', role: 'reload' },
+        { label: '重新載入', role: 'reload', accelerator: 'CmdOrCtrl+Shift+R' },
         { label: '實際大小', role: 'resetZoom' },
         { label: '放大', role: 'zoomIn' },
         { label: '縮小', role: 'zoomOut' },
@@ -71,12 +90,70 @@ function buildMenu() {
     {
       label: '說明',
       submenu: [
-        { label: 'GitHub 專案頁', click: () => shell.openExternal('https://github.com/kevin132046-ui/tracker') },
-        { label: `關於 OptionFlow ${app.getVersion()}`, click: () => dialog.showMessageBox({ type: 'info', title: 'OptionFlow', message: `OptionFlow 桌面版 ${app.getVersion()}`, detail: `資料存在：\n${dataDir}\n\n程式碼以 MIT License 釋出。` }) },
+        { label: 'GitHub 專案頁', click: openProject },
+        { label: `關於 OptionFlow ${app.getVersion()}`, click: about },
       ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// ---------- The page's window buttons and 「⋯」 menu (preload.cjs) ----------
+let untiled = null;
+
+function tile(zone) {
+  if (!window) return;
+  const bounds = tileBounds(zone, screen.getDisplayMatching(window.getBounds()).workArea);
+  if (!bounds) return;
+  if (!untiled) untiled = window.getNormalBounds();
+  if (window.isFullScreen()) window.setFullScreen(false);
+  if (window.isMaximized()) window.unmaximize();
+  window.setBounds(bounds);
+}
+
+function untile() {
+  if (!window) return;
+  if (window.isFullScreen()) window.setFullScreen(false);
+  if (window.isMaximized()) window.unmaximize();
+  if (untiled) window.setBounds(untiled);
+  untiled = null;
+}
+
+const zoomBy = (step) => { if (window) window.webContents.zoomLevel = step ? Math.max(-3, Math.min(4, window.webContents.zoomLevel + step)) : 0; };
+const commands = {
+  minimize: () => window?.minimize(),
+  maximize: () => { if (window?.isMaximized()) window.unmaximize(); else window?.maximize(); },
+  close: () => window?.close(),
+  restore: untile,
+  fullscreen: () => window?.setFullScreen(!window.isFullScreen()),
+  'zoom-in': () => zoomBy(0.5),
+  'zoom-out': () => zoomBy(-0.5),
+  'zoom-reset': () => zoomBy(0),
+  'open-data': () => shell.openPath(dataDir),
+  'open-logs': () => shell.openPath(logDir),
+  project: openProject,
+  about,
+};
+
+function listenToPage(origin) {
+  ipcMain.on('desktop:run', (event, command) => {
+    // Only the app's own page, in its own window.
+    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame?.origin !== origin) return;
+    if (typeof command !== 'string') return;
+    if (command.startsWith('tile:')) tile(command.slice(5));
+    else if (Object.hasOwn(commands, command)) void commands[command]();
+  });
+}
+
+/** Right click on text: the usual editing menu. Everything else on the page has its own menu. */
+function editMenuOnText(contents) {
+  contents.on('context-menu', (event, params) => {
+    if (!params.isEditable && !params.selectionText.trim()) return;
+    const { editFlags } = params;
+    Menu.buildFromTemplate(params.isEditable
+      ? [{ label: '剪下', role: 'cut', enabled: editFlags.canCut }, { label: '拷貝', role: 'copy', enabled: editFlags.canCopy }, { label: '貼上', role: 'paste', enabled: editFlags.canPaste }, { type: 'separator' }, { label: '全選', role: 'selectAll' }]
+      : [{ label: '拷貝', role: 'copy' }]).popup({ window });
+  });
 }
 
 /** Only the local site opens inside the window; every other link goes to the system browser. */
@@ -119,20 +196,21 @@ function createWindow(url) {
     height: saved?.height ?? 900,
     x: saved?.x,
     y: saved?.y,
-    minWidth: 380,
+    minWidth: 760,
     minHeight: 560,
     title: 'OptionFlow',
     backgroundColor: '#0c0d11',
+    // The page draws the title bar: toolbar, and round buttons at the right (components/desktop).
+    titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     show: false,
     icon: path.join(here, 'resources', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
+  if (process.platform === 'darwin') window.setWindowButtonVisibility(false);
   if (readSettings().maximized) window.maximize();
   keepLinksOutside(window.webContents, url);
-  // Windows and Linux draw real scrollbars; when a font is a pixel wider than on the site (the vertical
-  // 桔梗 title), the page would grow a horizontal one. Nothing on the page is meant to scroll sideways.
-  window.webContents.on('dom-ready', () => { void window?.webContents.insertCSS('html { overflow-x: clip; }'); });
+  editMenuOnText(window.webContents);
   window.once('ready-to-show', () => window.show());
   window.on('close', () => {
     if (!window.isMaximized() && !window.isFullScreen()) writeSettings({ bounds: window.getBounds() });
@@ -158,6 +236,7 @@ async function start() {
     }
   }
   lockDownSession(server.url, server.key);
+  listenToPage(server.url);
   buildMenu();
   const win = createWindow(server.url);
   if (smokeTest) await runSmokeTest(win);
@@ -184,12 +263,14 @@ async function runSmokeTest(win) {
     const result = await win.webContents.executeJavaScript(`(async () => {
       const trades = await fetch('/api/trades').then((r) => r.json());
       const background = await fetch('/api/background').then((r) => r.json());
-      return { title: document.title, trades: Array.isArray(trades.trades) ? trades.trades.length : -1, background: background.exists === true };
+      return { title: document.title, trades: Array.isArray(trades.trades) ? trades.trades.length : -1, background: background.exists === true, desktop: document.documentElement.dataset.desktop === '1' };
     })()`);
     console.log(`SMOKE ${JSON.stringify(result)}`);
-    if (!/OptionFlow/.test(result.title) || result.trades < 1 || !result.background) throw new Error(JSON.stringify(result));
+    if (!/OptionFlow/.test(result.title) || result.trades < 1 || !result.background || !result.desktop) throw new Error(JSON.stringify(result));
     if (smokeShot) {
       await new Promise((resolve) => setTimeout(resolve, 12_000));
+      const buttons = await win.webContents.executeJavaScript("document.querySelectorAll('.desk-lights button').length");
+      if (buttons !== 3) throw new Error(`window buttons: ${buttons}`);
       fs.writeFileSync(smokeShot, (await win.webContents.capturePage()).toPNG());
     }
     clearTimeout(timer);

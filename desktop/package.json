@@ -45,6 +45,8 @@
     "files": [
       "main.mjs",
       "server.mjs",
+      "tiles.mjs",
+      "preload.cjs",
       "package.json",
       "resources/icon.png",
       "!node_modules/sharp/**",

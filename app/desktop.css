@@ -1,0 +1,185 @@
+/*
+ * The desktop app (<html data-desktop>, set by lib/wafu/theme.ts when desktop/preload.cjs is there). The
+ * window works like a macOS app: sidebar, one toolbar that is also the title bar, one view at a time,
+ * menus, sheets and a settings window. Colours are the chosen 和風 theme's. The website is not affected.
+ */
+:root[data-desktop] {
+  --desk-bar: 52px; --desk-side: 216px; --desk-lights: 88px;
+  --desk-font: -apple-system, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', system-ui, sans-serif;
+  --desk-fill: rgb(var(--wa-raise-rgb) / .08);
+}
+:root[data-desktop][data-desk-sidebar='off'] { --desk-side: 0px; }
+:root[data-desktop], :root[data-desktop] body { height: 100%; overflow: hidden; }
+:root[data-desktop] body { cursor: default; user-select: none; }
+:root[data-desktop] :is(input, textarea, .wafu-assistant p, .digest-body, .notes-field) { user-select: text; }
+:root[data-desktop] :is(button, a, label, summary, select):not(:disabled) { cursor: default; }
+:root[data-desktop] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea) { cursor: text; }
+:root[data-desktop] ::-webkit-scrollbar { width: 11px; height: 11px; }
+:root[data-desktop] ::-webkit-scrollbar-track, :root[data-desktop] ::-webkit-scrollbar-corner { background: transparent; }
+:root[data-desktop] ::-webkit-scrollbar-thumb { background: rgb(var(--wa-raise-rgb) / .24); border: 3px solid transparent; border-radius: 99px; background-clip: content-box; }
+:root[data-desktop] ::-webkit-scrollbar-thumb:hover { background: rgb(var(--wa-raise-rgb) / .42); background-clip: content-box; }
+:root[data-desktop] :is(.topbar, .side-nav, .home-bar-settings-card, .drilldown-bar) { display: none; }
+
+/* ---------- Title bar: drags the window; everything that can be clicked does not ---------- */
+.desk-toolbar, .desk-sidebar-bar { app-region: drag; -webkit-app-region: drag; }
+:root[data-desktop] :is(.desk-toolbar, .desk-sidebar-bar) :is(button, label, input, [role='dialog']),
+.desk-lights, .desk-menu, :root[data-desktop] :is([role='dialog'], [role='alertdialog'], .op, .toast) { app-region: no-drag; -webkit-app-region: no-drag; }
+/* Settings and AI sit in the window's own panes; the research page is part of the content. */
+
+.desk-toolbar { position: fixed; z-index: 30; top: 0; left: var(--desk-side); right: 0; height: var(--desk-bar); display: flex; align-items: center; gap: 4px; padding: 0 var(--desk-lights) 0 14px; color: var(--wa-ink); font: 13px/1.3 var(--desk-font); background: rgb(var(--wa-bg-rgb) / .82); border-bottom: 1px solid var(--wa-line); backdrop-filter: blur(24px) saturate(1.4); }
+.desk-title { flex: 1 1 0; min-width: 60px; margin: 0 8px; overflow: hidden; white-space: nowrap; pointer-events: none; }
+.desk-title b { display: block; font-size: 15px; font-weight: 600; text-overflow: ellipsis; overflow: hidden; }
+.desk-title span { color: var(--wa-muted); font-size: 12px; }
+.desk-icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.desk-tool, .desk-toolbar .wafu-notify-toggle { flex: none; display: grid; place-items: center; width: 32px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
+:root[data-wafu] .desk-toolbar .wafu-notify-toggle { width: 32px; height: 28px; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+.desk-tool:hover:not(:disabled), :root[data-wafu] .desk-toolbar .wafu-notify-toggle:is(:hover, [aria-expanded='true']) { color: var(--wa-ink); background: var(--desk-fill); }
+.desk-tool:active:not(:disabled), .desk-tool.is-on { color: var(--wa-ink); background: rgb(var(--wa-raise-rgb) / .14); }
+.desk-tool:disabled { opacity: .35; }
+.desk-tool.is-busy .desk-icon { animation: desk-turn 1s linear infinite; }
+@keyframes desk-turn { to { rotate: 360deg; } }
+.desk-search { flex: 0 1 200px; min-width: 90px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 4px; color: var(--wa-muted); background: var(--desk-fill); border-radius: 7px; }
+.desk-search input { width: 100%; min-width: 0; padding: 0; color: var(--wa-ink); font: 13px var(--desk-font); background: none; border: 0; outline: 0; }
+.desk-search:focus-within { box-shadow: 0 0 0 3px rgb(var(--wa-accent-rgb) / .5); }
+
+/* ---------- Window buttons: at the right, minimise, maximise, close ---------- */
+/* Above the opening animation, so the window can always be closed. */
+.desk-lights { position: fixed; z-index: 1100; top: 0; right: 0; height: var(--desk-bar); display: flex; align-items: center; gap: 0; padding-right: 10px; }
+.desk-lights button { position: relative; display: grid; place-items: center; width: 21px; height: 28px; padding: 0; color: rgb(0 0 0 / .62); background: none; border: 0; }
+.desk-lights button::before { content: ''; position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .25); }
+.desk-lights .is-min { --light: #febc2e; } .desk-lights .is-max { --light: #28c840; } .desk-lights .is-close { --light: #ff5f57; }
+.desk-lights svg { position: relative; width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
+.desk-lights:hover svg, .desk-lights button:focus-visible svg { opacity: 1; }
+.desk-lights button:active::before { filter: brightness(.8); }
+:root[data-desk-blur] .desk-lights:not(:hover) button { --light: #6b6e76; }
+
+/* ---------- Sidebar ---------- */
+.desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 216px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 86%, transparent); border-right: 1px solid var(--wa-line); backdrop-filter: blur(30px) saturate(1.5); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+:root[data-desk-sidebar='off'] .desk-sidebar { translate: -100% 0; visibility: hidden; transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; }
+.desk-sidebar-bar { flex: none; height: var(--desk-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; font-size: 14px; }
+.desk-sidebar nav { flex: 1; min-height: 0; overflow: auto; padding: 2px 10px 12px; }
+.desk-sidebar h3 { margin: 14px 8px 4px; color: var(--wa-muted); font: 600 11px/1.4 var(--desk-font); letter-spacing: 0; }
+.desk-sidebar nav button { width: 100%; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: 6px; }
+.desk-sidebar nav button .desk-icon { color: var(--wa-accent); }
+.desk-sidebar nav button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-sidebar nav small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.desk-sidebar nav [aria-current='page'], .desk-sidebar nav [aria-current='page'] :is(.desk-icon, small) { color: var(--wa-on-accent); }
+.desk-sidebar nav [aria-current='page'] { background: var(--wa-accent); font-weight: 500; }
+:root[data-desk-blur] .desk-sidebar nav [aria-current='page'] { background: rgb(var(--wa-raise-rgb) / .16); }
+:root[data-desk-blur] .desk-sidebar nav [aria-current='page'], :root[data-desk-blur] .desk-sidebar nav [aria-current='page'] :is(.desk-icon, small) { color: var(--wa-ink); }
+.desk-status { flex: none; display: grid; gap: 4px; padding: 10px 18px 14px; border-top: 1px solid var(--wa-line); }
+.desk-status .market-pill { margin: 0; font-size: 12px; }
+
+/* ---------- Content: one view at a time ---------- */
+:root[data-desktop][data-wafu] .page-frame { position: fixed; inset: var(--desk-bar) 0 0 var(--desk-side); width: auto; margin: 0; display: block; overflow: auto; transition: left .22s cubic-bezier(.2, .8, .2, 1); }
+:root[data-desktop] .page-frame:has(~ .wafu-assistant-backdrop) { right: 380px; }
+:root[data-desktop] .dashboard { padding: 22px 22px 36px; container: desk / inline-size; }
+:root[data-desktop] .holiday-notice { position: fixed; z-index: 29; top: var(--desk-bar); left: var(--desk-side); right: 0; width: auto; margin: 0; }
+:root[data-desktop] .shell > .holiday-notice ~ .page-frame { top: calc(var(--desk-bar) + 58px); }
+:root[data-desk-view='overview'] .dashboard > :not(#overview, .metric-grid, #returns, .wafu-pair-grid),
+:root[data-desk-view='positions'] .dashboard > :not(#positions),
+:root[data-desk-view='returns'] .dashboard > :not(#returns, #six-metrics),
+:root[data-desk-view='market'] .dashboard > :not(#market-regime, .wafu-pair-grid),
+:root[data-desk-view='risk'] .dashboard > :not(#exposure),
+:root[data-desk-view='broker'] .dashboard > :not(#broker-hub),
+:root[data-desk-view='stock'] .dashboard > :not(.wafu-research-backdrop) { display: none !important; }
+:root[data-desktop] .content-grid.wafu-pair-grid { grid-template-columns: minmax(0, 1fr); }
+:root[data-desk-view='overview'] .macro-panel, :root[data-desk-view='market'] .allocation-panel { display: none; }
+/* The window's title names the view, so its only block does not repeat it. */
+:root[data-desk-view='positions'] .positions-toolbar > div:first-child,
+:root[data-desk-view='positions'] .positions-toolbar :is(.search, .toolbar-actions > .primary-button) { display: none; }
+:root[data-desktop] :is(.metric-card-link, .panel, .primary-button, .secondary-button):is(:hover, :active) { transform: none; }
+
+/* A stock's page (the website's drawer) */
+:root[data-desktop] .wafu-research-backdrop { position: static; display: block; background: none; animation: none; }
+:root[data-desktop] .wafu-research { width: auto; height: auto; background: none; border: 0; box-shadow: none; animation: none; }
+:root[data-desktop] :is(.wafu-research-close, .wafu-research-switch, .wafu-research-head h2) { display: none; }
+:root[data-desktop] .wafu-research-head { padding: 0 0 12px; }
+:root[data-desktop] .wafu-research-sub { font-size: 13.5px; }
+:root[data-desktop] .wafu-research-body { overflow: visible; padding: 16px 0 0; }
+/* Segmented controls */
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) { display: inline-flex; align-self: flex-start; gap: 0; margin: 0; padding: 2px; overflow: visible; background: var(--desk-fill); border: 0; border-radius: 8px; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button { height: 26px; min-height: 0; padding: 0 14px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs button.on, .positions-toolbar .view-switch button.active) { background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button::after { display: none; }
+
+/* ---------- The trade list ---------- */
+.desk-list { outline: 0; }
+.desk-list tr[aria-selected='true'] > td { background: var(--wa-accent) !important; }
+.desk-list tr[aria-selected='true'] > td, .desk-list tr[aria-selected='true'] > td :is(strong, span, small, i, button, .positive, .negative) { color: var(--wa-on-accent) !important; }
+.desk-list tr[aria-selected='true'] .status { background: none; }
+:root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desk-blur] .desk-list tr[aria-selected='true'] > td { background: rgb(var(--wa-raise-rgb) / .16) !important; }
+:root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td :is(strong, span, small, i, button) { color: var(--wa-ink) !important; }
+.desk-sort { padding: 0; color: inherit; font: inherit; letter-spacing: inherit; background: none; border: 0; white-space: nowrap; }
+.desk-sort:hover { color: var(--wa-ink); }
+.desk-sort i { display: inline-block; min-width: 1em; font-style: normal; text-align: center; }
+
+/* ---------- Menus ---------- */
+.desk-menu { position: fixed; z-index: 1000; min-width: 210px; max-height: calc(100vh - 16px); overflow: auto; padding: 5px; color: var(--wa-ink); font: 13px/1.3 var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 88%, transparent); border-radius: 8px; outline: 0; box-shadow: inset 0 0 0 1px var(--wa-line-2), 0 12px 36px rgb(0 0 0 / .45); backdrop-filter: blur(30px) saturate(1.6); }
+.desk-menu button { width: 100%; min-height: 24px; display: flex; align-items: center; padding: 0 10px 0 4px; color: inherit; font: inherit; text-align: left; white-space: nowrap; background: none; border: 0; border-radius: 5px; }
+.desk-menu button > i { flex: none; width: 17px; font-style: normal; text-align: center; }
+.desk-menu button > span { flex: 1; }
+.desk-menu kbd { margin-left: 26px; color: var(--wa-muted); font: inherit; }
+.desk-menu button:is(:hover, :focus):not(:disabled) { color: var(--wa-on-accent); background: var(--wa-accent); outline: 0; }
+.desk-menu button:is(:hover, :focus):not(:disabled) kbd { color: inherit; }
+.desk-menu button:disabled { opacity: .4; }
+.desk-menu hr { margin: 5px 10px; border: 0; border-top: 1px solid var(--wa-line); }
+.desk-menu h4 { margin: 4px 10px 3px 21px; color: var(--wa-muted); font: 600 11px/1.4 var(--desk-font); }
+.desk-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 8px 6px; }
+.desk-tiles button { min-height: 32px; justify-content: center; padding: 0; }
+.desk-tiles button > i { position: relative; width: 27px; height: 19px; border: 1.4px solid currentColor; border-radius: 3px; }
+.desk-tiles i::after { content: ''; position: absolute; inset: 1px; border-radius: 1px; background: currentColor; }
+.desk-tiles :is(.is-left, .is-top-left, .is-bottom-left) i::after { right: 50%; }
+.desk-tiles :is(.is-right, .is-top-right, .is-bottom-right) i::after { left: 50%; }
+.desk-tiles :is(.is-top, .is-top-left, .is-top-right) i::after { bottom: 50%; }
+.desk-tiles :is(.is-bottom, .is-bottom-left, .is-bottom-right) i::after { top: 50%; }
+
+/* ---------- Sheets ---------- */
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) { background: rgb(0 0 0 / .36); backdrop-filter: none; animation: desk-fade .14s; }
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { border-radius: 12px; animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
+@keyframes desk-fade { from { opacity: 0; } }
+@keyframes desk-sheet { from { opacity: 0; transform: scale(.95); } }
+.desk-look { width: min(520px, 100%); padding: 18px 20px 20px; color: var(--wa-ink); font: 13px/1.5 var(--desk-font); background: var(--wa-panel-solid); border: 1px solid var(--wa-line-2); outline: 0; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }
+.desk-look header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.desk-look header > div { flex: 1; min-width: 0; } .desk-look header b { display: block; font-size: 16px; } .desk-look header span { color: var(--wa-muted); }
+.desk-look-figure { font: 600 36px/1.1 var(--wa-f-display); font-variant-numeric: tabular-nums; }
+.desk-look-figure.positive { color: var(--wa-up); } .desk-look-figure.negative { color: var(--wa-down); }
+.desk-look p { margin: 6px 0 0; color: var(--wa-muted); }
+.desk-look-chart { margin-top: 14px; } .desk-look-chart svg { display: block; width: 100%; height: 90px; }
+.desk-look dl { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 16px 0 0; } .desk-look dt { color: var(--wa-muted); font-size: 12px; } .desk-look dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.desk-look .desk-look-notes { padding-top: 12px; margin-top: 14px; color: var(--wa-ink-2); border-top: 1px solid var(--wa-line); user-select: text; white-space: pre-wrap; }
+.toast-undo { padding: 0 0 0 6px; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+
+/* ---------- AI 助理: a pane at the right ---------- */
+:root[data-desktop] .wafu-assistant-backdrop { inset: var(--desk-bar) 0 0 auto; z-index: 28; width: 380px; background: none; }
+:root[data-desktop] .wafu-assistant { width: 100%; box-shadow: none; }
+
+/* ---------- 設定: a window of its own over the page, moved by its title ---------- */
+:root[data-desktop] .settings-backdrop { z-index: 40; background: none; animation: none; pointer-events: none; display: grid; place-items: center; padding: 60px 16px 16px; }
+:root[data-desktop][data-wafu] .settings-panel { pointer-events: auto; position: relative; width: min(820px, 100%); height: min(620px, 100%); display: grid; grid-template: auto minmax(0, 1fr) / 180px minmax(0, 1fr); overflow: hidden; translate: var(--desk-set-x, 0) var(--desk-set-y, 0); border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--wa-line-2), 0 26px 80px rgb(0 0 0 / .55); animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
+:root[data-desktop][data-wafu] .settings-panel > header { position: static; grid-area: 1 / 2; align-items: center; padding: 14px 16px 10px 22px; background: none; border: 0; backdrop-filter: none; }
+:root[data-desktop] .settings-panel > header .eyebrow { display: none; }
+:root[data-desktop][data-wafu] .settings-panel > header h2 { margin: 0; font: 600 15px/1.4 var(--desk-font); letter-spacing: 0; }
+:root[data-desktop][data-wafu] .settings-close { position: relative; width: 13px; height: 13px; margin-right: 2px; padding: 0; color: transparent; font: 700 11px/13px var(--desk-font); background: #ff5f57; border: 0; border-radius: 50%; }
+:root[data-desktop] .settings-close:hover { color: rgb(0 0 0 / .62); }
+:root[data-desktop] .settings-close::before { content: ''; position: absolute; inset: -8px; }
+:root[data-desktop][data-wafu] .settings-tabs { grid-area: 1 / 1 / span 2; flex-direction: column; gap: 2px; margin: 0; padding: 16px 10px; background: rgb(var(--wa-raise-rgb) / .05); border: 0; border-right: 1px solid var(--wa-line); border-radius: 0; }
+:root[data-desktop][data-wafu] .settings-tabs button { flex: none; height: 32px; min-height: 0; padding: 0 12px; color: var(--wa-ink); font: 13px var(--desk-font); text-align: left; background: none; border-radius: 6px; }
+:root[data-desktop][data-wafu] .settings-tabs button.on { color: var(--wa-on-accent); background: var(--wa-accent); }
+:root[data-desktop][data-wafu] .settings-tabs button.on::after { display: none; }
+:root[data-desktop] .settings-body { grid-area: 2 / 2; align-content: start; overflow: auto; padding: 6px 22px 26px; }
+:root[data-desktop] .settings-body > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .desk-sidebar, :root[data-desktop] .page-frame, .desk-tool .desk-icon, :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .settings-panel), :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { transition: none; animation: none; } }
+
+/* ---------- Where the site's own styles need a stronger word ---------- */
+:root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-on-accent) !important; }
+:root[data-desktop][data-wafu][data-desk-blur] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-ink) !important; }
+:root[data-desktop] .desk-status .market-pill.market-pill { width: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
+:root[data-desktop][data-wafu] .desk-list tr[aria-selected='true'] > td :is(.price-button, .symbol-cell-button, .symbol-cell-button *, [class*='seal'], [class*='seal'] *) { color: inherit !important; background: none; border-color: currentColor; box-shadow: none; }
+:root[data-desktop][data-wafu] .delete-confirm { background: var(--wa-panel-solid); }
+:root[data-desktop] .delete-confirm > p { margin-bottom: 22px; }
+:root[data-desktop][data-wafu] .toast { color: var(--wa-on-accent); font-size: 13px; }
+:root[data-desktop][data-wafu] .toast .toast-undo { color: inherit; }
+:root[data-desktop] .filter-row { scrollbar-width: none; }
+:root[data-desktop][data-wafu] .wafu-research { padding: 18px 20px 20px; background: var(--wa-panel); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); }
+:root[data-desktop][data-wafu] .wafu-research-body > .technical-panel { margin: 0; }

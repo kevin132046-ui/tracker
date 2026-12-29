@@ -61,6 +61,15 @@ import type { WafuNavIconName } from '@/components/wafu/NavIcon';
 import WafuBackdrop from '@/components/wafu/Backdrop';
 import { ActiveSection, setActiveSection } from '@/components/wafu/ActiveSection';
 import SearchInput from '@/components/wafu/SearchInput';
+import DeskChrome from '@/components/desktop/DeskChrome';
+import DeskTradeList from '@/components/desktop/DeskTradeList';
+import { dragSettings } from '@/components/desktop/settings-drag';
+import QuickLook from '@/components/desktop/QuickLook';
+import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
+import { symbolOf } from '@/lib/desk-nav';
+import type { DeskView } from '@/lib/desk-nav';
+import { deskEntry, isDesktop, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
+import { chunkChanges, postTradeBatch } from '@/lib/trade-batch';
 import MusicDock from '@/components/wafu/MusicDock';
 import NotifyCenter from '@/components/wafu/NotifyCenter';
 import GuideBar from '@/components/wafu/GuideBar';
@@ -469,6 +478,14 @@ const underlyingSymbolOf = (ticker: string | null | undefined) => {
 
 
 type EnrichedTrade = { trade: Trade } & ReturnType<typeof metrics>;
+
+/** Desktop app: what a click on a column's heading sorts by. Columns not listed keep the usual order. */
+const deskSortValues: Partial<Record<TradeColumnId, (item: EnrichedTrade) => string | number>> = {
+  ticker: (item) => item.trade.ticker ?? '', strategy: (item) => item.trade.event, dates: (item) => item.trade.openDate,
+  strike: (item) => Number.parseFloat(item.trade.strike ?? '') || 0, quantity: (item) => item.trade.quantity,
+  entry: (item) => item.trade.entryPrice, current: (item) => item.trade.currentPrice ?? 0,
+  pnl: (item) => item.pnl, roc: (item) => item.roc, status: (item) => item.trade.status, held: (item) => item.days,
+};
 
 // 交易明細 draws its rows a chunk at a time: a switch to a long list (全部, 股票) answers at once with the
 // first rows, and the next chunk is drawn only as the reader scrolls near the end of the drawn rows,
@@ -1260,6 +1277,15 @@ export default function Home() {
   const [priceEditId, setPriceEditId] = useState<number | null>(null);
   const [priceInput, setPriceInput] = useState('');
   const [toast, setToast] = useState('');
+  // Desktop app (components/desktop): list selection, sorting, quick look, menus and one step of undo.
+  const desktop = useDesktop();
+  const [toastUndo, setToastUndo] = useState(false);
+  const undoRef = useRef<(() => Promise<void>) | null>(null);
+  const [deskMenu, setDeskMenu] = useState<DeskMenuState | null>(null);
+  const [deskSelected, setDeskSelected] = useState(0);
+  const [deskSort, setDeskSort] = useState<{ column: TradeColumnId; up: boolean } | null>(null);
+  const [lookId, setLookId] = useState<number | null>(null);
+  const [deskDeletes, setDeskDeletes] = useState<Trade[] | null>(null);
   const [marketSnapshots, setMarketSnapshots] = useState<Record<string, LiveQuote>>({});
   const [failedQuoteTickers, setFailedQuoteTickers] = useState<Set<string>>(new Set());
   const [underlyingQuotes, setUnderlyingQuotes] = useState<Record<string, UnderlyingQuote>>({});
@@ -1329,11 +1355,19 @@ export default function Home() {
   const notify = useCallback((message: string) => {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     setToast(message);
+    setToastUndo(false);
     toastTimerRef.current = window.setTimeout(() => {
       setToast('');
       toastTimerRef.current = null;
     }, 3200);
   }, []);
+  /** Desktop app: a message with 還原; Ctrl+Z does the same until the next change. */
+  const notifyUndo = useCallback((message: string, undo: () => Promise<void>) => {
+    notify(message);
+    if (!isDesktop()) return;
+    undoRef.current = undo;
+    setToastUndo(true);
+  }, [notify]);
 
   const refreshDividendCash = useCallback(async (announce = false) => {
     setDividendLoading(true);
@@ -1437,7 +1471,7 @@ export default function Home() {
 
   const openBrokerHub = useCallback(() => {
     setSettingsOpen(false);
-    window.requestAnimationFrame(() => document.getElementById('broker-hub')?.scrollIntoView({ behavior: 'auto', block: 'start' }));
+    revealSection('broker-hub');
   }, []);
 
   useEffect(() => {
@@ -1741,7 +1775,7 @@ export default function Home() {
   const resetChartColors = useCallback(() => { setChartColors({}); saveChartColors({}); }, []);
   const lineColors = useMemo(() => ({ ...perfColors, ...chartColors }), [chartColors]);
   // The summary cards jump to the part of the page they summarise.
-  const scrollToId = (id: string) => window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const scrollToId = (id: string) => revealSection(id, 'smooth');
   const showOpenPositions = () => {
     setDrilledTicker(null);
     setAllocationGroupSelection(null);
@@ -1801,7 +1835,7 @@ export default function Home() {
       setBrokerHubEnabled(nextEnabled);
       setBrokerWorkspaceSeed(nextEnabled ? payload.workspace : null);
       notify(nextEnabled ? '跨券商資產追蹤已開啟' : '跨券商資產追蹤已關閉；已保存的資料不會刪除');
-      if (nextEnabled) window.requestAnimationFrame(() => document.getElementById('broker-hub')?.scrollIntoView({ behavior: 'auto', block: 'start' }));
+      if (nextEnabled) revealSection('broker-hub');
     } catch (error) {
       notify(error instanceof Error ? error.message : '功能狀態無法保存');
     } finally {
@@ -3300,7 +3334,127 @@ export default function Home() {
     if (!response.ok || !payload.trade) throw new Error(payload.error ?? '儲存失敗');
     setTrades((current) => method === 'POST' ? [payload.trade!, ...current] : current.map((item) => item.id === payload.trade!.id ? payload.trade! : item));
     window.setTimeout(() => void refreshDividendCash(false), 0);
+    return payload.trade;
   }
+
+  // ---------- Desktop app: undo, deleting several trades, the list's menus ----------
+  async function changeTrades(changes: { creates?: Trade[]; deletes?: number[] }) {
+    for (const chunk of chunkChanges<Trade>({ updates: [], creates: changes.creates ?? [], deletes: changes.deletes ?? [] })) await postTradeBatch(chunk);
+    await fetchTrades();
+    window.setTimeout(() => void refreshDividendCash(false), 0);
+  }
+
+  async function undoLast() {
+    const undo = undoRef.current;
+    if (!undo) return notify('沒有可以還原的動作');
+    undoRef.current = null;
+    try {
+      await undo();
+      notify('已還原');
+    } catch (error) {
+      undoRef.current = undo;
+      notify(error instanceof Error ? error.message : '無法還原');
+    }
+  }
+
+  async function deleteSelected() {
+    if (!deskDeletes?.length) return;
+    setDeleting(true);
+    const removed = deskDeletes;
+    try {
+      await changeTrades({ deletes: removed.map((trade) => trade.id) });
+      setDeskDeletes(null);
+      notifyUndo(`已刪除 ${removed.length} 筆交易`, () => changeTrades({ creates: removed }));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '刪除失敗');
+      void fetchTrades().catch(() => undefined);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const tradeById = (id: number) => trades.find((trade) => trade.id === id);
+  const editFromList = (id: number) => {
+    const trade = tradeById(id);
+    if (!trade) return;
+    if (trade.derived) openDividendAdjustment(trade); else setEditor({ ...trade });
+  };
+  const deleteFromList = (ids: number[]) => {
+    const chosen = ids.map(tradeById).filter((trade): trade is Trade => Boolean(trade));
+    if (chosen.length === 1) return setDeleteCandidate(chosen[0]);
+    // Dividend rows are worked out, not stored; they are removed one at a time.
+    const stored = chosen.filter((trade) => !trade.derived);
+    if (!stored.length) return notify('股息紀錄請一筆一筆刪除');
+    setDeskDeletes(stored);
+  };
+  const copySymbols = (ids: number[]) => {
+    const text = [...new Set(ids.map((id) => tradeById(id)?.ticker).filter(Boolean))].join(', ');
+    if (text) void navigator.clipboard.writeText(text).then(() => notify(`已拷貝 ${text}`), () => notify('無法拷貝'));
+  };
+  const openStockTab = (symbol: string, tab: ResearchTab) => { openTickerDetails(symbol); setResearchTab(tab); };
+  const stockMenu = (symbol: string): DeskMenuItem[] => [
+    ...([['technical', '技術面'], ['fundamentals', '基本面'], ['dcf', 'DCF 估值'], ['lots', '購買紀錄']] as const).map(([tab, label]) => ({ label, run: () => openStockTab(symbol, tab) })),
+    { kind: 'line' },
+    { label: '新增這檔的交易…', run: () => setEditor({ ...blankTrade(), type: 'SDI', ticker: symbol, event: 'STOCK', quoteMode: 'auto', market: isJapaneseTicker(symbol) ? 'JP' : 'US' }) },
+    { label: '拷貝代號', run: () => void navigator.clipboard.writeText(symbol).then(() => notify(`已拷貝 ${symbol}`), () => notify('無法拷貝')) },
+  ];
+  const openTradeMenu = (ids: number[], x: number, y: number) => {
+    const trade = tradeById(ids[0]);
+    if (!trade) return;
+    const several = ids.length > 1;
+    setDeskMenu({ x, y, items: [
+      ...(several ? [] : [
+        ...(isCashTrade(trade) || !trade.ticker ? [] : [{ label: '打開個股', run: () => openTickerDetails(trade.ticker!) }]),
+        { label: '快速查看', keys: '空白鍵', run: () => setLookId(trade.id) },
+        { label: trade.derived ? '調減股息…' : '編輯…', keys: 'Enter', run: () => editFromList(trade.id) },
+      ]),
+      { label: '拷貝代號', keys: shortcut('C'), run: () => copySymbols(ids) },
+      { kind: 'line' },
+      { label: several ? `刪除 ${ids.length} 筆…` : '刪除…', keys: 'Delete', run: () => deleteFromList(ids) },
+    ] });
+  };
+  const deskRows = (() => {
+    if (!desktop || !deskSort) return filteredTrades;
+    const read = deskSortValues[deskSort.column];
+    if (!read) return filteredTrades;
+    return [...filteredTrades].sort((a, b) => {
+      const x = read(a), y = read(b);
+      return (typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y), 'en') : x - y) * (deskSort.up ? 1 : -1);
+    });
+  })();
+  const looked = lookId === null ? null : enriched.find((item) => item.trade.id === lookId) ?? null;
+
+  // The current stock is an entry of its own in the back/forward history.
+  useEffect(() => {
+    if (!desktop) return;
+    if (drilledTicker) visitDesk(`$${drilledTicker}`);
+    else if (symbolOf(deskEntry())) visitDesk('positions');
+  }, [desktop, drilledTicker]);
+  const openDeskEntry = (entry: string) => {
+    const symbol = symbolOf(entry);
+    if (symbol) return openTickerDetails(symbol);
+    visitDesk(entry as DeskView);
+    if (!drilledTicker) return;
+    setDrilledTicker(null);
+    setQuery('');
+    setFilter('open');
+    setPositionView('visual');
+    setTechnicalData(null);
+    setTechnicalLoading(false);
+    setTechnicalError('');
+  };
+  const searchFromToolbar = (next: string) => {
+    if (!next && drilledTicker) return;
+    openDeskEntry('positions');
+    setAllocationGroupSelection(null);
+    if (positionView === 'gains' || positionView === 'cashflows') setPositionView('visual');
+    setQuery(next);
+  };
+  const openTradeColumns = () => {
+    openDeskEntry('positions');
+    setPositionView('details');
+    window.setTimeout(() => document.querySelector<HTMLButtonElement>('#positions .column-picker-trigger')?.click(), 60);
+  };
 
   async function saveEditor(event: FormEvent) {
     event.preventDefault();
@@ -3331,9 +3485,10 @@ export default function Home() {
         collateral: cash ? editor.quantity : editor.collateral,
         quoteMode: cash ? 'manual' : editor.quoteMode,
       };
-      await persistTrade(preparedTrade, editor.id ? 'PUT' : 'POST');
+      const before = editor.id ? trades.find((trade) => trade.id === editor.id) : null;
+      const saved = await persistTrade(preparedTrade, editor.id ? 'PUT' : 'POST');
       setEditor(null);
-      notify('交易已安全儲存');
+      notifyUndo('交易已安全儲存', async () => { if (before) await persistTrade(before, 'PUT'); else await changeTrades({ deletes: [saved.id] }); });
     } catch (error) {
       notify(error instanceof Error ? error.message : '儲存失敗');
     } finally {
@@ -3469,7 +3624,7 @@ export default function Home() {
       if (editor?.id === deleteCandidate.id) setEditor(null);
       if (priceEditId === deleteCandidate.id) setPriceEditId(null);
       setDeleteCandidate(null);
-      notify(`${deleteCandidate.ticker ?? '交易'} 紀錄已刪除，圖表與持倉已重新計算`);
+      notifyUndo(`${deleteCandidate.ticker ?? '交易'} 紀錄已刪除，圖表與持倉已重新計算`, () => changeTrades({ creates: [deleteCandidate] }));
     } catch (error) {
       notify(error instanceof Error ? error.message : '刪除失敗');
     } finally {
@@ -3534,7 +3689,7 @@ export default function Home() {
     setTechnicalData(null);
     setTechnicalLoading(false);
     setTechnicalError('');
-    window.requestAnimationFrame(() => document.getElementById('positions')?.scrollIntoView({ behavior: 'auto', block: 'start' }));
+    revealSection('positions');
   }
 
   // 估值 opens the DCF tab of a stock's research drawer (the open one, else the first holding).
@@ -3560,7 +3715,7 @@ export default function Home() {
     setTechnicalData(null);
     setTechnicalLoading(false);
     setTechnicalError('');
-    window.requestAnimationFrame(() => document.getElementById('positions')?.scrollIntoView({ behavior: 'auto', block: 'start' }));
+    revealSection('positions');
   }
 
   const customTradeColumns = !isDefaultTradeColumns(tradeColumnSet);
@@ -3678,7 +3833,42 @@ export default function Home() {
       onFocusCapture={(event) => selectZeroNumberInput(event.target)}
       onClickCapture={(event) => selectZeroNumberInput(event.target)}
     >
-      <header className="topbar">
+      {desktop ? <>
+        <div hidden><LanguageSwitcher />{wafuMedia.musicDock && <MusicDock theme={wafuTheme} />}</div>
+        <DeskChrome
+          actions={{
+            open: openDeskEntry,
+            add: () => setEditor(blankTrade()),
+            importTrades: () => { void loadTradeImportDialog(); setImportOpen(true); },
+            exportTrades: exportTradesCsv,
+            manualQuotes: () => setManualQuotesOpen(true),
+            reconcile: () => { void loadReconcileDialog(); setReconcileOpen(true); },
+            digest: digestState ? () => setDigestOpen('') : null,
+            columns: openTradeColumns,
+            refresh: () => void refreshQuotes(),
+            background: () => backgroundInputRef.current?.click(),
+            settings: () => { void loadSettingsCards(); setSettingsOpen(true); },
+            assistant: assistantOn ? () => setAssistantOpen((open) => !open) : null,
+            undo: () => void undoLast(),
+            stockMenu,
+          }}
+          stocks={researchChips.filter((chip) => chip.kind === 'stock')}
+          broker={brokerHubEnabled}
+          subtitle={`${positionView === 'details' ? filteredTrades.length : visualPositions.length} 筆${positionView === 'details' && deskSelected ? `，已選 ${deskSelected} 筆` : ''}`}
+          companyOf={(symbol) => companyNames[symbol] ?? ''}
+          query={drilledTicker ? '' : query}
+          onQuery={searchFromToolbar}
+          refreshing={refreshing}
+          assistantOpen={assistantOpen}
+          status={<>
+          <span className={`market-pill is-${marketSession}`}><span />{marketSession === 'open' ? '美股交易中' : marketSession === 'pre' ? '美股盤前' : marketSession === 'post' ? '美股盤後' : '美股休市'}</span>
+          <span className={`market-pill is-${japanSession === 'lunch' ? 'pre' : japanSession}`}><span />{japanSession === 'open' ? '日股交易中' : japanSession === 'lunch' ? '日股午休' : '日股休市'}</span>
+          </>}
+          notices={notifyEnabled && <NotifyCenter theme={wafuTheme} items={noticeItems} openSignal={notifySignal} bar={false} count={notifyCount} calendar={noticeCalendar} />}
+          menu={deskMenu}
+          setMenu={setDeskMenu}
+        />
+      </> : <header className="topbar">
         <div className="brand-cluster">
           <a className="brand" href="#top" aria-label="OptionFlow 首頁">
             <i className="brand-crest" aria-hidden="true"><svg viewBox="-1.3 -1.3 2.6 2.6">{wafuTheme === 'shigure'
@@ -3697,7 +3887,7 @@ export default function Home() {
           <button className="secondary-button" type="button" onClick={() => refreshQuotes()} disabled={refreshing}>{refreshing ? '更新中…' : '↻ 更新報價'}</button>
           <button className="primary-button" type="button" onClick={() => setEditor(blankTrade())}>＋新增交易</button>
         </div>
-      </header>
+      </header>}
       {!notifyEnabled && <HolidayNotice enabled={holidayNoticeEnabled} earnings={noticeEarnings} releases={recentReleases} onOpenRelease={setFilingDialogSymbol} />}
 
       <div className="page-frame">
@@ -3920,7 +4110,7 @@ export default function Home() {
                 market={cashPosition ? '現' : hankoKind === 'option' ? (optionRight === 'put' ? 'P' : 'C') : isJapaneseTicker(position.ticker) ? 'JP' : 'US'}
                 label={cashPosition ? '現金' : hankoKind === 'option' ? `${(optionRight ?? '').toUpperCase()} ${firstOpen?.strike ?? ''}`.trim() : isJapaneseTicker(position.ticker) ? '日股' : '股票'}
               />;
-              return <article className="visual-position-row" key={position.ticker}>
+              return <article className="visual-position-row" key={position.ticker} onContextMenu={desktop && !cashPosition ? (event) => { event.preventDefault(); setDeskMenu({ x: event.clientX, y: event.clientY, items: stockMenu(position.ticker) }); } : undefined}>
                 <span className="position-rank">{String(index + 1).padStart(2, '0')}</span>
                 {cashPosition ? <div className="visual-asset">{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {nativeMoney(position.ticker, position.cashQuantity)}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></div> : <button type="button" className="visual-asset visual-asset-button" onClick={() => openTickerDetails(position.ticker)}>{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {quantityParts.join(' · ') || '0'} · {position.strategy}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></button>}
                 <div className="visual-value"><span>持倉市值</span><strong>{money.format(position.marketValue)}</strong></div>
@@ -3931,16 +4121,19 @@ export default function Home() {
                 {!cashPosition && visualFieldSet.length > 0 && <VisualFieldStrip fields={visualFieldSet} values={visualFieldValues(position, openPositionItems, snapshot, regularDisplayPrice)} />}
               </article>;
             })}
-          </div> : <div className="table-wrap">
+          </div> : (() => { const table =
             <table className={customTradeColumns ? 'trade-table-custom' : undefined}>
-              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} title={column.description}>{column.label}</th>)}</tr></thead>
+              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true">{deskSort?.column === column.id ? (deskSort.up ? '▴' : '▾') : ''}</i></button> : column.label}</th>)}</tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">正在載入你的交易紀錄…</td></tr>}
                 {!loading && !filteredTrades.length && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">沒有符合目前篩選條件的交易。</td></tr>}
-                <ProgressiveRows items={filteredTrades} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}`} renderRow={(item) => <tr key={item.trade.id}>{visibleTradeColumns.map((column) => renderTradeCell(column.id, item))}</tr>} />
+                <ProgressiveRows items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => renderTradeCell(column.id, item))}</tr>} />
               </tbody>
-            </table>
-          </div>}
+            </table>;
+            return desktop
+              ? <DeskTradeList order={deskRows.map((item) => item.trade.id)} onEdit={editFromList} onLook={setLookId} onDelete={deleteFromList} onCopy={copySymbols} onMenu={openTradeMenu} onCount={setDeskSelected}>{table}</DeskTradeList>
+              : <div className="table-wrap">{table}</div>;
+          })()}
         </section>
         </div>
       </div>
@@ -3963,7 +4156,7 @@ export default function Home() {
 
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-          <header><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><CrestMark theme={wafuTheme} size={30} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
+          <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><CrestMark theme={wafuTheme} size={30} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
           <div className="settings-tabs" role="tablist" aria-label="設定分類">
             {settingsTabs.map(([tab, label]) => <button key={tab} type="button" role="tab" id={`settings-tab-${tab}`} aria-selected={settingsTab === tab} aria-controls="settings-tabpanel" className={settingsTab === tab ? 'on' : ''} onClick={() => setSettingsTab(tab)}>{label}</button>)}
           </div>
@@ -4393,14 +4586,33 @@ export default function Home() {
           <span className="delete-confirm-icon" aria-hidden="true">!</span>
           <p className="eyebrow">{deleteCandidate.derived ? 'Dividend cash' : 'Permanent action'}</p>
           <h2 id="delete-confirm-title">{deleteCandidate.derived ? '刪除這筆股息紀錄？' : '刪除這筆交易紀錄？'}</h2>
-          <p id="delete-confirm-copy">{deleteCandidate.derived ? '刪除後，這次派息會從現金與交易紀錄中排除，刷新後也不會重新產生；可在設定中還原。' : '刪除後會立即從持倉、損益與收益圖表中移除，這個動作無法復原。'}</p>
+          <p id="delete-confirm-copy">{deleteCandidate.derived ? '刪除後，這次派息會從現金與交易紀錄中排除，刷新後也不會重新產生；可在設定中還原。' : desktop ? '損益與收益圖表會一起更新。刪除後可以立刻還原。' : '刪除後會立即從持倉、損益與收益圖表中移除，這個動作無法復原。'}</p>
           <div className="delete-trade-summary"><strong>{deleteCandidate.dividendSourceTicker || deleteCandidate.ticker || '未命名標的'}</strong><span>{deleteCandidate.event} · {dateLabel(deleteCandidate.openDate)} · {deleteCandidate.derived ? `稅後入帳 ${nativeMoney(deleteCandidate.ticker, deleteCandidate.quantity)} ${deleteCandidate.ticker}` : nativeMoney(deleteCandidate.ticker, deleteCandidate.entryPrice)}</span></div>
-          <footer><button type="button" className="cancel-button" disabled={deleting} onClick={() => setDeleteCandidate(null)}>保留紀錄</button><button type="button" className="confirm-delete-button" disabled={deleting} onClick={deleteTrade}>{deleting ? '刪除中…' : deleteCandidate.derived ? '刪除股息' : '永久刪除'}</button></footer>
+          <footer><button type="button" className="cancel-button" autoFocus={desktop} disabled={deleting} onClick={() => setDeleteCandidate(null)}>保留紀錄</button><button type="button" className="confirm-delete-button" disabled={deleting} onClick={deleteTrade}>{deleting ? '刪除中…' : deleteCandidate.derived ? '刪除股息' : '永久刪除'}</button></footer>
         </section>
       </div>}
-      {toast && <div className="toast" role="status"><span>✓</span>{toast}</div>}
+      {deskDeletes && <div className="confirm-backdrop" role="presentation" onMouseDown={(event) => { if (!deleting && event.target === event.currentTarget) setDeskDeletes(null); }}>
+        <section className="delete-confirm" role="alertdialog" aria-modal="true" aria-labelledby="desk-delete-title">
+          <span className="delete-confirm-icon" aria-hidden="true">!</span>
+          <h2 id="desk-delete-title">{`刪除 ${deskDeletes.length} 筆交易？`}</h2>
+          <p>損益與收益圖表會一起更新。刪除後可以立刻還原。</p>
+          <footer><button type="button" className="cancel-button" autoFocus disabled={deleting} onClick={() => setDeskDeletes(null)}>取消</button><button type="button" className="confirm-delete-button" disabled={deleting} onClick={() => void deleteSelected()}>{deleting ? '刪除中…' : '刪除'}</button></footer>
+        </section>
+      </div>}
+      {looked && <QuickLook onClose={() => setLookId(null)} onEdit={() => { setLookId(null); editFromList(looked.trade.id); }} data={{
+        id: looked.trade.id,
+        symbol: looked.trade.dividendSourceTicker || looked.trade.ticker || '未命名標的',
+        title: [companyNames[looked.trade.ticker ?? ''], looked.trade.event].filter(Boolean).join(' · '),
+        figure: isCashTrade(looked.trade) ? nativeMoney(looked.trade.ticker, looked.trade.quantity) : signedMoney(looked.pnl),
+        tone: isCashTrade(looked.trade) ? '' : looked.pnl >= 0 ? 'positive' : 'negative',
+        sub: isCashTrade(looked.trade) ? '現金' : `${signedPercent(looked.roc)} · 市值 ${money.format(looked.marketValue)}`,
+        chart: looked.trade.type === 'SDI' && looked.trade.ticker && marketSnapshots[looked.trade.ticker] ? <PriceSparkline ticker={looked.trade.ticker} values={marketSnapshots[looked.trade.ticker].sparkline ?? []} changePercent={marketSnapshots[looked.trade.ticker].regularChangePercent ?? null} /> : undefined,
+        facts: [['開倉日', dateLabel(looked.trade.openDate)], ['數量', String(looked.trade.quantity)], ...(isCashTrade(looked.trade) ? [] : [['成本', nativeMoney(looked.trade.ticker, looked.trade.entryPrice)], ['現價', looked.trade.currentPrice === null ? '—' : nativeMoney(looked.trade.ticker, looked.trade.currentPrice)]] as Array<[string, string]>), ...(looked.trade.expiryDate ? [['到期日', dateLabel(looked.trade.expiryDate)]] as Array<[string, string]> : [])],
+        notes: looked.trade.notes,
+      }} />}
+      {toast && <div className="toast" role="status"><span>✓</span>{toast}{toastUndo && <button type="button" className="toast-undo" onClick={() => void undoLast()}>還原</button>}</div>}
       <WafuBackdrop theme={wafuTheme} paused={Boolean(intro)} hidePhoto={imageBackgroundActive} />
-      {bottomNav === 'guide' && <ActiveSection>{(activeSection) => <GuideBar
+      {!desktop && bottomNav === 'guide' && <ActiveSection>{(activeSection) => <GuideBar
         theme={wafuTheme}
         sections={guideSections}
         current={activeSection}
@@ -4414,7 +4626,7 @@ export default function Home() {
           { id: 'settings', label: '設定', icon: '⚙', run: () => setSettingsOpen(true) },
         ]}
       />}</ActiveSection>}
-      {homeBarEnabled && <ActiveSection>{(activeSection) => <HomeBar
+      {!desktop && homeBarEnabled && <ActiveSection>{(activeSection) => <HomeBar
         theme={wafuTheme}
         active={activeSection}
         settingsOpen={settingsOpen}

@@ -5,13 +5,32 @@
 - **資料**存在這台電腦：D1 變成 SQLite 檔，R2 變成資料夾。
   - Windows：`%APPDATA%\OptionFlow\data`
   - Linux：`~/.config/OptionFlow/data`
-  - 選單「檔案 → 開啟資料資料夾」可以直接打開。
+  - 右上角「⋯」選單的「開啟資料資料夾」可以直接打開。
 - **伺服器**只在 `127.0.0.1` 上聽（預設連接埠 47820，被占用時往後找），關掉 App 就停。前面有一層小 Worker，只接受帶著這次啟動隨機金鑰的請求，金鑰只有 App 視窗知道，所以同一台電腦上的其他程式、瀏覽器或使用者連進來都會得到 403。
 - **App 當掉時**：workerd 不會跟著停。App 會在資料夾裡記下 `server.json`，下次啟動時把上次留下的 workerd 停掉，取回原本的連接埠。
 - **Electron 安全開關（fuses）**：不能用 `ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS` 或除錯參數改變 App 的行為，只從 `app.asar` 載入並驗證它的完整性，cookie 加密存放。視窗開啟沙箱與 contextIsolation，不能開 `<webview>`。
 - **沒有 Cloudflare Access**：資料端點只接受 `127.0.0.1`／`localhost` 來的請求，別的網站送來的寫入一律拒絕（和網站版同一套檢查）。AI 功能用你在「設定 → AI」貼的金鑰。
 - **第一次打開**會寫入虛構的示範交易，背景是內建的卡帶未來主義主控台（`resources/default-background.jpg`，原始碼在 `art/`）。換掉或改回原始之後就不會再自動放回來。
 - **搬資料**：在網站版「設定 → 資料 → 匯出完整備份」，再到桌面版「從備份還原」。
+
+## 操作
+
+操作方式比照 macOS App：左邊側邊欄切換檢視（總覽、持倉、收益、市場、風險、跨券商、各檔個股），上方工具列兼標題列，其餘指令在「⋯」選單。視窗按鈕在右上角，由左到右是最小化（黃）、最大化（綠）、關閉（紅）；游標停在綠色按鈕上會出現視窗排列選單。
+
+| 按鍵 | 作用 |
+| --- | --- |
+| Ctrl+1 … Ctrl+6 | 切換檢視 |
+| Ctrl+[、Ctrl+] | 上一頁、下一頁 |
+| Ctrl+N、Ctrl+O、Ctrl+E | 新增交易、匯入、匯出 CSV |
+| Ctrl+R、Ctrl+F | 更新報價、搜尋 |
+| Ctrl+, | 設定 |
+| Ctrl+Alt+S | 顯示或隱藏側邊欄 |
+| Ctrl+Z | 還原剛才的新增、修改或刪除（一步） |
+| Esc | 關閉最上層的視窗 |
+
+「交易明細」裡：點一下選取，Shift／Ctrl 多選，Ctrl+A 全選，↑↓ 移動，Enter 或點兩下編輯，空白鍵快速查看，Delete 刪除，右鍵有選單，點欄位標題排序。
+
+這些只在桌面版出現：`preload.cjs` 提供 `window.optionflowDesktop`，頁面看到它才換成 `components/desktop/` 的外框與 `app/desktop.css`。網站版沒有它，維持原樣。
 
 ## 開發
 

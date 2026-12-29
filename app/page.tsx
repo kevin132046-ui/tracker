@@ -145,7 +145,7 @@ type AllocationChartMode = 'donut' | 'bars';
 type SymbolSuggestion = { symbol: string; name: string; exchange: string; type: string };
 type QuoteSession = 'pre' | 'regular' | 'post' | 'closed';
 type LiveQuote = { ticker: string; price: number; marketTime: number | null; session: QuoteSession; currency: string; regularPrice: number; extendedPrice: number | null; previousClose: number | null; regularChange: number | null; regularChangePercent: number | null; extendedChange: number | null; extendedChangePercent: number | null; change: number | null; changePercent: number | null; sparkline: number[]; yearHigh?: number | null; yearLow?: number | null };
-type UnderlyingQuote = { price: number; session: QuoteSession; marketTime: number | null; fetchedAt: number };
+type UnderlyingQuote = { price: number; session: QuoteSession; marketTime: number | null; fetchedAt: number; live: LiveQuote };
 type OptionRowAnalytics = { right: OptionRight; direction: 1 | -1; strike: number | null; dte: number | null; underlying: number | null; analytics: OptionPositionAnalytics | null };
 type AllocationHistory = {
   date: string;
@@ -2346,7 +2346,7 @@ export default function Home() {
       const payload = await response.json() as { quote?: LiveQuote; error?: string };
       const quote = payload.quote;
       if (!response.ok || !quote || !Number.isFinite(quote.price) || quote.price <= 0) throw new Error(payload.error ?? '暫時無法取得標的報價');
-      setUnderlyingQuotes((current) => ({ ...current, [symbol]: { price: quote.price, session: quote.session, marketTime: quote.marketTime, fetchedAt: Date.now() } }));
+      setUnderlyingQuotes((current) => ({ ...current, [symbol]: { price: quote.price, session: quote.session, marketTime: quote.marketTime, fetchedAt: Date.now(), live: quote } }));
       setUnderlyingFailures((current) => {
         if (!current.has(symbol)) return current;
         const next = new Set(current);
@@ -3450,6 +3450,21 @@ export default function Home() {
     if (positionView === 'gains' || positionView === 'cashflows') setPositionView('visual');
     setQuery(next);
   };
+  /** The sidebar's stocks: latest price, today's line and today's change (before or after hours when there is one). */
+  const deskStocks = !desktop ? [] : researchChips.filter((chip) => chip.kind !== 'cash').map(({ symbol, kind }) => {
+    const quote = marketSnapshots[symbol] ?? underlyingQuotes[symbol]?.live ?? null;
+    const extended = quote && (quote.session === 'pre' || quote.session === 'post') && quote.extendedPrice !== null ? quote : null;
+    const price = extended?.extendedPrice ?? quote?.regularPrice ?? trades.find((trade) => trade.ticker === symbol && trade.status === 'open' && trade.type === 'SDI')?.currentPrice ?? null;
+    const change = (extended ? extended.extendedChangePercent : quote?.regularChangePercent) ?? null;
+    return {
+      symbol,
+      option: kind === 'option',
+      company: companyNames[symbol] ?? '',
+      price: price === null ? '' : nativeMoney(symbol, price),
+      change,
+      chart: quote && quote.sparkline.length > 1 ? <PriceSparkline ticker={symbol} values={quote.sparkline} changePercent={change} /> : null,
+    };
+  });
   const openTradeColumns = () => {
     openDeskEntry('positions');
     setPositionView('details');
@@ -3772,7 +3787,12 @@ export default function Home() {
       : undefined;
     const metricCell = (text: string | null, className = '', title?: string) => <td key={columnId} className={`trade-metric-cell${className}`} title={text === null ? optionGap : title}>{text ?? '—'}</td>;
     switch (columnId) {
-      case 'ticker': return <td key={columnId}>{dividendSource ? <span className="symbol-cell dividend-source-cell"><TickerSeal ticker={dividendSource} kind="cash" corner="息" /><span><strong>{dividendSource}</strong><small>{companyNames[dividendSource] ?? (isJapaneseTicker(dividendSource) ? '日本股票' : '股息發放公司')}</small></span></span> : isCashTrade(trade) ? <span className="symbol-cell"><TickerSeal ticker={trade.ticker || 'USD'} kind="cash" /><strong>{trade.ticker || 'USD'}</strong></span> : <button type="button" className="symbol-cell symbol-cell-button" onClick={() => trade.ticker && openTickerDetails(trade.ticker)}><TickerSeal ticker={trade.ticker || 'OTHER'} kind={trade.type === 'SDI' ? 'stock' : 'option'} corner={trade.type === 'SDI' ? (isJapaneseTicker(trade.ticker) ? 'JP' : 'US') : (optionRightOf(trade) === 'put' ? 'P' : optionRightOf(trade) === 'call' ? 'C' : undefined)} /><strong>{trade.ticker || '—'}</strong></button>}</td>;
+      case 'ticker': {
+        const cell = dividendSource ? <span className="symbol-cell dividend-source-cell"><TickerSeal ticker={dividendSource} kind="cash" corner="息" /><span><strong>{dividendSource}</strong><small>{companyNames[dividendSource] ?? (isJapaneseTicker(dividendSource) ? '日本股票' : '股息發放公司')}</small></span></span> : isCashTrade(trade) ? <span className="symbol-cell"><TickerSeal ticker={trade.ticker || 'USD'} kind="cash" /><strong>{trade.ticker || 'USD'}</strong></span> : <button type="button" className="symbol-cell symbol-cell-button" onClick={() => trade.ticker && openTickerDetails(trade.ticker)}><TickerSeal ticker={trade.ticker || 'OTHER'} kind={trade.type === 'SDI' ? 'stock' : 'option'} corner={trade.type === 'SDI' ? (isJapaneseTicker(trade.ticker) ? 'JP' : 'US') : (optionRightOf(trade) === 'put' ? 'P' : optionRightOf(trade) === 'call' ? 'C' : undefined)} /><strong>{trade.ticker || '—'}</strong></button>;
+        // Desktop app: a click selects the row, so the chart has a button of its own.
+        const chartOf = dividendSource || (isCashTrade(trade) ? null : trade.ticker);
+        return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M5 2.5v2M5 11v3M12 3.500v2.500M12 11.500v2" /><rect x="3" y="4.5" width="4" height="6.500" rx=".8" /><rect x="10" y="6" width="4" height="5.500" rx=".8" /></svg></button></span> : cell}</td>;
+      }
       case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : trade.type}</span></td>;
       case 'dates': return <td key={columnId} className={customTradeColumns ? 'trade-dates-cell' : undefined}><strong>{dateLabel(trade.openDate)}</strong><span className="subtle">Exp {dateLabel(trade.expiryDate)}</span></td>;
       case 'strike': return <td key={columnId}>{trade.strike || '—'}</td>;
@@ -3852,7 +3872,7 @@ export default function Home() {
             undo: () => void undoLast(),
             stockMenu,
           }}
-          stocks={researchChips.filter((chip) => chip.kind === 'stock')}
+          stocks={deskStocks}
           broker={brokerHubEnabled}
           subtitle={`${positionView === 'details' ? filteredTrades.length : visualPositions.length} 筆${positionView === 'details' && deskSelected ? `，已選 ${deskSelected} 筆` : ''}`}
           companyOf={(symbol) => companyNames[symbol] ?? ''}

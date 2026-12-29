@@ -4,7 +4,7 @@
  * menus, sheets and a settings window. Colours are the chosen 和風 theme's. The website is not affected.
  */
 :root[data-desktop] {
-  --desk-bar: 52px; --desk-side: 216px; --desk-lights: 88px;
+  --desk-bar: 52px; --desk-side: 256px; --desk-lights: 88px;
   --desk-font: -apple-system, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', system-ui, sans-serif;
   --desk-fill: rgb(var(--wa-raise-rgb) / .08);
 }
@@ -38,7 +38,7 @@
 .desk-tool:disabled { opacity: .35; }
 .desk-tool.is-busy .desk-icon { animation: desk-turn 1s linear infinite; }
 @keyframes desk-turn { to { rotate: 360deg; } }
-.desk-search { flex: 0 1 200px; min-width: 90px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 4px; color: var(--wa-muted); background: var(--desk-fill); border-radius: 7px; }
+.desk-search { flex: 0 1 200px; min-width: 60px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 4px; color: var(--wa-muted); background: var(--desk-fill); border-radius: 7px; }
 .desk-search input { width: 100%; min-width: 0; padding: 0; color: var(--wa-ink); font: 13px var(--desk-font); background: none; border: 0; outline: 0; }
 .desk-search:focus-within { box-shadow: 0 0 0 3px rgb(var(--wa-accent-rgb) / .5); }
 
@@ -54,7 +54,7 @@
 :root[data-desk-blur] .desk-lights:not(:hover) button { --light: #6b6e76; }
 
 /* ---------- Sidebar ---------- */
-.desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 216px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 86%, transparent); border-right: 1px solid var(--wa-line); backdrop-filter: blur(30px) saturate(1.5); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 256px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 86%, transparent); border-right: 1px solid var(--wa-line); backdrop-filter: blur(30px) saturate(1.5); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 :root[data-desk-sidebar='off'] .desk-sidebar { translate: -100% 0; visibility: hidden; transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; }
 .desk-sidebar-bar { flex: none; height: var(--desk-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; font-size: 14px; }
 .desk-sidebar nav { flex: 1; min-height: 0; overflow: auto; padding: 2px 10px 12px; }
@@ -183,3 +183,22 @@
 :root[data-desktop] .filter-row { scrollbar-width: none; }
 :root[data-desktop][data-wafu] .wafu-research { padding: 18px 20px 20px; background: var(--wa-panel); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); }
 :root[data-desktop][data-wafu] .wafu-research-body > .technical-panel { margin: 0; }
+
+.desk-symbol { display: flex; align-items: center; gap: 6px; }
+.desk-chart { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
+.desk-chart:hover { color: var(--wa-accent); background: var(--desk-fill); }
+.desk-chart svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+/* A stock in the sidebar: symbol and company, today's line, price and today's change */
+.desk-sidebar nav .desk-stock { height: 44px; gap: 8px; font-variant-numeric: tabular-nums; }
+.desk-sidebar .desk-stock b, .desk-sidebar .desk-stock small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; line-height: 1.35; }
+.desk-sidebar .desk-stock small { color: var(--wa-muted); font-size: 11.5px; font-weight: 400; }
+.desk-sidebar .desk-stock small.positive { color: var(--wa-up); }
+.desk-sidebar .desk-stock small.negative { color: var(--wa-down); }
+.desk-spark { flex: none; width: 54px; height: 26px; }
+:root[data-desktop][data-wafu] .desk-spark .price-sparkline { display: block; width: 54px; height: 26px; }
+.desk-sidebar nav .desk-stock .desk-price { flex: none; min-width: 68px; text-align: right; }
+:root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] .price-sparkline :is(.sparkline-line, .sparkline-baseline) { stroke: var(--wa-on-accent) !important; }
+:root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] .price-sparkline .sparkline-fill { fill: none !important; }
+:root[data-desktop][data-wafu][data-desk-blur] .desk-sidebar nav [aria-current='page'] .price-sparkline :is(.sparkline-line, .sparkline-baseline) { stroke: var(--wa-ink) !important; }
+@media (max-width: 900px) { :root[data-desktop] { --desk-side: 228px; } .desk-sidebar { width: 228px; } }
+@media (max-width: 900px) { :root[data-desktop][data-desk-sidebar='off'] { --desk-side: 0px; } }

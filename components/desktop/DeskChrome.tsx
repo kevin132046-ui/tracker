@@ -41,7 +41,8 @@ function topWindow() {
 const blocking = () => Boolean(document.querySelector('.modal-backdrop, .confirm-backdrop, [class*="modalBackdrop"], html[data-wafu-intro]'));
 const editing = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
 
-export type DeskStock = { symbol: string; roc: number };
+/** A stock held (or held only through options): price and today's change, a fraction; null before the first quote. */
+export type DeskStock = { symbol: string; option: boolean; company: string; price: string; change: number | null; chart: ReactNode };
 export type DeskActions = {
   open: (entry: string) => void;
   add: () => void;
@@ -196,8 +197,10 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
         <h3>投資組合</h3>
         {views.map(([id, label]) => <button key={id} type="button" aria-current={entry === id ? 'page' : undefined} onClick={() => actions.open(id)}><Icon name={id} /><span>{label}</span></button>)}
         {stocks.length > 0 && <h3>個股</h3>}
-        {stocks.map((stock) => <button key={stock.symbol} type="button" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
-          <span>{stock.symbol}</span><small className={stock.roc >= 0 ? 'positive' : 'negative'}>{`${stock.roc >= 0 ? '+' : '−'}${Math.abs(stock.roc * 100).toFixed(1)}%`}</small>
+        {stocks.map((stock) => <button key={stock.symbol} type="button" className="desk-stock" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
+          <span><b>{stock.symbol}</b><small>{stock.option ? '選擇權' : stock.company}</small></span>
+          <i className="desk-spark">{stock.chart}</i>
+          <span className="desk-price"><b>{stock.price || '—'}</b><small className={stock.change === null ? '' : stock.change >= 0 ? 'positive' : 'negative'}>{stock.change === null ? '—' : `${stock.change >= 0 ? '+' : '−'}${Math.abs(stock.change * 100).toFixed(2)}%`}</small></span>
         </button>)}
       </nav>
       <div className="desk-status">{status}</div>

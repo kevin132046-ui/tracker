@@ -63,12 +63,13 @@ import { ActiveSection, setActiveSection } from '@/components/wafu/ActiveSection
 import SearchInput from '@/components/wafu/SearchInput';
 import DeskChrome from '@/components/desktop/DeskChrome';
 import DeskTradeList from '@/components/desktop/DeskTradeList';
-import { dragSettings } from '@/components/desktop/settings-drag';
+import { dragSettings, placeSettings } from '@/components/desktop/settings-drag';
 import QuickLook from '@/components/desktop/QuickLook';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
 import { symbolOf } from '@/lib/desk-nav';
 import type { DeskView } from '@/lib/desk-nav';
 import { deskEntry, isDesktop, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
+import { readyLazy } from '@/lib/ready-lazy';
 import { chunkChanges, postTradeBatch } from '@/lib/trade-batch';
 import MusicDock from '@/components/wafu/MusicDock';
 import NotifyCenter from '@/components/wafu/NotifyCenter';
@@ -238,27 +239,25 @@ type DividendEvent = {
 const paySourceLabels: Record<DividendEvent['paySource'], string> = { nasdaq: 'Nasdaq', massive: 'Massive', yahoo: 'Yahoo', manual: '手動', estimate: '預估' };
 
 const loadBrokerHub = () => import('@/components/BrokerHub');
-const loadDcfCalculator = () => import('@/components/DcfCalculator');
-const loadCompanyFundamentals = () => import('@/components/CompanyFundamentals');
 const loadTradeImportDialog = () => import('@/components/TradeImportDialog');
 const BrokerHub = lazy(loadBrokerHub);
-const DcfCalculator = lazy(loadDcfCalculator);
-const GainsLedger = lazy(() => import('@/components/wafu/GainsLedger'));
+// Parts that a tab or a button switches to: shown without a placeholder once their code is here.
+const DcfCalculator = readyLazy(() => import('@/components/DcfCalculator'));
+const GainsLedger = readyLazy(() => import('@/components/wafu/GainsLedger'));
 const SixMetrics = lazy(() => import('@/components/wafu/SixMetrics'));
 const ExposurePanel = lazy(() => import('@/components/wafu/ExposurePanel'));
 const MarketRegime = lazy(() => import('@/components/wafu/MarketRegime'));
-const CashFlowLedger = lazy(() => import('@/components/wafu/CashFlowLedger'));
-const BackupCard = lazy(() => import('@/components/BackupCard'));
-const CompanyFundamentals = lazy(loadCompanyFundamentals);
+const CashFlowLedger = readyLazy(() => import('@/components/wafu/CashFlowLedger'));
+const BackupCard = readyLazy(() => import('@/components/BackupCard'));
+const CompanyFundamentals = readyLazy(() => import('@/components/CompanyFundamentals'));
 const TradeImportDialog = lazy(loadTradeImportDialog);
 // The AI assistant panel is only fetched when it is opened.
-const loadAssistantPanel = () => import('@/components/wafu/AssistantPanel');
-const AssistantPanel = lazy(loadAssistantPanel);
+const AssistantPanel = readyLazy(() => import('@/components/wafu/AssistantPanel'));
 // Settings cards and occasional dialogs load on first use, keeping them out of the first download.
-const loadSettingsCards = () => Promise.all([import('@/components/AiSettingsCard'), import('@/components/wafu/WafuThemeCard'), import('@/components/wafu/WafuMediaCard')]);
-const AiSettingsCard = lazy(() => import('@/components/AiSettingsCard'));
-const WafuThemeCard = lazy(() => import('@/components/wafu/WafuThemeCard'));
-const WafuMediaCard = lazy(() => import('@/components/wafu/WafuMediaCard'));
+const AiSettingsCard = readyLazy(() => import('@/components/AiSettingsCard'));
+const WafuThemeCard = readyLazy(() => import('@/components/wafu/WafuThemeCard'));
+const WafuMediaCard = readyLazy(() => import('@/components/wafu/WafuMediaCard'));
+const loadSettingsCards = () => Promise.all([AiSettingsCard, WafuThemeCard, WafuMediaCard, BackupCard].map((card) => card.load()));
 const FilingAnalysisDialog = lazy(() => import('@/components/FilingAnalysisDialog'));
 const ManualQuotes = lazy(() => import('@/components/wafu/ManualQuotes'));
 const loadReconcileDialog = () => import('@/components/TradeReconcileDialog');
@@ -1558,7 +1557,8 @@ export default function Home() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (document.documentElement.dataset.perf === 'lite') return;
-        const panel = (event.target as Element | null)?.closest?.('.panel, .metric-card') as HTMLElement | null;
+        // Desktop app: only the small cards; lighting a whole page repaints it at every step of the pointer.
+        const panel = (event.target as Element | null)?.closest?.(isDesktop() ? '.metric-card' : '.panel, .metric-card') as HTMLElement | null;
         if (!panel) return;
         const box = panel.getBoundingClientRect();
         panel.style.setProperty('--mx', `${event.clientX - box.left}px`);
@@ -2375,12 +2375,14 @@ export default function Home() {
 
   useEffect(() => {
     const preloadTimer = window.setTimeout(() => {
-      void loadDcfCalculator();
-      void loadCompanyFundamentals();
+      void DcfCalculator.load();
+      void CompanyFundamentals.load();
       if (brokerHubEnabled) void loadBrokerHub();
+      // Desktop app: the code is on this computer, so whatever a click can open is ready beforehand.
+      if (desktop) void Promise.all([loadSettingsCards(), GainsLedger.load(), CashFlowLedger.load(), AssistantPanel.load(), loadTradeImportDialog()]);
     }, 1_500);
     return () => window.clearTimeout(preloadTimer);
-  }, [brokerHubEnabled]);
+  }, [brokerHubEnabled, desktop]);
 
   useEffect(() => {
     const cached = benchmarkCacheRef.current.get(rangeMode);
@@ -4175,7 +4177,7 @@ export default function Home() {
       /></Suspense>}
 
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
-        <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={desktop ? placeSettings : undefined}>
           <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><CrestMark theme={wafuTheme} size={30} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
           <div className="settings-tabs" role="tablist" aria-label="設定分類">
             {settingsTabs.map(([tab, label]) => <button key={tab} type="button" role="tab" id={`settings-tab-${tab}`} aria-selected={settingsTab === tab} aria-controls="settings-tabpanel" className={settingsTab === tab ? 'on' : ''} onClick={() => setSettingsTab(tab)}>{label}</button>)}

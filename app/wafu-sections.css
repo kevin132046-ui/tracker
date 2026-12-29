@@ -374,8 +374,9 @@
 .wafu-perf-chart .axis { fill: var(--wa-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 .wafu-perf-chart .axis.mdd { fill: var(--wa-down); font-weight: 600; }
 .wafu-perf-chart .crosshair { stroke: var(--wa-muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.wafu-perf-end { transform-box: fill-box; transform-origin: center; animation: wafu-perf-spin 9s linear infinite; }
-@keyframes wafu-perf-spin { to { rotate: 360deg; } }
+/* A box over the chart, not a shape in it: the GPU turns a box, a shape would be laid out and painted at every frame. */
+.wafu-perf-end { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: none; animation: wafu-perf-spin 9s linear infinite; }
+@keyframes wafu-perf-spin { to { transform: rotate(360deg); } }
 :root[data-perf=lite] .wafu-perf-end { animation: none; }
 .wafu-perf-tip { position: absolute; top: 6px; z-index: 3; translate: -50% 0; display: grid; gap: 3px; min-width: 150px; padding: 8px 10px; border: 1px solid var(--wa-line); border-radius: 8px; background: var(--wa-bg); box-shadow: 0 8px 22px rgb(0 0 0 / .28); font-size: 11px; pointer-events: none; }
 .wafu-perf-tip b { color: var(--wa-ink); font-weight: 600; margin-bottom: 2px; }

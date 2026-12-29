@@ -135,8 +135,9 @@
 .wafu-notify { position: relative; }
 .wafu-notify-toggle { position: relative; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--wa-ink-2); background: rgb(var(--wa-raise-rgb) / .04); border: 1px solid var(--wa-line-2); border-radius: 999px; }
 .wafu-notify-toggle:hover, .wafu-notify.has-unread .wafu-notify-toggle { color: var(--wa-accent); border-color: var(--wa-accent); }
+span.wafu-notify-icon, span.wafu-notify-icon > svg { display: block; }
 .wafu-notify.has-unread .wafu-notify-icon { animation: wafu-notify-sway 3.6s ease-in-out infinite; transform-origin: 50% 12%; }
-@keyframes wafu-notify-sway { 0%, 80%, 100% { rotate: 0deg; } 85% { rotate: 9deg; } 90% { rotate: -7deg; } 95% { rotate: 4deg; } }
+@keyframes wafu-notify-sway { 0%, 80%, 100% { transform: rotate(0deg); } 85% { transform: rotate(9deg); } 90% { transform: rotate(-7deg); } 95% { transform: rotate(4deg); } }
 .wafu-notify-badge { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; display: grid; place-items: center; font: 700 10px/1 var(--wa-f-mono); color: #fff; background: var(--wa-seal); border-radius: 999px; box-shadow: 0 0 0 2px var(--wa-bg); }
 .wafu-notify-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 520px); display: flex; flex-direction: column; color: var(--wa-ink); background: var(--wa-panel-hi); border: 1px solid var(--wa-line-2); border-radius: var(--wa-r-lg); box-shadow: 0 18px 40px rgb(0 0 0 / .45); backdrop-filter: blur(10px); overflow: hidden; }
 .wafu-notify-panel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--wa-line); }

@@ -1,7 +1,7 @@
 'use client';
 
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DeskMenu from '@/components/desktop/DeskMenu';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
 import WindowLights from '@/components/desktop/WindowLights';
@@ -20,6 +20,7 @@ const icons = {
   more: <><circle cx="8.500" cy="8.500" r="6" /><path d="M5.800 8.500h.01M8.500 8.500h.01M11.200 8.500h.01" strokeWidth="2" /></>,
   ai: <path d="M8.500 2.500 10 7l4.500 1.500L10 10l-1.500 4.500L7 10 2.500 8.500 7 7Z" />,
   search: <><circle cx="7.500" cy="7.500" r="4.500" /><path d="m11 11 3.500 3.500" /></>,
+  settings: <><path d="M7.33 3.64 7.51 1.87 9.49 1.87 9.67 3.64 11.11 4.24 12.49 3.11 13.89 4.51 12.76 5.89 13.36 7.33 15.13 7.51 15.13 9.49 13.36 9.67 12.76 11.11 13.89 12.49 12.49 13.89 11.11 12.76 9.67 13.36 9.49 15.13 7.51 15.13 7.33 13.36 5.89 12.76 4.51 13.89 3.11 12.49 4.24 11.11 3.64 9.67 1.87 9.49 1.87 7.51 3.64 7.33 4.24 5.89 3.11 4.51 4.51 3.11 5.89 4.24Z" /><circle cx="8.500" cy="8.500" r="2.100" /></>,
   overview: <><rect x="2.500" y="2.500" width="5" height="5" rx="1" /><rect x="9.500" y="2.500" width="5" height="5" rx="1" /><rect x="2.500" y="9.500" width="5" height="5" rx="1" /><rect x="9.500" y="9.500" width="5" height="5" rx="1" /></>,
   positions: <path d="M6 4h9M6 8.500h9M6 13h9M2.500 4h.01M2.500 8.500h.01M2.500 13h.01" />,
   returns: <path d="M2.500 13 6.500 8l3 2.500 5-7M11 3.500h3.500V7" />,
@@ -30,6 +31,8 @@ const icons = {
 const Icon = ({ name }: { name: keyof typeof icons }) => <svg className="desk-icon" viewBox="0 0 17 17" aria-hidden="true">{icons[name]}</svg>;
 
 const sidebarKey = 'optionflow-desk-sidebar';
+/** --desk-side in app/desktop.css. */
+const sidebarWidth = 256;
 const dialogs = '.modal-backdrop, .confirm-backdrop, .settings-backdrop, .wafu-assistant-backdrop, [class*="modalBackdrop"]';
 const popover = ':is([aria-haspopup], [role="combobox"])[aria-expanded="true"]';
 /** The window Esc is meant for; none while an open list, calendar or the notices take the key. */
@@ -93,9 +96,15 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
     try { window.localStorage.setItem(sidebarKey, current ? 'off' : 'on'); } catch { /* this visit only */ }
     return !current;
   }), []);
-  useEffect(() => {
+  // The page is laid out once, at its new width, and then slides there with the sidebar.
+  const shownSidebar = useRef(sidebar);
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (sidebar) delete root.dataset.deskSidebar; else root.dataset.deskSidebar = 'off';
+    if (shownSidebar.current === sidebar) return;
+    shownSidebar.current = sidebar;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.page-frame, .desk-lead').forEach((part) => part.animate({ translate: [`${sidebar ? -sidebarWidth : sidebarWidth}px 0`, '0 0'] }, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
   }, [sidebar]);
   // The window's buttons and selections go grey while another window is in front.
   useEffect(() => {
@@ -203,13 +212,18 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
           <span className="desk-price"><b>{stock.price || '—'}</b><small className={stock.change === null ? '' : stock.change >= 0 ? 'positive' : 'negative'}>{stock.change === null ? '—' : `${stock.change >= 0 ? '+' : '−'}${Math.abs(stock.change * 100).toFixed(2)}%`}</small></span>
         </button>)}
       </nav>
-      <div className="desk-status">{status}</div>
+      <div className="desk-foot">
+        <button type="button" className="desk-tool" title="設定" aria-label="設定" aria-haspopup="dialog" onClick={actions.settings}><Icon name="settings" /></button>
+        <div className="desk-status">{status}</div>
+      </div>
     </aside>
     <header className="desk-toolbar" onDoubleClick={(event) => { if (event.target === event.currentTarget) runDesktop('maximize'); }}>
-      {!sidebar && <button type="button" className="desk-tool" title="顯示側邊欄" aria-label="顯示側邊欄" onClick={toggleSidebar}><Icon name="sidebar" /></button>}
-      <button type="button" className="desk-tool" title="上一頁" aria-label="上一頁" disabled={nav.index === 0} onClick={() => step(-1)}><Icon name="back" /></button>
-      <button type="button" className="desk-tool" title="下一頁" aria-label="下一頁" disabled={nav.index >= nav.entries.length - 1} onClick={() => step(1)}><Icon name="forward" /></button>
-      <div className="desk-title"><b>{title}</b>{(symbol ? companyOf(symbol) : entry === 'positions' ? subtitle : '') && <span>{symbol ? companyOf(symbol) : subtitle}</span>}</div>
+      <div className="desk-lead">
+        {!sidebar && <button type="button" className="desk-tool" title="顯示側邊欄" aria-label="顯示側邊欄" onClick={toggleSidebar}><Icon name="sidebar" /></button>}
+        <button type="button" className="desk-tool" title="上一頁" aria-label="上一頁" disabled={nav.index === 0} onClick={() => step(-1)}><Icon name="back" /></button>
+        <button type="button" className="desk-tool" title="下一頁" aria-label="下一頁" disabled={nav.index >= nav.entries.length - 1} onClick={() => step(1)}><Icon name="forward" /></button>
+        <div className="desk-title"><b>{title}</b>{(symbol ? companyOf(symbol) : entry === 'positions' ? subtitle : '') && <span>{symbol ? companyOf(symbol) : subtitle}</span>}</div>
+      </div>
       <button type="button" className={`desk-tool ${refreshing ? 'is-busy' : ''}`} title="更新報價" aria-label="更新報價" disabled={refreshing} onClick={actions.refresh}><Icon name="refresh" /></button>
       <button type="button" className="desk-tool" title="新增交易" aria-label="新增交易" onClick={actions.add}><Icon name="add" /></button>
       {notices}

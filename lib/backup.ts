@@ -90,6 +90,7 @@ const prefsLeftOut = new Set([
   'optionflow-pending-background-mode',
   'optionflow-perf-probed',
   'optionflow-wafu-intro-lite-auto',
+  'optionflow-wafu-intro-last',
 ]);
 export const isBackupPref = (key: string) => /^optionflow-[a-z0-9-]+$/.test(key) && !prefsLeftOut.has(key);
 

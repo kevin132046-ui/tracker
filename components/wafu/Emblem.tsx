@@ -8,7 +8,7 @@ import { useId } from 'react';
  */
 const polar = (deg: number, r: number) => `${(32 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(33.5 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
 /** One petal of the bellflower, pointing up at `a` degrees: joined at the heart, full at the shoulder, then a long tip. */
-const petal = (a: number) => `M${polar(a - 28, 7.500)}L${polar(a - 32.500, 16)}C${polar(a - 33, 21.500)} ${polar(a - 14, 24.500)} ${polar(a, 32)}C${polar(a + 14, 24.500)} ${polar(a + 33, 21.500)} ${polar(a + 32.500, 16)}L${polar(a + 28, 7.500)}Q${polar(a, 6)} ${polar(a - 28, 7.500)}Z`;
+export const petal = (a: number) => `M${polar(a - 28, 7.500)}L${polar(a - 32.500, 16)}C${polar(a - 33, 21.500)} ${polar(a - 14, 24.500)} ${polar(a, 32)}C${polar(a + 14, 24.500)} ${polar(a + 33, 21.500)} ${polar(a + 32.500, 16)}L${polar(a + 28, 7.500)}Q${polar(a, 6)} ${polar(a - 28, 7.500)}Z`;
 const five = [0, 72, 144, 216, 288];
 
 function Bellflower() {

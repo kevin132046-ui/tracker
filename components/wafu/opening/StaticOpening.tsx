@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 import Emblem, { haloHeart, haloRing } from '@/components/wafu/Emblem';
+import OneCup from '@/components/wafu/opening/OneCup';
+import OneMove from '@/components/wafu/opening/OneMove';
 import { kikyoOutline } from '@/lib/wafu/marks';
 import { paperFibre } from '@/lib/wafu/ink';
 
@@ -77,6 +79,8 @@ export default function StaticOpening() {
     <div className="op-bg" />
     <Kikyo />
     <Shigure />
+    <OneMove />
+    <OneCup />
     <button type="button" className="opening-sound" id="op-sound" aria-pressed="false" aria-label="音效">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" /><g className="on"><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></g><path className="off" d="M16 9.5l5 5M21 9.5l-5 5" />

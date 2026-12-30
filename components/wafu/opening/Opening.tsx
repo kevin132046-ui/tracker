@@ -2,10 +2,11 @@
 
 import { visitPick } from '@/lib/wafu/asset-slots';
 import { useEffect, useRef } from 'react';
-import type { IntroLanguage } from '@/lib/wafu/intro';
-import { introLanguage, markIntroSeen } from '@/lib/wafu/intro';
+import type { IntroLanguage, IntroStyle } from '@/lib/wafu/intro';
+import { introLanguage, markIntroSeen, markIntroStyle } from '@/lib/wafu/intro';
 import { useWafuAssets } from '@/lib/wafu/assets';
 import { setMediaPrefs, useMediaPrefs } from '@/lib/wafu/media';
+import type { SfxName } from '@/lib/wafu/sfx';
 import { audioReady, playSfx, unlockAudio } from '@/lib/wafu/sfx';
 import type { WafuTheme } from '@/lib/wafu/theme';
 
@@ -27,7 +28,18 @@ const soundLabels: Record<IntroLanguage, { on: string; off: string }> = {
 };
 // Longest the last step waits for the trades before the doors open anyway.
 const readyWaitMs = 3000;
-const FORM_MS = 1600;
+/** The least time each finished step stays before the next (ms); the last of them also waits for the trades. */
+const stepWaits = [320, 300, 300, 280];
+const lastStepMs = 240;
+/** How long the stages after the steps last (ms): the figure comes together, its last touch, the way out. */
+const pace: Record<IntroStyle, Record<WafuTheme, { form: number; stamp: number; opening: number }>> = {
+  ink: { kikyo: { form: 900, stamp: 540, opening: 1050 }, shigure: { form: 900, stamp: 620, opening: 1050 } },
+  scene: { kikyo: { form: 980, stamp: 640, opening: 1120 }, shigure: { form: 760, stamp: 860, opening: 1120 } },
+};
+/** What is heard as each step finishes, and as the page opens. */
+const stepSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo: 'tick', shigure: 'tick' }, scene: { kikyo: 'stone', shigure: 'plop' } };
+const stampSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo: 'stamp', shigure: 'pop' }, scene: { kikyo: 'stamp', shigure: 'open' } };
+const openingSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo: 'slide', shigure: 'swish' }, scene: { kikyo: 'swish', shigure: 'wave' } };
 
 /**
  * Controller of the 和風 opening. The opening itself is static markup that ships with the page
@@ -35,8 +47,10 @@ const FORM_MS = 1600;
  * moves it through its stages by setting attributes on <html> (data-op, data-op-step, --op-p),
  * writes the step name and percentage, plays the sounds, and handles skip and replay. Renders nothing.
  */
-export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
+export default function Opening({ theme, style, reduced, ready, onDone, onReveal }: {
   theme: WafuTheme;
+  /** The ink opening or the illustrated one; <html data-op-style> already shows it. */
+  style: IntroStyle;
   reduced: boolean;
   /** The page's data has loaded. */
   ready: boolean;
@@ -119,6 +133,7 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
       el.style.display = '';
     }
     markIntroSeen();
+    markIntroStyle(style);
     root.dataset.op = 'loading';
     root.dataset.opStep = '';
     root.style.setProperty('--op-p', '0.12');
@@ -144,10 +159,12 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
       const text = n >= steps.length ? steps[steps.length - 1] : steps[n];
       if (label) label.textContent = text;
       el.setAttribute('aria-label', `${text} · ${skipHints[language]}`);
-      if (n > 0) playSfx('tick', theme);
-      if (n === 1) playSfx('ink', theme);
+      if (n > 0) playSfx(stepSound[style][theme], theme);
+      if (n === 1 && style === 'ink') playSfx('ink', theme);
     };
     if (label) label.textContent = steps[0];
+    // 一手 writes every step down as it is played.
+    el.querySelectorAll<HTMLElement>('[data-op-line]').forEach((line) => { line.textContent = loaderSteps.kikyo[language][Number(line.dataset.opLine)] ?? ''; });
     el.setAttribute('aria-label', `${steps[0]} · ${skipHints[language]}`);
 
     const cleanup = () => {
@@ -162,15 +179,15 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
       alive = false;
       timers.forEach(clearTimeout);
       cancelAnimationFrame(raf);
-      if (gesture && unlockAudio()) playSfx(theme === 'kikyo' ? 'slide' : 'swish', theme);
+      if (gesture && unlockAudio()) playSfx(openingSound[style][theme], theme);
       cleanup();
       callbacks.current.onDone();
     };
     const stage = (name: 'form' | 'stamp' | 'opening' | 'fading') => {
       root.dataset.op = name;
       if (name === 'form') playSfx('halo', theme);
-      else if (name === 'stamp') playSfx('stamp', theme);
-      else if (name === 'opening') { playSfx(theme === 'kikyo' ? 'slide' : 'swish', theme); callbacks.current.onReveal?.(); }
+      else if (name === 'stamp') playSfx(stampSound[style][theme], theme);
+      else if (name === 'opening') { playSfx(openingSound[style][theme], theme); callbacks.current.onReveal?.(); }
     };
 
     const onClick = (event: MouseEvent) => {
@@ -186,7 +203,7 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
       event.stopPropagation();
       if (soundRef.current) { setMediaPrefs({ sfx: false }); return; }
       setMediaPrefs({ sfx: true });
-      if (unlockAudio()) { soundRef.current = true; sound?.setAttribute('aria-pressed', 'true'); playSfx('tick', theme); }
+      if (unlockAudio()) { soundRef.current = true; sound?.setAttribute('aria-pressed', 'true'); playSfx(stepSound[style][theme], theme); }
     };
     el.addEventListener('click', onClick);
     sound?.addEventListener('click', onSound);
@@ -195,7 +212,8 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
     void (async () => {
       const untilReady = () => readyRef.current ? Promise.resolve() : new Promise<void>((resolve) => { readyWaiters.current.push(resolve); });
       const fonts = document.fonts?.ready ?? Promise.resolve();
-      const durations = reduced ? [120, 120, 120, 120] : [420, 380, 360, 320];
+      const durations = reduced ? [120, 120, 120, 120] : stepWaits;
+      const { form, stamp, opening } = pace[style][theme];
       for (let i = 0; i < durations.length; i++) {
         await wait(durations[i]);
         if (i === 0) await Promise.race([fonts, wait(1500)]);
@@ -203,18 +221,18 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
         if (!alive) return;
         setStep(i + 1);
       }
-      await wait(reduced ? 150 : 260);
+      await wait(reduced ? 150 : lastStepMs);
       if (!alive) return;
       setStep(steps.length);
       if (reduced) { stage('opening'); await wait(380); if (alive) finish(); return; }
       stage('form');
-      await wait(FORM_MS);
+      await wait(form);
       if (!alive) return;
       stage('stamp');
-      await wait(560);
+      await wait(stamp);
       if (!alive) return;
       stage('opening');
-      await wait(1150);
+      await wait(opening);
       if (!alive) return;
       stage('fading');
       await wait(280);
@@ -230,7 +248,7 @@ export default function Opening({ theme, reduced, ready, onDone, onReveal }: {
       window.removeEventListener('keydown', onKey);
       if (!done) cleanup();
     };
-  }, [theme, reduced]);
+  }, [theme, style, reduced]);
 
   return null;
 }

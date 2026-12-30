@@ -102,8 +102,8 @@ import type { AssistantPrefs, PortfolioSnapshot, SnapshotPosition } from '@/lib/
 import { defaultAssistantPrefs, loadAssistantPrefs, saveAssistantPrefs } from '@/lib/ai-assistant';
 import type { WafuPreference, WafuTheme } from '@/lib/wafu/theme';
 import { applyWafu, defaultWafuPreference, loadWafuPreference, resolveWafu, saveWafuPreference } from '@/lib/wafu/theme';
-import type { WafuIntroPreference } from '@/lib/wafu/intro';
-import { defaultWafuIntro, introPending, liftIntroVeil, loadIntroLiteAuto, loadWafuIntro, saveIntroLiteAuto, saveWafuIntro } from '@/lib/wafu/intro';
+import type { IntroStyle, IntroStylePreference, WafuIntroPreference } from '@/lib/wafu/intro';
+import { currentIntroStyle, defaultWafuIntro, introPending, liftIntroVeil, loadIntroLiteAuto, loadIntroStyle, loadWafuIntro, nextIntroStyle, saveIntroLiteAuto, saveIntroStyle, saveWafuIntro } from '@/lib/wafu/intro';
 import DatePicker from '@/components/DatePicker';
 import TradeColumnPicker from '@/components/TradeColumnPicker';
 import { changeActionLabels, latestRecordDate, parseTradesChanged, type TradesChanged } from '@/lib/trades-changed';
@@ -1255,9 +1255,10 @@ export default function Home() {
   // The server renders 桔梗; the saved choice is applied on load (the boot script already set <html data-wafu>).
   const [wafuTheme, setWafuTheme] = useState<WafuTheme>('kikyo');
   const [wafuIntro, setWafuIntro] = useState<WafuIntroPreference>(defaultWafuIntro);
+  const [introStyle, setIntroStyle] = useState<IntroStylePreference>('turns');
   const [introLiteAuto, setIntroLiteAuto] = useState(true);
   // The opening playing now (on load, or previewed from the settings).
-  const [intro, setIntro] = useState<{ theme: WafuTheme; reduced: boolean } | null>(null);
+  const [intro, setIntro] = useState<{ theme: WafuTheme; style: IntroStyle; reduced: boolean } | null>(null);
   const wafuMedia = useMediaPrefs();
   const [assistantPrefs, setAssistantPrefs] = useState<AssistantPrefs>(defaultAssistantPrefs);
   // The master switch for every AI feature (財報解讀、AI 查財報日、AI 記錄交易、AI 助理); the rest of the site is unaffected.
@@ -1532,9 +1533,10 @@ export default function Home() {
       const introPreference = loadWafuIntro();
       const assistant = loadAssistantPrefs();
       const liteAuto = loadIntroLiteAuto();
+      const savedIntroStyle = loadIntroStyle();
       const aiOn = window.localStorage.getItem(aiEnabledKey) !== 'off';
       // The boot script veiled the page when the opening should play; otherwise lift any veil now.
-      const playIntro = introPending() ? { theme: wafuShown, reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches } : null;
+      const playIntro = introPending() ? { theme: wafuShown, style: currentIntroStyle(), reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches } : null;
       if (!playIntro) liftIntroVeil();
       const questions = loadQuestions();
       // Loading also drops analyses older than half a year.
@@ -1552,6 +1554,7 @@ export default function Home() {
         setWafuIntro(introPreference);
         setAssistantPrefs(assistant);
         setIntroLiteAuto(liteAuto);
+        setIntroStyle(savedIntroStyle);
         setAiEnabled(aiOn);
         setIntro(playIntro);
         setAnalysisQuestions(questions);
@@ -1689,10 +1692,13 @@ export default function Home() {
   }, []);
   const closeAssistant = useCallback(() => setAssistantOpen(false), []);
   const updateWafuIntro = useCallback((preference: WafuIntroPreference) => { setWafuIntro(preference); saveWafuIntro(preference); }, []);
+  const updateIntroStyle = useCallback((preference: IntroStylePreference) => { setIntroStyle(preference); saveIntroStyle(preference); }, []);
   const updateIntroLiteAuto = useCallback((on: boolean) => { setIntroLiteAuto(on); saveIntroLiteAuto(on); }, []);
   const previewIntro = useCallback(() => {
-    setIntro({ theme: wafuTheme, reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
-  }, [wafuTheme]);
+    const style = nextIntroStyle(introStyle);
+    document.documentElement.dataset.opStyle = style;
+    setIntro({ theme: wafuTheme, style, reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+  }, [introStyle, wafuTheme]);
   const finishIntro = useCallback(() => setIntro(null), []);
   // As the doors open the page rises into place (wafu-opening.css).
   const revealAfterIntro = useCallback(() => {
@@ -4203,7 +4209,7 @@ export default function Home() {
           </div>
           <div className="settings-body" id="settings-tabpanel" role="tabpanel" aria-labelledby={`settings-tab-${settingsTab}`} key={settingsTab}>
             {settingsTab === 'look' && <>
-            <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><WafuThemeCard preference={wafuPreference} onChange={updateWafuPreference} intro={wafuIntro} onIntroChange={updateWafuIntro} liteAuto={introLiteAuto} onLiteAutoChange={updateIntroLiteAuto} onPreviewIntro={previewIntro} /></Suspense>
+            <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><WafuThemeCard preference={wafuPreference} onChange={updateWafuPreference} intro={wafuIntro} onIntroChange={updateWafuIntro} introStyle={introStyle} onIntroStyleChange={updateIntroStyle} liteAuto={introLiteAuto} onLiteAutoChange={updateIntroLiteAuto} onPreviewIntro={previewIntro} /></Suspense>
             <section className="settings-feature-card is-enabled">
               <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="text" /></span><div><p>Text size</p><h3>文字大小</h3></div><span className="settings-feature-status">{textScale === 'normal' ? '標準' : textScale === 'large' ? '大' : '特大'}</span></div>
               <p>放大頁面內容的文字與數字，版面比例一起等比放大。</p>
@@ -4679,7 +4685,7 @@ export default function Home() {
         background={{ label: backgroundSaving ? '保存中' : backgroundImage ? '換背景圖片' : '背景圖片', busy: backgroundSaving, pick: () => backgroundInputRef.current?.click() }}
       />}</ActiveSection>}
       {assistantOpen && assistantOn && <Suspense fallback={null}><AssistantPanel theme={wafuTheme} voice={assistantPrefs.voice} ai={chatAi} snapshot={buildAssistantSnapshot} onClose={closeAssistant} /></Suspense>}
-      {intro && <WafuOpening key={`${intro.theme}-${String(intro.reduced)}`} theme={intro.theme} reduced={intro.reduced} ready={!loading} onDone={finishIntro} onReveal={revealAfterIntro} />}
+      {intro && <WafuOpening key={`${intro.theme}-${intro.style}-${String(intro.reduced)}`} theme={intro.theme} style={intro.style} reduced={intro.reduced} ready={!loading} onDone={finishIntro} onReveal={revealAfterIntro} />}
     </main>
   );
 }

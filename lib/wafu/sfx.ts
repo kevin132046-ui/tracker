@@ -4,7 +4,7 @@
  */
 import { getMediaPrefs } from "./media";
 
-export type SfxName = "tick" | "ink" | "halo" | "stamp" | "slide" | "swish" | "open" | "close" | "pop";
+export type SfxName = "tick" | "ink" | "halo" | "stamp" | "slide" | "swish" | "open" | "close" | "pop" | "stone" | "plop" | "wave";
 type Theme = "kikyo" | "shigure";
 
 let ctx: AudioContext | null = null;
@@ -143,6 +143,24 @@ export function playSfx(name: SfxName, theme: Theme = "kikyo") {
       case "close": {
         const seq = name === "open" ? [880, 1318.51] : [1318.51, 987.77];
         seq.forEach((f, k) => { const g = voice(t + k * 0.07, 0.9, 0.08, 0.003); osc("sine", f, t + k * 0.07, 0.8, g); osc("sine", f * 2.01, t + k * 0.07, 0.3, g); });
+        break;
+      }
+      case "stone": { // a stone set down on a wooden board
+        const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2300; bp.Q.value = 1.1;
+        const click = voice(t, 0.07, 0.5, 0.001); bp.connect(click); noise(t, 0.08, bp);
+        const body = voice(t, 0.22, 0.3, 0.001); osc("sine", 760, t, 0.06, body, 520); osc("sine", 232, t, 0.2, body, 176);
+        break;
+      }
+      case "plop": { // something dropped into a bath
+        const g = voice(t, 0.42, 0.26, 0.003); osc("sine", 300 + (tickIndex++ % 5) * 34, t, 0.3, g, 860);
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
+        const ng = voice(t, 0.3, 0.07, 0.004); lp.connect(ng); noise(t, 0.3, lp);
+        break;
+      }
+      case "wave": { // a wave going up and draining away
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7;
+        lp.frequency.setValueAtTime(260, t); lp.frequency.exponentialRampToValueAtTime(3400, t + 0.42); lp.frequency.exponentialRampToValueAtTime(320, t + 1.25);
+        const g = voice(t, 1.4, 0.34, 0.34); lp.connect(g); noise(t, 1.4, lp);
         break;
       }
       case "pop": {

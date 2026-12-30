@@ -200,6 +200,10 @@
 :root[data-wafu] .wafu-intro-choices button.active { color: var(--wa-on-accent); background: var(--wa-accent); }
 :root[data-wafu] .wafu-intro-preview, :root[data-wafu] .wafu-intro-note button { padding: 5px 12px; color: var(--wa-accent); font-size: 12.5px; background: transparent; border: 1px solid var(--wa-accent); border-radius: var(--wa-r); cursor: pointer; }
 :root[data-wafu] .wafu-intro-preview { margin-left: auto; }
+.wafu-intro-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wafu-intro-style { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 9px; }
+.intro-thumbs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.intro-thumb { display: block; width: 100%; height: 58px; border-radius: 3px; }
 :root[data-wafu] .wafu-intro-lite { display: flex; align-items: center; gap: 8px; color: var(--wa-muted); font-size: 12.5px; cursor: pointer; }
 :root[data-wafu] .wafu-intro-lite input { accent-color: var(--wa-accent); }
 :root[data-wafu] .wafu-intro-note { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--wa-muted); font-size: 12px; }

@@ -14,6 +14,17 @@ export const wafuIntroLiteAutoKey = 'optionflow-wafu-intro-lite-auto';
 export const wafuIntroLiteKey = 'optionflow-wafu-intro-lite';
 export const defaultWafuIntro: WafuIntroPreference = 'always';
 
+/**
+ * 開場款式: each theme has an ink opening (桔梗 · 墨染, 時雨 · 一筆) and an illustrated one (桔梗 · 一手, 時雨 · 一杯).
+ * 'turns' (the default) plays the two in turn, starting with the illustrated one. The style of the opening being played
+ * is on <html data-op-style>, set by the boot script before the first paint (or by the preview in the settings).
+ */
+export type IntroStyle = 'ink' | 'scene';
+export type IntroStylePreference = 'turns' | IntroStyle;
+export const wafuIntroStyleKey = 'optionflow-wafu-intro-style';
+/** The style played last on this device, for 'turns'. */
+export const wafuIntroLastKey = 'optionflow-wafu-intro-last';
+
 const isIntroPreference = (value: unknown): value is WafuIntroPreference => value === 'always' || value === 'session' || value === 'off';
 
 const read = (key: string) => {
@@ -31,6 +42,20 @@ export function loadWafuIntro(): WafuIntroPreference {
   return isIntroPreference(saved) ? saved : defaultWafuIntro;
 }
 export const saveWafuIntro = (preference: WafuIntroPreference) => write(wafuIntroKey, preference);
+
+const isIntroStyle = (value: unknown): value is IntroStyle => value === 'ink' || value === 'scene';
+export function loadIntroStyle(): IntroStylePreference {
+  const saved = read(wafuIntroStyleKey);
+  return isIntroStyle(saved) ? saved : 'turns';
+}
+export const saveIntroStyle = (preference: IntroStylePreference) => write(wafuIntroStyleKey, preference === 'turns' ? null : preference);
+/** The style a preference plays next (kept in step with introStyleBootSnippet). */
+export const nextIntroStyle = (preference: IntroStylePreference): IntroStyle => preference !== 'turns' ? preference : read(wafuIntroLastKey) === 'scene' ? 'ink' : 'scene';
+export const markIntroStyle = (style: IntroStyle) => write(wafuIntroLastKey, style);
+/** For the boot script, where `r` is <html>. */
+export const introStyleBootSnippet = `var os=localStorage.getItem('${wafuIntroStyleKey}');if(os!=='ink'&&os!=='scene')os=localStorage.getItem('${wafuIntroLastKey}')==='scene'?'ink':'scene';r.dataset.opStyle=os;`;
+/** The style of the opening on screen. */
+export const currentIntroStyle = (): IntroStyle => document.documentElement.dataset.opStyle === 'scene' ? 'scene' : 'ink';
 
 export const loadIntroLiteAuto = () => read(wafuIntroLiteAutoKey) !== '0';
 export const saveIntroLiteAuto = (on: boolean) => write(wafuIntroLiteAutoKey, on ? '1' : '0');

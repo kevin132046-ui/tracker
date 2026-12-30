@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import './wafu.css';
 import './wafu-opening.css';
+import './wafu-opening-scenes.css';
 import './wafu-media.css';
 import './wafu-assistant.css';
 import './wafu-mobile.css';

@@ -232,6 +232,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['還沒有音樂：到「設定 → 和風背景與音樂」上傳。', 'まだ音楽がありません：「設定 → 和風の背景と音楽」からアップロードしてください。', 'No music yet: upload it in Settings → Japanese-style backdrop & music.'],
   ['播放中', '再生中', 'Playing'], ['已暫停', '一時停止中', 'Paused'], ['暫停', '一時停止', 'Pause'], ['播放', '再生', 'Play'], ['下一首', '次の曲', 'Next'], ['音量', '音量', 'Volume'],
   ['桔梗 · 背景音樂', '桔梗・BGM', '桔梗 · music'], ['時雨 · 背景音樂', '時雨・BGM', '時雨 · music'],
+  ['開場款式', 'オープニングの種類', 'Opening style'], ['輪流', '交互', 'In turn'], ['水墨', '水墨', 'Ink'], ['插畫', 'イラスト', 'Illustrated'], ['兩種輪著播', '二つを交互に再生', 'Plays the two in turn'],
   ['開場動畫', 'オープニング', 'Opening'], ['每個分頁一次', 'タブごとに 1 回', 'Once per tab'], ['每次開啟', '毎回', 'Every time'], ['預覽開場', 'オープニングをプレビュー', 'Preview opening'],
   ['裝置較慢時自動改用輕量開場（不顯示水墨）', '端末が遅いときは軽量版に自動で切り替える（水墨なし）', 'Use the lite opening on slow devices (no ink)'], ['這台裝置已改用輕量開場。', 'この端末は軽量版のオープニングを使用しています。', 'This device uses the lite opening.'], ['重新偵測', '再検出', 'Detect again'],
   // English only: labels and notes the Japanese list never covered.

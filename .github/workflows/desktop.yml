@@ -88,6 +88,9 @@ jobs:
       - name: Test the local server
         run: npm test
       - name: Package
+        env:
+          # The Mac app is only signed ad hoc, which needs no certificate, so nothing secret is at risk in a pull request.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: npm run ${{ matrix.script }} -- --publish never
 
       - name: Smoke test (Linux)

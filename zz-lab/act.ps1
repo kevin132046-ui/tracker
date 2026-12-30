@@ -8,6 +8,11 @@ public static class U {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int p, IntPtr v, uint w);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern int GetSystemMetricsForDpi(int i, uint dpi);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  public struct R { public int l, t, r, b; }
 }
 '@
 [void][U]::SetProcessDPIAware()
@@ -38,6 +43,8 @@ switch ($do) {
   }
   'snap' { Key 0x5B 0; Key ([int]$a) 1; Key ([int]$a) 3; Key 0x5B 2 }
   'dpi' { [U]::SystemParametersInfo(0x009F, [int]$a, [IntPtr]::Zero, 1) }
+  'metrics' { foreach ($dpi in 96, 120, 144, 168, 192, 240) { "$dpi dpi: frame $([U]::GetSystemMetricsForDpi(32, $dpi)) + padding $([U]::GetSystemMetricsForDpi(92, $dpi))" } }
+  'window' { $h = [U]::FindWindowW([NullString]::Value, $a); $r = New-Object U+R; [void][U]::GetWindowRect($h, [ref]$r); "{0}: style {1:x8} ex {2:x8} rect {3},{4},{5},{6}" -f $a, [U]::GetWindowLong($h, -16), [U]::GetWindowLong($h, -20), $r.l, $r.t, $r.r, $r.b }
   'size' { Set-DisplayResolution -Width ([int]$a) -Height ([int]$b) -Force }
 }
 [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.ToString()

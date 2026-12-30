@@ -28,7 +28,7 @@ function Key($vk, $f) { [U]::keybd_event([byte]$vk, 0, $f, $z); Start-Sleep -Mil
 switch ($do) {
   'shot' { Shot $a }
   'drag' {
-    $x = [int]$a; $y = [int]$b; $dx = [int]$c; $dy = [int]$d
+    $x = [int]$a; $y = [int]$b; $dx = [int]($c -replace 'n', '-'); $dy = [int]($d -replace 'n', '-')
     [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
     [U]::mouse_event(2, 0, 0, 0, $z); Start-Sleep -Milliseconds 120
     for ($i = 1; $i -le 24; $i++) {

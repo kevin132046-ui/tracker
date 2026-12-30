@@ -57,7 +57,7 @@
 
 /* ---------- Round corners on Windows 10: desktop/round.mjs cuts them and draws the outer side of the edge ---------- */
 :root[data-desk-round] { --desk-edge: color-mix(in srgb, rgb(var(--wa-line-2-rgb)) 30%, var(--wa-bg)); }
-:root[data-desk-round]::after { content: ''; position: fixed; z-index: 2147483647; inset: 0; border: calc(1px / var(--desk-zoom, 1)) solid var(--desk-edge); border-radius: calc(10px / var(--desk-zoom, 1)); box-shadow: 0 0 0 10px var(--desk-edge); pointer-events: none; }
+:root[data-desk-round]::after { content: ''; position: fixed; z-index: 2147483647; inset: 0; border: calc(1px / var(--desk-zoom, 1)) solid var(--desk-edge); border-radius: calc(10px / var(--desk-zoom, 1)); box-shadow: 0 0 0 10px var(--desk-edge); pointer-events: none; transition: none; }
 .desk-grips { display: none; }
 :root[data-desk-round] .desk-grips { display: contents; }
 .desk-grips i { position: fixed; z-index: 2147483647; touch-action: none; -webkit-app-region: no-drag; }
@@ -94,8 +94,11 @@
 
 /* ---------- Content: one view at a time ---------- */
 :root[data-desktop][data-wafu] .page-frame { position: fixed; inset: var(--desk-bar) 0 0 var(--desk-side); width: auto; margin: 0; display: block; overflow: auto; }
-:root[data-desktop] .page-frame:has(~ .wafu-assistant-backdrop) { right: 380px; }
+@media (min-width: 1100px) { :root[data-desktop] .page-frame:has(~ .wafu-assistant-backdrop) { right: 380px; } }
 :root[data-desktop] .dashboard { padding: 22px 22px 36px; container: desk / inline-size; }
+/* As many cards in a row as fit in the room that is left, not by the window's width: sidebar and AI pane take their share. */
+@container desk (max-width: 780px) { :root[data-desktop] .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+@container desk (max-width: 350px) { :root[data-desktop] .metric-grid { grid-template-columns: 1fr; } }
 :root[data-desktop] .holiday-notice { position: fixed; z-index: 29; top: var(--desk-bar); left: var(--desk-side); right: 0; width: auto; margin: 0; }
 :root[data-desktop] .shell > .holiday-notice ~ .page-frame { top: calc(var(--desk-bar) + 58px); }
 :root[data-desk-view='overview'] .dashboard > :not(#overview, .metric-grid, #returns, .wafu-pair-grid),
@@ -175,6 +178,7 @@
 /* ---------- AI 助理: a pane at the right ---------- */
 :root[data-desktop] .wafu-assistant-backdrop { inset: var(--desk-bar) 0 0 auto; z-index: 28; width: 380px; background: none; }
 :root[data-desktop] .wafu-assistant { width: 100%; box-shadow: none; }
+@media (max-width: 1099.98px) { :root[data-desktop] .wafu-assistant { box-shadow: -18px 0 40px -14px rgb(0 0 0 / .4); } }
 
 /* ---------- 設定: a window of its own over the page, moved by its title ---------- */
 :root[data-desktop] .settings-backdrop { z-index: 40; background: none; animation: none; pointer-events: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 60px 16px 16px; }
@@ -199,6 +203,8 @@
 :root[data-desktop] .settings-body :is(small, .settings-feature-heading p, .settings-feature-status, .settings-feature-actions > span, .settings-data-stamp dt, .ai-key-badge, .wafu-intro-note, .ai-settings-status, .ai-free-tier-note, .earnings-ai-hint, .dividend-settings-error, .settings-disclaimer, .settings-disclaimer *) { font-size: 12px !important; }
 :root[data-desktop] .settings-body .settings-feature-icon { font-size: 20px !important; }
 :root[data-desktop][data-wafu] .settings-body :is(input, select, textarea, .free-quota-line) { font-weight: 400; }
+/* In the light tones the browser's own parts, such as an empty tick box or the calendar button, are light too. */
+:root[data-desktop]:is([data-tone='washi'], [data-tone='nasa']) :is(input, select, textarea) { color-scheme: light; }
 /* Rows with a switch: the same space above and below, and the note uses the width there is. */
 :root[data-desktop] .settings-body .settings-feature-actions { padding: 12px 0; }
 :root[data-desktop] .settings-body .settings-feature-actions:last-child { padding-bottom: 0; }

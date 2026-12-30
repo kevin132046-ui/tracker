@@ -15,10 +15,7 @@ export function roundCorners(window) {
   let told = null;
   let showing = null;
   let grabbed = null;
-
-  // The page's size in pixels, exactly: getBounds() rounds to whole points.
-  let pixels = screen.dipToScreenRect(window, window.getBounds());
-  window.hookWindowMessage(5, (state, size) => { pixels = { width: size.readUInt16LE(0), height: size.readUInt16LE(2) }; }); // WM_SIZE
+  let pixels = screen.dipToScreenRect(window, window.getBounds()); // the page's size
 
   const isRound = () => !window.isMaximized() && !window.isFullScreen();
   const scaleNow = () => screen.getDisplayMatching(window.getBounds()).scaleFactor;
@@ -74,7 +71,15 @@ export function roundCorners(window) {
     else showing ??= setTimeout(show, 250);
   };
 
-  for (const event of ['resize', 'moved', 'show', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) window.on(event, draw);
+  // WM_SIZE has the page's exact size, which getBounds() rounds to whole points, and comes before anything is drawn
+  // at that size ('resize' comes earlier still): what is drawn while the shape cuts it off would stay white.
+  window.hookWindowMessage(5, (state, size) => {
+    const [width, height] = [size.readUInt16LE(0), size.readUInt16LE(2)];
+    if (!width || !height) return; // minimised
+    pixels = { width, height };
+    draw();
+  });
+  for (const event of ['moved', 'show', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) window.on(event, draw);
   window.on('move', place);
   for (const event of ['hide', 'minimize']) window.on(event, hide);
   screen.on('display-metrics-changed', draw);

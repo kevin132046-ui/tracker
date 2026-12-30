@@ -11,7 +11,7 @@ const out = path.join(os.tmpdir(), 'lab');
 fs.mkdirSync(out, { recursive: true });
 app.setPath('userData', path.join(out, `data-${Date.now()}`));
 const pc = process.platform === 'win32';
-const ps = async (...args) => { const { stdout, stderr } = await sh('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(import.meta.dirname, 'act.ps1'), ...args.map(String)]); if (stderr) console.log('PS', stderr.slice(0, 400)); return stdout.trim(); };
+const ps = async (...args) => { const { stdout, stderr } = await sh('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(import.meta.dirname, 'act.ps1'), ...args.map((arg) => (typeof arg === 'number' ? String(arg).replace('-', 'n') : arg))]); if (stderr) console.log('PS', stderr.slice(0, 400)); return stdout.trim(); };
 const print = (name, buffer) => { const text = buffer.toString('base64'); for (let i = 0; i * 6000 < text.length; i += 1) console.log(`IMG|${name}|${i}|${text.slice(i * 6000, (i + 1) * 6000)}|`); };
 const first = { x: 300, y: 80, width: 1300, height: 840 };
 fs.mkdirSync(app.getPath('userData'), { recursive: true });

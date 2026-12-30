@@ -234,7 +234,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['桔梗 · 背景音樂', '桔梗・BGM', '桔梗 · music'], ['時雨 · 背景音樂', '時雨・BGM', '時雨 · music'],
   ['開場款式', 'オープニングの種類', 'Opening style'], ['輪流', '交互', 'In turn'], ['水墨', '水墨', 'Ink'], ['插畫', 'イラスト', 'Illustrated'], ['兩種輪著播', '二つを交互に再生', 'Plays the two in turn'],
   ['開場動畫', 'オープニング', 'Opening'], ['每個分頁一次', 'タブごとに 1 回', 'Once per tab'], ['每次開啟', '毎回', 'Every time'], ['預覽開場', 'オープニングをプレビュー', 'Preview opening'],
-  ['裝置較慢時自動改用輕量開場（不顯示水墨）', '端末が遅いときは軽量版に自動で切り替える（水墨なし）', 'Use the lite opening on slow devices (no ink)'], ['這台裝置已改用輕量開場。', 'この端末は軽量版のオープニングを使用しています。', 'This device uses the lite opening.'], ['重新偵測', '再検出', 'Detect again'],
+  ['裝置較慢時自動改用輕量開場（雨、雪等裝飾停下）', '端末が遅いときは軽量版に自動で切り替える（雨や雪などの装飾を止める）', 'Use the lite opening on slow devices (rain, snow and other extras stop)'], ['這台裝置已改用輕量開場。', 'この端末は軽量版のオープニングを使用しています。', 'This device uses the lite opening.'], ['重新偵測', '再検出', 'Detect again'],
   // English only: labels and notes the Japanese list never covered.
   ['即時市場時間', 'リアルタイム市場時間', 'Live market time'], ['美東', '米東部', 'New York'], ['報價每 60 秒更新 · 上次', '価格は60秒ごとに更新 · 前回', 'Quotes refresh every 60 s · last'],
   ['筆未平倉持倉', '件の保有ポジション', 'open positions'], ['檔未平倉持倉', '銘柄を保有中', 'open positions'], ['筆有效平倉交易', '件の有効な決済取引', 'closed trades counted'], ['股票採買入成本；賣方選擇權採擔保金或履約價名目', '株式は取得原価、売りオプションは証拠金または権利行使価格の想定元本', 'Stocks at cost; short options at collateral or strike notional'],

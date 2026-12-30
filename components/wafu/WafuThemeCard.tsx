@@ -75,7 +75,7 @@ export default function WafuThemeCard({ preference, onChange, intro, onIntroChan
           <span><b>{style.label}</b><small>{style.names ? shown.map((theme) => style.names![theme]).join('・') : '兩種輪著播'}</small></span>
         </button>)}
       </div>
-      <label className="wafu-intro-lite"><input type="checkbox" checked={liteAuto} onChange={(event) => onLiteAutoChange(event.target.checked)} /><span>裝置較慢時自動改用輕量開場（不顯示水墨）</span></label>
+      <label className="wafu-intro-lite"><input type="checkbox" checked={liteAuto} onChange={(event) => onLiteAutoChange(event.target.checked)} /><span>裝置較慢時自動改用輕量開場（雨、雪等裝飾停下）</span></label>
       {liteAuto && liteDetected && <p className="wafu-intro-note">這台裝置已改用輕量開場。<button type="button" onClick={() => { setIntroLiteDetected(false); setLiteDetected(false); resetSlowDevice(); }}>重新偵測</button></p>}
       <div className="wafu-intro-row">
         <span id="wafu-perf-label">效能模式</span>

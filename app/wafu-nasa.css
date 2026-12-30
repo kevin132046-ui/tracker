@@ -265,6 +265,6 @@
 
 /* 匯入與匯出: the date row as a seamed plate with stencilled labels. */
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp { background: var(--nasa-white); border: 0; border-radius: 0; box-shadow: var(--nasa-seams); }
-:root[data-wafu][data-tone='nasa'] .settings-data-stamp > div + div { border-left-color: var(--nasa-seam); }
+:root[data-wafu][data-tone='nasa'] .settings-data-stamp > div:not(:first-child) { border-left-color: var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dt { font: var(--nasa-label); letter-spacing: .1em; }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dd { font-stretch: 112%; font-weight: 700; }

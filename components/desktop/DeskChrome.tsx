@@ -9,7 +9,8 @@ import Icon from '@/components/Icon';
 import SearchInput from '@/components/wafu/SearchInput';
 import type { DeskView } from '@/lib/desk-nav';
 import { currentEntry, deskViews, symbolOf } from '@/lib/desk-nav';
-import { deskEntry, runDesktop, shortcut, stepDesk, useDeskNav } from '@/lib/desktop';
+import { deskEntry, dropViews, fenceViews, runDesktop, shortcut, stepDesk, useDeskNav } from '@/lib/desktop';
+import { warmTechnical } from '@/lib/technical-data';
 import { toggle as toggleMusic, useMusic } from '@/lib/wafu/music';
 
 const sidebarKey = 'optionflow-desk-sidebar';
@@ -83,6 +84,7 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
     if (sidebar) delete root.dataset.deskSidebar; else root.dataset.deskSidebar = 'off';
     if (shownSidebar.current === sidebar) return;
     shownSidebar.current = sidebar;
+    dropViews();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const width = document.querySelector<HTMLElement>('.desk-sidebar')?.offsetWidth ?? 0;
     document.querySelectorAll('.page-frame, .desk-lead').forEach((part) => part.animate({ translate: [`${sidebar ? -width : width}px 0`, '0 0'] }, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
@@ -128,7 +130,10 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
   });
   useEffect(() => {
     // Decided before anything else hears the key: a dialog that closes itself must not take the one below along.
-    const aim = (event: KeyboardEvent) => { if (event.key === 'Escape') escaping.current = topWindow(); };
+    const aim = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') escaping.current = topWindow();
+      if (event.key === 'Tab') fenceViews();
+    };
     const listen = (event: KeyboardEvent) => onKey.current(event);
     window.addEventListener('keydown', aim, true);
     window.addEventListener('keydown', listen);
@@ -178,6 +183,9 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
     next?.focus();
     next?.click();
   };
+  // Resting on a stock looks like it is about to be opened: its figures are fetched meanwhile.
+  const resting = useRef(0);
+  const rest = (stock: string) => { window.clearTimeout(resting.current); resting.current = window.setTimeout(() => warmTechnical(stock), 120); };
   const title = symbol ?? deskViews.find(([id]) => id === entry as DeskView)?.[1] ?? '';
 
   return <>
@@ -187,7 +195,7 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
         <h3>投資組合</h3>
         {views.map(([id, label]) => <button key={id} type="button" aria-current={entry === id ? 'page' : undefined} onClick={() => actions.open(id)}><Icon name={id} /><span>{label}</span></button>)}
         {stocks.length > 0 && <h3>個股</h3>}
-        {stocks.map((stock) => <button key={stock.symbol} type="button" className="desk-stock" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
+        {stocks.map((stock) => <button key={stock.symbol} type="button" className="desk-stock" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onPointerEnter={() => rest(stock.symbol)} onPointerLeave={() => window.clearTimeout(resting.current)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
           <span><b>{stock.symbol}</b><small>{stock.option ? '選擇權' : stock.company}</small></span>
           <i className="desk-spark">{stock.chart}</i>
           <span className="desk-price"><b>{stock.price || '—'}</b><small className={stock.change === null ? '' : stock.change >= 0 ? 'positive' : 'negative'}>{stock.change === null ? '—' : `${stock.change >= 0 ? '+' : '−'}${Math.abs(stock.change * 100).toFixed(2)}%`}</small></span>

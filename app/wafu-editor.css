@@ -58,7 +58,7 @@
 .combo-legs { display: grid; gap: 8px; margin-top: 18px; }
 :root[data-wafu] .trade-modal .combo-row { grid-template-columns: 78px repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; }
 .combo-head { color: var(--wa-ink-2); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
-.combo-head > span + span { padding-left: 14px; }
+.combo-head > span:not(:first-child) { padding-left: 14px; }
 .combo-leg > b { padding: 5px 0 5px 10px; color: var(--wa-ink); border-left: 3px solid var(--wa-line-2); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .combo-leg.is-sell > b { border-left-color: var(--wa-down); }
 .combo-leg.is-buy > b { border-left-color: var(--wa-up); }
@@ -72,7 +72,7 @@
 @media (max-width: 620px) {
   :root[data-wafu] .trade-modal .combo-row { grid-template-columns: 64px repeat(3, minmax(0, 1fr)); gap: 7px; }
   :root[data-wafu] .trade-modal .combo-row input { padding-inline: 8px; }
-  .combo-head > span + span { padding-left: 8px; }
+  .combo-head > span:not(:first-child) { padding-left: 8px; }
   .combo-what { grid-column: auto; }
 }
 

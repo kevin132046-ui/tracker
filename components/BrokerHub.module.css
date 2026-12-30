@@ -115,7 +115,7 @@
 .assetCard > .cardHeading { padding: 18px 20px 16px; }
 .assetHeader, .assetRow { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(180px, .9fr) minmax(130px, .7fr) 100px; align-items: center; gap: 14px; padding: 0 20px; }
 .assetHeader { min-height: 36px; color: var(--soft); background: var(--wa-raise); border-top: 1px solid var(--wa-line); border-bottom: 1px solid var(--wa-line); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
-.assetRows > div + div { border-top: 1px solid var(--wa-line); }
+.assetRows > div:not(:first-child) { border-top: 1px solid var(--wa-line); }
 .assetRow { min-height: 72px; padding-top: 12px; padding-bottom: 12px; }
 .assetRow:hover, .assetExpanded { background: var(--wa-raise); }
 .assetIdentity { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; color: inherit; background: transparent; border: 0; text-align: left; cursor: pointer; }
@@ -141,7 +141,7 @@
 .manager .managerGrid { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 0; }
 .managerGrid > section { min-width: 0; }
 .managerGrid > section:first-child { padding-right: 24px; }
-.managerGrid > section + section { padding-left: 24px; border-left: 1px solid var(--wa-line); }
+.managerGrid > section:not(:first-child) { padding-left: 24px; border-left: 1px solid var(--wa-line); }
 .managerGrid h3 { margin: 0 0 12px; font-size: 15px; }
 .manager label, .confirm label { min-width: 0; display: grid; gap: 4px; color: var(--soft); font-size: 12px; }
 .manager :is(input, select), .confirm input { width: 100%; min-width: 0; min-height: 36px; padding: 0 10px; color: var(--wa-ink); background: var(--wa-panel); border: 1px solid var(--wa-line-2); border-radius: min(9px, var(--pill)); font-size: 13px; }
@@ -199,7 +199,7 @@
 @container (max-width: 1040px) {
   .manager .managerGrid { grid-template-columns: minmax(0, 1fr); }
   .managerGrid > section:first-child { padding: 0 0 22px; }
-  .managerGrid > section + section { padding: 20px 0 0; border-top: 1px solid var(--wa-line); border-left: 0; }
+  .managerGrid > section:not(:first-child) { padding: 20px 0 0; border-top: 1px solid var(--wa-line); border-left: 0; }
 }
 @container (max-width: 620px) {
   .positionEditor > div, .positionDraft { grid-template-columns: repeat(2, minmax(0, 1fr)); }

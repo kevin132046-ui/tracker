@@ -4,7 +4,7 @@
  * menus, sheets and a settings window. Colours are the chosen 和風 theme's. The website is not affected.
  */
 :root[data-desktop] {
-  --desk-bar: 52px; --desk-side: var(--side); --desk-row: 30px; --desk-icon: 18px;
+  --desk-bar: 52px; --desk-row: 30px; --desk-icon: 18px;
   --light-d: 12px; --light-gap: 8px; --desk-lights: calc(3 * (var(--light-d) + var(--light-gap)) + 25px);
   --desk-font: var(--wa-f-body);
   --desk-fill: rgb(var(--wa-raise-rgb) / .08);
@@ -26,7 +26,11 @@
 }
 /* A ticker's seal is a drawing: its characters keep the sizes they were cut in. */
 :root[data-desktop] .hanko { --t-s: initial; --t-m: initial; --t-l: initial; --t-xl: initial; --t-xxl: initial; }
-:root[data-desktop][data-desk-sidebar='off'] { --desk-side: 0px; }
+/* Where the page starts beside the sidebar. Handed to the parts that need it and not inherited, or every opening and closing of the
+   sidebar would restyle the whole page. */
+@property --desk-side { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:root[data-desktop] :is(.desk-toolbar, .wafu-notify-panel, .page-frame, .holiday-notice) { --desk-side: var(--side); }
+:root[data-desktop][data-desk-sidebar='off'] :is(.desk-toolbar, .wafu-notify-panel, .page-frame, .holiday-notice) { --desk-side: 0px; }
 :root[data-desktop], :root[data-desktop] body { height: 100%; overflow: hidden; }
 :root[data-desktop] body { cursor: default; user-select: none; }
 :root[data-desktop] :is(input, textarea, .wafu-assistant p, .digest-body, .notes-field) { user-select: text; }
@@ -121,18 +125,26 @@
 @container desk (max-width: 350px) { :root[data-desktop] .metric-grid { grid-template-columns: 1fr; } }
 :root[data-desktop] .holiday-notice { position: fixed; z-index: 29; top: var(--desk-bar); left: var(--desk-side); right: 0; width: auto; margin: 0; }
 :root[data-desktop] .shell > .holiday-notice ~ .page-frame { top: calc(var(--desk-bar) + 58px); }
-:root[data-desk-view='overview'] .dashboard > :not(#overview, .metric-grid, #returns, .wafu-pair-grid),
-:root[data-desk-view='positions'] .dashboard > :not(#positions),
-:root[data-desk-view='returns'] .dashboard > :not(#returns, #six-metrics),
-:root[data-desk-view='market'] .dashboard > :not(#market-regime, .wafu-pair-grid),
-:root[data-desk-view='risk'] .dashboard > :not(#exposure),
-:root[data-desk-view='broker'] .dashboard > :not(#broker-hub),
-:root[data-desk-view='stock'] .dashboard > :not(.wafu-research-backdrop) { display: none !important; }
+/* One view at a time. The other blocks stay laid out (data-kept, lib/desktop.ts), clipped to nothing and out of the flow, so coming
+   back to one costs only its painting. Not with content-visibility, which has taken the whole window down. Every block is named,
+   id by id: a switch then restyles these blocks and not the whole page. */
+:root[data-desktop] .dashboard { position: relative; }
+:root[data-desktop] :is(.positions-panel, .stock-analysis-panel, .macro-market-section) { content-visibility: visible; }
+:root[data-desk-view='overview'] :is(#market-regime, #six-metrics, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='positions'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='returns'] :is(#overview, .metric-grid, .wafu-pair-grid, #market-regime, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='market'] :is(#overview, .metric-grid, #returns, #six-metrics, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='risk'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='broker'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #positions, .wafu-research-backdrop),
+:root[data-desk-view='stock'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #positions, #broker-hub) {
+  position: absolute !important; inset: 0 22px auto !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding-block: 0 !important; border-block-width: 0 !important; overflow: clip !important; contain: layout paint !important; box-shadow: none !important;
+  &:not([data-kept]) { display: none !important; }
+}
 :root[data-desktop] .content-grid.wafu-pair-grid { grid-template-columns: minmax(0, 1fr); }
 :root[data-desk-view='overview'] .macro-panel, :root[data-desk-view='market'] .allocation-panel { display: none; }
 /* The window's title names the view, so its only block does not repeat it. */
-:root[data-desk-view='positions'] .positions-toolbar > div:first-child,
-:root[data-desk-view='positions'] .positions-toolbar :is(.search, .toolbar-actions > .primary-button) { display: none; }
+:root[data-desktop] .positions-toolbar > div:first-child,
+:root[data-desktop] .positions-toolbar :is(.search, .toolbar-actions > .primary-button) { display: none; }
 :root[data-desktop] :is(.metric-card-link, .panel, .primary-button, .secondary-button):is(:hover, :active) { transform: none; }
 
 /* A stock's page (the website's drawer) */
@@ -173,12 +185,13 @@
   :root[data-desktop][data-wafu] .visual-position-row { grid-template-areas: "asset asset gain" "value prices move" "weight weight weight"; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; padding-block: 14px; }
   :root[data-desktop] .visual-asset { grid-area: asset; } :root[data-desktop] .visual-value { grid-area: value; } :root[data-desktop] .visual-price-flow { grid-area: prices; }
   :root[data-desktop] .visual-market-move { grid-area: move; align-self: center; } :root[data-desktop] .visual-gain { grid-area: gain; padding-top: 5px; text-align: left; } :root[data-desktop] .visual-position-row > .wafu-vstrip { grid-column: 1 / -1; margin-top: 0; padding-left: 0; }
-  :root[data-desktop][data-wafu] :is(.visual-value > span, .visual-price-flow > div:last-child span, .visual-weight span) { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 11px; }
+  :root[data-desktop][data-wafu] :is(.visual-value > span, .visual-price-flow > .visual-price-now span, .visual-weight span) { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 11px; }
   :root[data-desktop][data-wafu] .visual-weight { grid-area: weight; flex-direction: row-reverse; align-items: center; gap: 12px; }
   :root[data-desktop][data-wafu] .visual-weight > div { flex: none; display: flex; align-items: baseline; gap: 8px; } :root[data-desktop][data-wafu] .visual-weight > b { flex: 1; } :root[data-desktop][data-wafu] .visual-weight span { margin: 0; }
 }
 
-/* ---------- A stock's page: its blocks stand on the page's own panel, no box in a box ---------- */
+/* ---------- A stock's page: its blocks stand on the page's own panel, no box in a box; from one stock to the next nothing fades in ---------- */
+:root[data-desktop] .wafu-research-body > * { animation: none; }
 :root[data-desktop][data-wafu] .wafu-research .technical-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0 0 16px; background: none; }
 :root[data-desktop] .technical-quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; }
 :root[data-desktop] .technical-quote > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -201,6 +214,8 @@
 :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td :is(strong, span, small, i, button) { color: var(--wa-ink) !important; }
 /* Eleven columns in the width of the page: labels in S, close rows, 狀態 as a lamp, and the two actions as icons. */
 :root[data-desktop] .desk-list > table { min-width: 0; }
+/* The rows with the longest figures stand in for the ones not drawn yet: they count for the width of the columns and take no height. */
+.trade-row-sizer { visibility: collapse; }
 :root[data-desktop] .desk-list th { padding: 9px 6px; font-size: 12px; letter-spacing: .02em; }
 :root[data-desktop] .desk-list td { padding: 9px 6px; font-size: 13px; }
 :root[data-desktop] .desk-list :is(th, td):first-child { padding-left: 20px; }
@@ -215,6 +230,7 @@
 :root[data-desktop] .desk-list .row-action-button .ic { width: 17px; height: 17px; }
 /* When the columns no longer fit (components/desktop/DeskTradeList.tsx measures), a trade folds onto a few lines, every figure under its name; the names in the header stay, to sort by. */
 :root[data-desktop] .desk-list[data-fold] :is(table, thead, tbody) { display: block; }
+:root[data-desktop] .desk-list[data-fold] .trade-row-sizer { display: none; }
 :root[data-desktop] .desk-list[data-fold] thead tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 20px; }
 :root[data-desktop][data-wafu] .desk-list[data-fold] th { padding: 0; background: none; border: 0; }
 :root[data-desktop] .desk-list[data-fold] thead tr { background: rgb(var(--wa-raise-rgb) / .05); border-bottom: 1px solid var(--wa-line); }
@@ -325,7 +341,7 @@
 :root[data-desktop][data-wafu] .trade-modal .combo-row { grid-template-columns: var(--label) repeat(3, minmax(0, 1fr)); align-items: center; gap: 0 14px; margin: 0; }
 :root[data-desktop] .trade-modal .combo-legs { gap: 6px; margin-top: 14px; }
 :root[data-desktop] .combo-leg > b { font-size: 13px; }
-:root[data-desktop] .combo-head > span + span { padding-left: 0; }
+:root[data-desktop] .combo-head > span:not(:first-child) { padding-left: 0; }
 :root[data-desktop] .trade-modal .strike-chip-row { gap: 7px; margin-top: 10px; padding: 9px 10px; border-color: var(--wa-line-2); }
 :root[data-desktop] .trade-modal .strike-chip-label { font-size: 12px; font-weight: 400; }
 :root[data-desktop] .trade-modal .strike-chips button { min-height: 28px; padding: 0 9px; font-size: 13px; }
@@ -413,6 +429,9 @@
 :root[data-desktop] .settings-body .settings-feature-actions > span { flex: 1; max-width: none; }
 :root[data-desktop] .settings-body :is(.wafu-intro-row + .settings-feature-actions, .dividend-settings-error) { margin-top: 14px; }
 :root[data-desktop] .wafu-theme-option small { word-break: keep-all; }
+/* Nothing moves for ever: one endless animation has the whole window drawn sixty times a second for as long as it is open. */
+:root[data-desktop][data-wafu] :is(.wafu-notify.has-unread .wafu-notify-icon, .market-pill > span) { animation-iteration-count: 3; }
+:root[data-desktop] .wafu-perf-end { animation: wafu-perf-spin 2.4s cubic-bezier(.2, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .desk-sidebar, .desk-tool .ic, :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .settings-panel), :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { transition: none; animation: none; } }
 
 /* ---------- Where the site's own styles need a stronger word ---------- */

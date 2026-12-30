@@ -412,27 +412,22 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
 ];
 
 const column: Record<Language, 0 | 1 | 2> = { 'zh-TW': 0, 'ja-JP': 1, en: 2 };
-const pairCache = new Map<string, ReadonlyArray<readonly [string, string]>>();
+const pairCache = new Map<Language, ReadonlyArray<readonly [string, string]>>();
 
-/** Source → target pairs between two languages, longest source first so phrases win over their parts. */
-function pairsFor(from: Language, to: Language) {
-  const key = `${from}>${to}`;
-  const cached = pairCache.get(key);
+/** Chinese → another language, longest source first so phrases win over their parts. */
+function pairsFor(to: Language) {
+  const cached = pairCache.get(to);
   if (cached) return cached;
   const seen = new Set<string>();
   const pairs = translations.flatMap((entry) => {
-    const source = entry[column[from]];
+    const source = entry[0];
     const target = entry[column[to]];
-    if (!source || !target || source === target || seen.has(source)) return [];
-    // Japanese → Chinese only cleans up stray Japanese. Japanese with no kana (列, 未設定) is also
-    // ordinary Chinese and is left alone; and a pair whose result contains its own source would match
-    // again on every pass (未設定 → 尚未設定 → …) and make the text flicker.
-    if (from === 'ja-JP' && !/[\u3040-\u30ff]/.test(source)) return [];
-    if (target.includes(source)) return [];
+    // A pair whose result contains its own source would match again on every pass and make the text flicker.
+    if (!source || !target || seen.has(source) || target.includes(source)) return [];
     seen.add(source);
     return [[source, target] as const];
   }).sort((a, b) => b[0].length - a[0].length);
-  pairCache.set(key, pairs);
+  pairCache.set(to, pairs);
   return pairs;
 }
 
@@ -460,9 +455,7 @@ const attributeOriginals = new WeakMap<Element, Map<string, { source: string; wr
 /** New text for a value: from its recorded original while our last write is still in place. */
 function retranslate(current: string, record: { source: string; written: string } | undefined, language: Language) {
   const source = record && record.written === current ? record.source : current;
-  // Untouched text in Chinese still turns stray Japanese back, as before English existed.
-  const next = language === 'zh-TW' ? (record && record.written === current ? source : translateValue(source, pairsFor('ja-JP', 'zh-TW'))) : translateValue(source, pairsFor('zh-TW', language));
-  return { source, next };
+  return { source, next: language === 'zh-TW' ? source : translateValue(source, pairsFor(language)) };
 }
 
 const translatedAttributes = ['placeholder', 'aria-label', 'title', 'data-label'] as const;
@@ -510,6 +503,7 @@ export default function LanguageSwitcher() {
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const translated = useRef(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(storageKey);
@@ -526,7 +520,14 @@ export default function LanguageSwitcher() {
   useEffect(() => {
     document.documentElement.lang = language;
     window.localStorage.setItem(storageKey, language);
-    // The whole page once; after that only what changes (lib/i18n-changes.ts), on the next frame.
+    // The page is written in Chinese: showing that takes one walk, to put back what was translated, and none after it.
+    if (language === 'zh-TW') {
+      if (translated.current) translateRoot(document.body, language);
+      translated.current = false;
+      return undefined;
+    }
+    // Any other language: the whole page once; after that only what changes (lib/i18n-changes.ts), on the next frame.
+    translated.current = true;
     translateRoot(document.body, language);
     let frame = 0;
     const pending = createPendingChanges<Node>();

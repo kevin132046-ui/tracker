@@ -5,6 +5,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ListPick } from '@/lib/desk-nav';
 import { pickRow } from '@/lib/desk-nav';
 
+/** The width these columns turned out to need, so that a list opened again folds before it is laid out. */
+const needed = new Map<string, number>();
+
 /**
  * 交易明細 as a macOS list: click to select (Shift for a range, Ctrl/⌘ to add), arrow keys to move,
  * Enter or a double click to edit, Space for a quick look, Delete to remove, right click for more.
@@ -57,16 +60,14 @@ export default function DeskTradeList({ order, columns, onEdit, onLook, onDelete
     const list = root.current;
     const table = list?.querySelector('table');
     if (!list || !table) return;
-    let need = 0;
     const fit = () => {
       const room = list.clientWidth;
       if (!room) return;
-      if (list.dataset.fold !== undefined) {
-        if (room < need) return;
-        delete list.dataset.fold;
-      }
+      const folded = list.dataset.fold !== undefined;
+      if (room < (needed.get(columns) ?? 0)) { if (!folded) list.dataset.fold = ''; return; }
+      if (folded) delete list.dataset.fold;
       if (table.offsetWidth > room) {
-        need = table.offsetWidth;
+        needed.set(columns, table.offsetWidth);
         list.dataset.fold = '';
       }
     };

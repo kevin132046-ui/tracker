@@ -32,7 +32,7 @@
 :root[data-wafu] .visual-value strong, :root[data-wafu] .visual-price-flow strong, :root[data-wafu] .visual-gain strong, :root[data-wafu] .visual-market-move strong, :root[data-wafu] .visual-weight strong { font-family: var(--wa-f-mono); font-size: 14px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 :root[data-wafu] .visual-price-flow { display: flex; flex-direction: column-reverse; justify-content: center; align-items: flex-start; gap: 2px; text-align: left; padding: 0; background: none; border: 0; box-shadow: none; }
 :root[data-wafu] .visual-price-flow > div { padding: 0; background: none; border: 0; }
-:root[data-wafu] .visual-price-flow > div:first-child strong { color: var(--wa-muted); font-size: 12px; }
+:root[data-wafu] .visual-price-flow > .visual-price-cost strong { color: var(--wa-muted); font-size: 12px; }
 :root[data-wafu] .visual-market-move { grid-template-columns: 70px auto; gap: 8px; padding: 0; background: none; }
 :root[data-wafu] .visual-market-move .price-sparkline { height: 26px; }
 :root[data-wafu] .visual-market-move strong { font-size: 12.5px; }
@@ -45,10 +45,10 @@
 /* Phones keep the stacked card with small labels. */
 @media (max-width: 720px) {
   :root[data-wafu] .visual-position-row { min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "asset asset" "value gain" "prices move" "weight weight"; padding: 14px 4px; }
-  :root[data-wafu] .visual-value > span, :root[data-wafu] .visual-price-flow > div:last-child span, :root[data-wafu] .visual-weight span { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 10px; }
+  :root[data-wafu] .visual-value > span, :root[data-wafu] .visual-price-flow > .visual-price-now span, :root[data-wafu] .visual-weight span { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 10px; }
   :root[data-wafu] .visual-positions { padding: 0; background: none; }
 }
-:root[data-wafu] .visual-value strong, :root[data-wafu] .visual-price-flow > div:last-child strong, :root[data-wafu] .visual-asset strong { color: var(--wa-ink); }
+:root[data-wafu] .visual-value strong, :root[data-wafu] .visual-price-flow > .visual-price-now strong, :root[data-wafu] .visual-asset strong { color: var(--wa-ink); }
 :root[data-wafu] .visual-gain.positive strong, :root[data-wafu] .visual-gain.positive span, :root[data-wafu] .visual-market-move.positive strong { color: var(--wa-up); }
 :root[data-wafu] .visual-gain.negative strong, :root[data-wafu] .visual-gain.negative span, :root[data-wafu] .visual-market-move.negative strong { color: var(--wa-down); }
 
@@ -279,7 +279,7 @@
 :root[data-wafu] .visual-market-move.negative > div strong { color: var(--wa-down); }
 :root[data-wafu] .visual-market-move.neutral > div strong { color: var(--wa-muted); background: none; }
 /* Figures a touch bolder, as in the prototype list. */
-:root[data-wafu] .visual-value strong, :root[data-wafu] .visual-price-flow > div:last-child strong, :root[data-wafu] .visual-gain strong { font-weight: 600; }
+:root[data-wafu] .visual-value strong, :root[data-wafu] .visual-price-flow > .visual-price-now strong, :root[data-wafu] .visual-gain strong { font-weight: 600; }
 
 /* Wide screens: the page grows to --wa-page-max (was 1760px) so the sides are not left empty;
    below 1785px nothing changes. The rail keeps to the left edge of the window. */
@@ -542,10 +542,10 @@
 /* 成交量 under the price chart. */
 .technical-volume { position: relative; height: 64px; margin: 6px 0 6px 66px; padding-top: 16px; border-top: 1px dashed var(--wa-line); }
 .technical-volume svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.technical-volume rect { opacity: .55; }
-.technical-volume rect.rising { fill: var(--wa-up); }
-.technical-volume rect.falling { fill: var(--wa-down); }
-.technical-volume rect.active { opacity: 1; }
+.technical-volume path { opacity: .55; }
+.technical-volume path.rising { fill: var(--wa-up); }
+.technical-volume path.falling { fill: var(--wa-down); }
+.technical-volume path.active { opacity: 1; }
 .technical-volume-label { position: absolute; top: 0; left: 0; color: var(--wa-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
 .technical-volume-label b { margin-left: 4px; color: var(--wa-ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .technical-volume { margin-left: 55px; } }
@@ -719,7 +719,7 @@
 .exposure-level.is-low { color: color-mix(in srgb, var(--wa-up) 82%, var(--wa-ink)); background: var(--wa-up-soft); }
 .exposure-bar { display: flex; height: 18px; overflow: hidden; background: var(--wa-raise); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--wa-line); }
 .exposure-bar span { flex: 0 0 auto; min-width: 0; height: 100%; transition: flex-basis .25s ease; }
-.exposure-bar span + span { box-shadow: -1px 0 0 var(--wa-panel-solid); }
+.exposure-bar span:not(:first-child) { box-shadow: -1px 0 0 var(--wa-panel-solid); }
 .exposure-bar .is-cash, .exposure-legend-item i.is-cash { background-color: transparent; background-image: repeating-linear-gradient(135deg, var(--wa-muted) 0 1.5px, transparent 1.5px 5px); }
 .exposure-body { display: grid; gap: 16px; }
 .exposure-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }

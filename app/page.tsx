@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
+import type { ChangeEvent, CSSProperties } from 'react';
 import { FormEvent, Suspense, cloneElement, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { BrokerWorkspace } from '@/lib/broker-workspace';
@@ -71,8 +71,10 @@ import QuickLook from '@/components/desktop/QuickLook';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
 import { symbolOf } from '@/lib/desk-nav';
 import type { DeskView } from '@/lib/desk-nav';
-import { deskEntry, isDesktop, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
+import { deskEntry, isDesktop, keepViews, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
 import { readyLazy } from '@/lib/ready-lazy';
+import { aggregateCandles, candlePaths, chartBounds, histogramPaths, technicalBandPolygon, technicalPoints, technicalX, technicalY, volumeBar, volumePaths, type TechnicalPoint } from '@/lib/technical-chart';
+import { keepTechnicalPeriod, technicalPeriod, useTechnical, type TechnicalPeriod } from '@/lib/technical-data';
 import { chunkChanges, postTradeBatch } from '@/lib/trade-batch';
 import { comboCollateral, comboLabelOf, comboLegs, comboName, comboNet, comboOutcome, comboProblem, comboStrategy, comboTitle, comboTrades, pickComboStrike, startCombo, type ComboDraft, type ComboId, type ComboSide } from '@/lib/option-combo';
 import MusicDock from '@/components/wafu/MusicDock';
@@ -91,6 +93,7 @@ import type { ManualQuoteRow } from '@/components/wafu/ManualQuotes';
 import { computeRiskMetrics, monthlyGrid } from '@/lib/wafu/metrics';
 import { capitalStartDate } from '@/lib/six-metrics';
 import HankoTile, { CashSeal, TickerSeal } from '@/components/wafu/HankoTile';
+import ProgressiveRows, { RowsInTwoSteps } from '@/components/ProgressiveRows';
 import ResearchDrawer from '@/components/wafu/ResearchDrawer';
 import type { ResearchChip, ResearchTab } from '@/components/wafu/ResearchDrawer';
 import HomeBar from '@/components/wafu/HomeBar';
@@ -164,45 +167,7 @@ type AllocationHistory = {
   estimatedTickers: string[];
 };
 type AllocationItem = { label: string; value: number; tradeCount: number; estimated: boolean; members: string[]; share: number; color: string; /** The 其他 slice (everything past the top five). */ other?: boolean };
-type TechnicalRange = '1d' | '1w' | '1mo' | '3mo' | '6mo' | '1y' | 'custom';
 type PriceChartMode = 'line' | 'candles';
-type TechnicalPoint = {
-  date: string;
-  timestamp: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  /** Shares traded in the period (null when the source has none). */
-  volume?: number | null;
-  rsi: number | null;
-  macd: number | null;
-  signal: number | null;
-  histogram: number | null;
-  ma20: number | null;
-  ma50: number | null;
-  ma200: number | null;
-  bollMiddle: number | null;
-  bollUpper: number | null;
-  bollLower: number | null;
-};
-type TechnicalData = {
-  symbol: string;
-  range: TechnicalRange;
-  from: string;
-  to: string;
-  interval: string;
-  intervalLabel: string;
-  points: TechnicalPoint[];
-  latestPrice: number;
-  previousClose: number;
-  change: number;
-  changePercent: number;
-  currency: string;
-  marketTime: number;
-  updatedAt: string;
-};
-type TechnicalCacheEntry = { data: TechnicalData; fetchedAt: number };
 const emptyTechnicalPoints: TechnicalPoint[] = [];
 /** 設定 → 資料 → 最後更改, in the viewer's own time zone: 2026/11/9 14:32. */
 const stampFormat = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -497,6 +462,57 @@ const underlyingSymbolOf = (ticker: string | null | undefined) => {
 
 type EnrichedTrade = { trade: Trade } & ReturnType<typeof metrics>;
 
+/** Trades put together by symbol, the largest holding first: one row each in 圖形持倉, and the head of a stock's page. */
+function groupPositions(trades: EnrichedTrade[], usdJpyRate: number) {
+  const groups = new Map<string, {
+    ticker: string;
+    items: EnrichedTrade[];
+    marketValue: number;
+    pnl: number;
+    capital: number;
+    entryWeighted: number;
+    currentWeighted: number;
+    priceWeight: number;
+    stockQuantity: number;
+    optionQuantity: number;
+    cashQuantity: number;
+    strategies: Set<string>;
+  }>();
+  for (const item of trades) {
+    const ticker = item.trade.ticker || 'OTHER';
+    const group = groups.get(ticker) ?? {
+      ticker, items: [], marketValue: 0, pnl: 0, capital: 0, entryWeighted: 0,
+      currentWeighted: 0, priceWeight: 0, stockQuantity: 0, optionQuantity: 0, cashQuantity: 0, strategies: new Set<string>(),
+    };
+    const units = Math.max(.0001, Math.abs(item.trade.quantity));
+    const cash = isCashTrade(item.trade);
+    const stock = item.trade.type === 'SDI' || item.trade.event === 'STOCK';
+    group.items.push(item);
+    group.marketValue += item.marketValue;
+    group.pnl += item.pnl;
+    group.capital += investedCapitalUsd(item.trade, usdJpyRate);
+    group.entryWeighted += item.trade.entryPrice * units;
+    group.currentWeighted += (item.trade.currentPrice ?? item.trade.entryPrice) * units;
+    group.priceWeight += units;
+    if (cash) group.cashQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    else if (stock) group.stockQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    else group.optionQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    group.strategies.add(item.trade.event);
+    groups.set(ticker, group);
+  }
+  const grouped = [...groups.values()].sort((a, b) => b.marketValue - a.marketValue);
+  const total = grouped.reduce((sum, item) => sum + Math.max(0, item.marketValue), 0) || 1;
+  return grouped.map((group) => ({
+    ...group,
+    company: group.ticker === 'USD' ? '美元現金' : group.ticker === 'JPY' ? '日圓現金' : companyNames[group.ticker] ?? (isJapaneseTicker(group.ticker) ? '日本股票持倉' : '美股／ETF 持倉'),
+    entryPrice: group.entryWeighted / group.priceWeight,
+    currentPrice: group.currentWeighted / group.priceWeight,
+    roc: group.capital > 0 ? group.pnl / group.capital : 0,
+    share: Math.max(0, group.marketValue) / total,
+    strategy: [...group.strategies].slice(0, 2).join(' · '),
+  }));
+}
+
 /** Desktop app: what a click on a column's heading sorts by. Columns not listed keep the usual order. */
 const deskSortValues: Partial<Record<TradeColumnId, (item: EnrichedTrade) => string | number>> = {
   ticker: (item) => item.trade.ticker ?? '', strategy: (item) => item.trade.event, dates: (item) => item.trade.openDate,
@@ -504,40 +520,6 @@ const deskSortValues: Partial<Record<TradeColumnId, (item: EnrichedTrade) => str
   entry: (item) => item.trade.entryPrice, current: (item) => item.trade.currentPrice ?? 0,
   pnl: (item) => item.pnl, roc: (item) => item.roc, status: (item) => item.trade.status, held: (item) => item.days,
 };
-
-// 交易明細 draws its rows a chunk at a time: a switch to a long list (全部, 股票) answers at once with the
-// first rows, and the next chunk is drawn only as the reader scrolls near the end of the drawn rows,
-// instead of one long task that freezes the page for every row at once.
-const ROW_CHUNK = 30;
-const TradeRowChunk = memo(function TradeRowChunk({ items, renderRow }: { items: EnrichedTrade[]; renderRow: (item: EnrichedTrade) => ReactNode }) {
-  return <>{items.map(renderRow)}</>;
-});
-/** The rows of `items`; starts over with the first chunk whenever `resetKey` (filter, view, search) changes.
- *  Chunks already drawn are not drawn again when the next one is added. */
-function ProgressiveRows({ items, renderRow, resetKey, columns }: { items: EnrichedTrade[]; renderRow: (item: EnrichedTrade) => ReactNode; resetKey: string; columns: number }) {
-  const [shown, setShown] = useState(1);
-  const [drawnFor, setDrawnFor] = useState(resetKey);
-  if (drawnFor !== resetKey) { setDrawnFor(resetKey); setShown(1); }
-  const chunks = useMemo(() => {
-    const out: EnrichedTrade[][] = [];
-    for (let i = 0; i < items.length; i += ROW_CHUNK) out.push(items.slice(i, i + ROW_CHUNK));
-    return out;
-  }, [items]);
-  const visible = Math.min(shown, chunks.length);
-  const moreRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    const more = moreRef.current;
-    if (!more || visible >= chunks.length) return undefined;
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setShown((count) => count + 1); }, { rootMargin: '900px 0px' });
-    observer.observe(more);
-    return () => observer.disconnect();
-  }, [visible, chunks.length]);
-  const rest = items.length - visible * ROW_CHUNK;
-  return <>
-    {chunks.slice(0, visible).map((chunk, index) => <TradeRowChunk key={index} items={chunk} renderRow={renderRow} />)}
-    {rest > 0 && <tr ref={moreRef} className="trade-rows-more"><td colSpan={columns}>還有 {rest} 筆，往下捲動繼續顯示</td></tr>}
-  </>;
-}
 
 const donutPoint = (radius: number, fraction: number) => {
   const angle = fraction * Math.PI * 2 - Math.PI / 2;
@@ -873,63 +855,6 @@ const HolidayNotice = memo(function HolidayNotice({ enabled, earnings, releases,
   </div>;
 });
 
-function chartBounds(values: Array<number | null>, includeZero = false, paddingRatio = .1) {
-  const valid = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
-  if (!valid.length) return { min: 0, max: 1 };
-  let min = Math.min(...valid, ...(includeZero ? [0] : []));
-  let max = Math.max(...valid, ...(includeZero ? [0] : []));
-  if (min === max) {
-    const singleValuePadding = Math.abs(max) * .01 || 1;
-    return { min: min - singleValuePadding, max: max + singleValuePadding };
-  }
-  const padding = (max - min || Math.abs(max) * .04 || 1) * paddingRatio;
-  min -= padding;
-  max += padding;
-  return { min, max };
-}
-
-function technicalY(value: number, min: number, max: number) {
-  return 7 + ((max - value) / (max - min || 1)) * 86;
-}
-
-function technicalPoints(values: Array<number | null>, min: number, max: number) {
-  return values.flatMap((value, index) => typeof value === 'number' && Number.isFinite(value)
-    ? [`${values.length === 1 ? 50 : index / (values.length - 1) * 100},${technicalY(value, min, max)}`]
-    : []).join(' ');
-}
-
-function technicalBandPolygon(upper: Array<number | null>, lower: Array<number | null>, min: number, max: number) {
-  const valid = upper.flatMap((value, index) => typeof value === 'number' && Number.isFinite(value) && typeof lower[index] === 'number' && Number.isFinite(lower[index])
-    ? [{ index, upper: value, lower: lower[index] as number }]
-    : []);
-  if (valid.length < 2) return '';
-  const x = (index: number) => upper.length === 1 ? 50 : index / (upper.length - 1) * 100;
-  return [
-    ...valid.map((point) => `${x(point.index)},${technicalY(point.upper, min, max)}`),
-    ...valid.toReversed().map((point) => `${x(point.index)},${technicalY(point.lower, min, max)}`),
-  ].join(' ');
-}
-
-function aggregateCandles(points: TechnicalPoint[], maximum = 180) {
-  if (points.length <= maximum) return points;
-  const bucketSize = Math.ceil(points.length / maximum);
-  const result: TechnicalPoint[] = [];
-  for (let index = 0; index < points.length; index += bucketSize) {
-    const bucket = points.slice(index, index + bucketSize);
-    const first = bucket[0];
-    const last = bucket.at(-1)!;
-    result.push({
-      ...last,
-      open: first.open,
-      high: Math.max(...bucket.map((point) => point.high)),
-      low: Math.min(...bucket.map((point) => point.low)),
-      close: last.close,
-      volume: bucket.some((point) => typeof point.volume === 'number') ? bucket.reduce((sum, point) => sum + (point.volume ?? 0), 0) : null,
-    });
-  }
-  return result;
-}
-
 /** Share volume as 1.2萬 / 3.4億 (zh). */
 function formatVolume(value: number | null | undefined) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
@@ -947,23 +872,17 @@ function lastIndicator(values: Array<number | null>) {
   return values.findLast((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? null;
 }
 
-const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, range, customFrom, customTo, data, loading, error, stockTrades, lotSavingId, valuationOpen, ai, onRangeChange, onCustomRangeApply, onClose, onOpenDcf, onAddLot, onSaveLot, onEditLot, onDeleteLot }: {
+const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, quote, stockTrades, lotSavingId, valuationOpen, ai, onClose, onOpenDcf, onAddLot, onSaveLot, onEditLot, onDeleteLot }: {
   /** Which part the research drawer shows: the charts, the company fundamentals or the purchase lots. */
   view: 'technical' | 'fundamentals' | 'lots';
   symbol: string;
-  range: TechnicalRange;
-  customFrom: string;
-  customTo: string;
-  data: TechnicalData | null;
-  loading: boolean;
-  error: string;
+  /** The last price known elsewhere, for the head of the page until its own data is here. */
+  quote: { price: number; change: number; percent: number; previous: number } | null;
   stockTrades: Trade[];
   lotSavingId: number | null;
   valuationOpen: boolean;
   /** AI settings for the fundamentals' AI lookup; null while AI is off. */
   ai: AiEntryContext | null;
-  onRangeChange: (range: TechnicalRange) => void;
-  onCustomRangeApply: (from: string, to: string) => void;
   onClose: () => void;
   onOpenDcf: () => void;
   onAddLot: () => void;
@@ -973,11 +892,17 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
 }) {
   const [priceHoverIndex, setPriceHoverIndex] = useState<number | null>(null);
   const [priceChartMode, setPriceChartMode] = useState<PriceChartMode>('candles');
+  const [period, setPeriod] = useState<TechnicalPeriod>(() => { const last = technicalPeriod(); return last.from ? last : { ...last, from: monthsBefore(today(), 6), to: today() }; });
+  const { range } = period;
   const [customRangeOpen, setCustomRangeOpen] = useState(range === 'custom');
-  const [draftFrom, setDraftFrom] = useState(customFrom);
-  const [draftTo, setDraftTo] = useState(customTo);
+  const [draftFrom, setDraftFrom] = useState(period.from);
+  const [draftTo, setDraftTo] = useState(period.to);
   const [overlays, setOverlays] = useState({ boll: false, ma20: true, ma50: false, ma200: false });
-  const activeData = data?.symbol === symbol && data.range === range ? data : null;
+  // Another period leaves the chart that is there, dimmed, until its own is here; a stock not seen yet gets its page with the
+  // figures still blank. Either way nothing on it moves when the data comes.
+  const { data: activeData, loading, error } = useTechnical({ symbol, ...period });
+  const waiting = loading && !activeData;
+  const head = activeData ? { price: activeData.latestPrice, change: activeData.change, percent: activeData.changePercent, previous: activeData.previousClose } : quote;
   const points = activeData?.points ?? emptyTechnicalPoints;
   const chartSeries = useMemo(() => {
     const closes = points.map((point) => point.close);
@@ -999,17 +924,42 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
       ...(overlays.ma200 ? ma200 : []),
       ...(overlays.boll ? [...bollUpper, ...bollLower] : []),
     ];
+    const { min, max } = chartBounds(priceScaleValues, false, 0);
+    const macdBounds = chartBounds([...macd, ...signal, ...histogram], true);
+    const candles = aggregateCandles(points);
+    const volumeMax = Math.max(0, ...candles.map((point) => point.volume ?? 0));
+    const line = (values: Array<number | null>, className: string) => <polyline points={technicalPoints(values, min, max)} className={className}/>;
+    const { rising, falling } = candlePaths(candles, min, max);
+    const volume = volumePaths(candles, volumeMax);
+    const bars = histogramPaths(histogram, macdBounds.min, macdBounds.max);
+    const macdZero = technicalY(0, macdBounds.min, macdBounds.max);
     return {
-      closes, highs, lows, ma20, ma50, ma200, bollUpper, bollLower, rsi, macd, signal, histogram,
-      priceBounds: chartBounds(priceScaleValues, false, 0),
-      macdBounds: chartBounds([...macd, ...signal, ...histogram], true),
+      rsi, macd, signal, candles, volumeMax,
+      priceBounds: { min, max },
       dateIndexes: points.length ? [...new Set([0, Math.round((points.length - 1) * .25), Math.round((points.length - 1) * .5), Math.round((points.length - 1) * .75), points.length - 1])] : [],
       periodHigh: highs.length ? Math.max(...highs) : 0,
       periodLow: lows.length ? Math.min(...lows) : 0,
-      candles: aggregateCandles(points),
+      // Drawn once per set of data: moving the pointer over the chart redraws only the guide and its label.
+      pricePlot: <>
+        {overlays.boll && <><polygon points={technicalBandPolygon(bollUpper, bollLower, min, max)} className="technical-boll-band"/>{line(bollUpper, 'technical-boll-line')}{line(bollLower, 'technical-boll-line')}</>}
+        {priceChartMode === 'line'
+          ? points.length > 0 && <><polygon points={`0,93 ${technicalPoints(closes, min, max)} 100,93`} fill={`url(#price-fill-${symbol})`}/>{line(closes, 'technical-price-line')}</>
+          : ([['rising', rising], ['falling', falling]] as const).map(([side, paths]) => <g key={side} className={`technical-candle ${side}`}><path className="technical-wick" d={paths.wicks}/><path className="technical-body" d={paths.bodies}/><path className="technical-candle-doji" d={paths.dashes}/></g>)}
+        {overlays.ma20 && line(ma20, 'technical-ma-line ma20')}
+        {overlays.ma50 && line(ma50, 'technical-ma-line ma50')}
+        {overlays.ma200 && line(ma200, 'technical-ma-line ma200')}
+      </>,
+      volumePlot: <><path className="rising" d={volume.rising}/><path className="falling" d={volume.falling}/></>,
+      rsiPlot: <polyline points={technicalPoints(rsi, 0, 100)} className="technical-rsi-line"/>,
+      macdPlot: <>
+        <line x1="0" x2="100" y1={macdZero} y2={macdZero} className="technical-zero-line"/>
+        <path className="macd-bar positive-bar" d={bars.up}/><path className="macd-bar negative-bar" d={bars.down}/>
+        <polyline points={technicalPoints(macd, macdBounds.min, macdBounds.max)} className="technical-macd-line"/>
+        <polyline points={technicalPoints(signal, macdBounds.min, macdBounds.max)} className="technical-signal-line"/>
+      </>,
     };
-  }, [points, priceChartMode, overlays]);
-  const { closes, ma20, ma50, ma200, bollUpper, bollLower, rsi, macd, signal, histogram, priceBounds, macdBounds, dateIndexes, periodHigh, periodLow, candles } = chartSeries;
+  }, [points, priceChartMode, overlays, symbol]);
+  const { rsi, macd, signal, priceBounds, dateIndexes, periodHigh, periodLow, candles, volumeMax, pricePlot, volumePlot, rsiPlot, macdPlot } = chartSeries;
   const latestRsi = lastIndicator(rsi);
   const latestMacd = lastIndicator(macd);
   const latestSignal = lastIndicator(signal);
@@ -1020,9 +970,11 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
   const firstPurchaseDate = summaryLots.reduce((first, trade) => !first || trade.openDate < first ? trade.openDate : first, '');
   const currencySymbol = isJapaneseTicker(symbol) ? '¥' : '$';
   const priceMoney = (value: number) => nativeMoney(symbol, value);
+  /** A figure read off the chart; a dash until there is one. */
+  const figure = (value: number) => points.length ? priceMoney(value) : '—';
   const activePriceIndex = priceHoverIndex !== null && points[priceHoverIndex] ? priceHoverIndex : null;
   const activePricePoint = activePriceIndex === null ? null : points[activePriceIndex];
-  const activePriceX = activePriceIndex === null ? 0 : points.length === 1 ? 50 : activePriceIndex / (points.length - 1) * 100;
+  const activePriceX = activePriceIndex === null ? 0 : technicalX(activePriceIndex, points.length);
   const activePriceY = activePricePoint ? technicalY(activePricePoint.close, priceBounds.min, priceBounds.max) : 0;
   const selectPriceAtClientX = (clientX: number, left: number, width: number) => {
     if (!points.length || width <= 0) return;
@@ -1030,9 +982,9 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
     const nextIndex = Math.round(ratio * (points.length - 1));
     setPriceHoverIndex((current) => current === nextIndex ? current : nextIndex);
   };
-  // 成交量: bars under the price chart, one per candle (summed when candles are grouped).
-  const volumeMax = Math.max(0, ...candles.map((point) => point.volume ?? 0));
-  const candleAt = (timestamp: number) => candles.find((point) => point.timestamp >= timestamp)?.timestamp ?? null;
+  // 成交量: bars under the price chart, one per candle (summed when candles are grouped); the one under the pointer stands out.
+  const activeCandle = activePricePoint ? candles.findIndex((point) => point.timestamp >= activePricePoint.timestamp) : -1;
+  const choosePeriod = (next: TechnicalPeriod) => { setPriceHoverIndex(null); keepTechnicalPeriod(next); setPeriod(next); };
   const toggleOverlay = (key: keyof typeof overlays) => setOverlays((current) => ({ ...current, [key]: !current[key] }));
   const pointDateLabel = (point: TechnicalPoint, short = false) => new Intl.DateTimeFormat('zh-TW', activeData?.interval === '1d'
     ? { month: 'numeric', day: 'numeric' }
@@ -1044,23 +996,21 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
     {view === 'technical' && <>
     <header className="technical-header">
       <div className="technical-title"><TickerSeal ticker={symbol} kind="stock" corner={isJapaneseTicker(symbol) ? 'JP' : 'US'} size={56} /><div><p className="eyebrow">Technical view</p><div className="technical-title-heading"><h2>{symbol} 股票走勢</h2><button type="button" className="technical-back-inline" onClick={onClose}>← 返回持倉總覽</button></div><span>{activeData?.intervalLabel ?? '價格'} · RSI 14 · MACD 12/26/9</span></div></div>
-      {activeData && <div className="technical-quote"><span>最新價格</span><strong>{priceMoney(activeData.latestPrice)}</strong><b className={activeData.change >= 0 ? 'positive' : 'negative'}>{signedPrice(symbol, activeData.change)} · {signedPrecisePercent(activeData.changePercent)}</b><small>前收 {priceMoney(activeData.previousClose)}</small></div>}
-      <div className="technical-actions"><div className="segmented technical-range-switch" aria-label="技術走勢期間">{([['1d', '1日'], ['1w', '1週'], ['1mo', '1月'], ['3mo', '3月'], ['6mo', '6月'], ['1y', '1年']] as const).map(([value, label]) => <button key={value} className={range === value ? 'selected' : ''} aria-pressed={range === value} onClick={() => { setPriceHoverIndex(null); setCustomRangeOpen(false); onRangeChange(value); }}>{label}</button>)}<button className={range === 'custom' ? 'selected' : ''} aria-pressed={range === 'custom'} onClick={() => setCustomRangeOpen((current) => !current)}>自訂</button></div><button type="button" className={`technical-close ${valuationOpen ? 'is-active' : ''}`} aria-pressed={valuationOpen} onClick={onOpenDcf}>{valuationOpen ? '關閉 DCF 估值' : '開啟 DCF 估值'}</button></div>
+      <div className="technical-quote"><span>最新價格</span><strong>{head ? priceMoney(head.price) : '—'}</strong><b className={!head ? '' : head.change >= 0 ? 'positive' : 'negative'}>{head ? `${signedPrice(symbol, head.change)} · ${signedPrecisePercent(head.percent)}` : '—'}</b><small>前收 {head ? priceMoney(head.previous) : '—'}</small></div>
+      <div className="technical-actions"><div className="segmented technical-range-switch" aria-label="技術走勢期間">{([['1d', '1日'], ['1w', '1週'], ['1mo', '1月'], ['3mo', '3月'], ['6mo', '6月'], ['1y', '1年']] as const).map(([value, label]) => <button key={value} className={range === value ? 'selected' : ''} aria-pressed={range === value} onClick={() => { setCustomRangeOpen(false); choosePeriod({ ...period, range: value }); }}>{label}</button>)}<button className={range === 'custom' ? 'selected' : ''} aria-pressed={range === 'custom'} onClick={() => setCustomRangeOpen((current) => !current)}>自訂</button></div><button type="button" className={`technical-close ${valuationOpen ? 'is-active' : ''}`} aria-pressed={valuationOpen} onClick={onOpenDcf}>{valuationOpen ? '關閉 DCF 估值' : '開啟 DCF 估值'}</button></div>
     </header>
-    {customRangeOpen && <form className="technical-custom-range" onSubmit={(event) => { event.preventDefault(); if (draftFrom && draftTo && draftFrom < draftTo) { setPriceHoverIndex(null); onCustomRangeApply(draftFrom, draftTo); } }}><span>自由調整期間</span><label>開始<input type="date" required max={draftTo || today()} value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} /></label><i>—</i><label>結束<input type="date" required min={draftFrom} max={today()} value={draftTo} onChange={(event) => setDraftTo(event.target.value)} /></label><button type="submit" disabled={!draftFrom || !draftTo || draftFrom >= draftTo}>套用</button></form>}
-    {loading && !activeData && <div className="technical-state"><span className="technical-spinner" />正在讀取 {symbol} 日線資料…</div>}
-    {!loading && error && <div className="technical-state error">{error}</div>}
-    {activeData && <div className={`technical-grid ${loading ? 'is-refreshing' : ''}`}>
+    {customRangeOpen && <form className="technical-custom-range" onSubmit={(event) => { event.preventDefault(); if (draftFrom && draftTo && draftFrom < draftTo) choosePeriod({ range: 'custom', from: draftFrom, to: draftTo }); }}><span>自由調整期間</span><label>開始<input type="date" required max={draftTo || today()} value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} /></label><i>—</i><label>結束<input type="date" required min={draftFrom} max={today()} value={draftTo} onChange={(event) => setDraftTo(event.target.value)} /></label><button type="submit" disabled={!draftFrom || !draftTo || draftFrom >= draftTo}>套用</button></form>}
+    {error ? <div className="technical-state error">{error}</div> : <div className={`technical-grid ${waiting ? 'is-waiting' : loading ? 'is-refreshing' : ''}`} aria-busy={loading}>
       <article className="technical-card price-card">
-        <div className="technical-card-heading"><div><span>Price trend</span><h3>價格走勢</h3></div><div className="technical-period-stats"><p><strong>{priceMoney(periodHigh)}</strong>期間高點</p><p><strong>{priceMoney(periodLow)}</strong>期間低點</p></div></div>
+        <div className="technical-card-heading"><div><span>Price trend</span><h3>價格走勢</h3></div><div className="technical-period-stats"><p><strong>{figure(periodHigh)}</strong>期間高點</p><p><strong>{figure(periodLow)}</strong>期間低點</p></div></div>
         <div className="technical-chart-controls"><div className="segmented technical-chart-mode" role="group" aria-label="價格圖表類型"><button type="button" className={priceChartMode === 'line' ? 'selected' : ''} aria-pressed={priceChartMode === 'line'} onClick={() => { setPriceChartMode('line'); setPriceHoverIndex(null); }}>折線</button><button type="button" className={priceChartMode === 'candles' ? 'selected' : ''} aria-pressed={priceChartMode === 'candles'} onClick={() => { setPriceChartMode('candles'); setPriceHoverIndex(null); }}>蠟燭</button></div><div className="technical-overlay-switches" role="group" aria-label="技術線疊圖">{([['boll', 'Boll', 'boll'], ['ma20', 'MA20', 'ma20'], ['ma50', 'MA50', 'ma50'], ['ma200', 'MA200', 'ma200']] as const).map(([key, label, tone]) => <button type="button" key={key} className={`${overlays[key] ? 'is-active' : ''} ${tone}`} aria-pressed={overlays[key]} onClick={() => toggleOverlay(key)}><i />{label}</button>)}</div></div>
-        <div className="technical-chart large"><span className="technical-axis top">{priceMoney(priceBounds.max)}</span><span className="technical-axis bottom">{priceMoney(priceBounds.min)}</span><svg
+        <div className="technical-chart large">{waiting && <p className="technical-wait"><span className="technical-spinner" />正在讀取 {symbol} 日線資料…</p>}<span className="technical-axis top">{figure(priceBounds.max)}</span><span className="technical-axis bottom">{figure(priceBounds.min)}</span><svg
           className="technical-price-svg"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           role="img"
           tabIndex={0}
-          aria-label={`${symbol} ${activeData.intervalLabel}價格走勢；滑鼠移動、觸控或方向鍵可查看日期與價格`}
+          aria-label={`${symbol} ${activeData?.intervalLabel ?? ''}價格走勢；滑鼠移動、觸控或方向鍵可查看日期與價格`}
           onPointerMove={(event) => { const rect = event.currentTarget.getBoundingClientRect(); selectPriceAtClientX(event.clientX, rect.left, rect.width); }}
           onPointerDown={(event) => { const rect = event.currentTarget.getBoundingClientRect(); selectPriceAtClientX(event.clientX, rect.left, rect.width); }}
           onPointerLeave={(event) => { if (event.pointerType === 'mouse') setPriceHoverIndex(null); }}
@@ -1074,42 +1024,20 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
             if (event.key === 'Home') { event.preventDefault(); setPriceHoverIndex(0); }
             if (event.key === 'End') { event.preventDefault(); setPriceHoverIndex(points.length - 1); }
           }}
-        ><defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity=".25"/><stop offset="100%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity="0"/></linearGradient></defs><line x1="0" x2="100" y1="93" y2="93" className="technical-grid-line"/>{overlays.boll && <><polygon points={technicalBandPolygon(bollUpper, bollLower, priceBounds.min, priceBounds.max)} className="technical-boll-band"/><polyline points={technicalPoints(bollUpper, priceBounds.min, priceBounds.max)} className="technical-boll-line"/><polyline points={technicalPoints(bollLower, priceBounds.min, priceBounds.max)} className="technical-boll-line"/></>}{priceChartMode === 'line' ? <><polygon points={`0,93 ${technicalPoints(closes, priceBounds.min, priceBounds.max)} 100,93`} fill={`url(#price-fill-${symbol})`}/><polyline points={technicalPoints(closes, priceBounds.min, priceBounds.max)} className="technical-price-line"/></> : <g className="technical-candles">{candles.map((point, index) => {
-          const x = candles.length === 1 ? 50 : index / (candles.length - 1) * 100;
-          const width = Math.max(.28, Math.min(1.35, 62 / candles.length));
-          const openY = technicalY(point.open, priceBounds.min, priceBounds.max);
-          const closeY = technicalY(point.close, priceBounds.min, priceBounds.max);
-          const highY = technicalY(point.high, priceBounds.min, priceBounds.max);
-          const lowY = technicalY(point.low, priceBounds.min, priceBounds.max);
-          const rising = point.close >= point.open;
-          return <g key={`${point.timestamp}-${index}`} className={rising ? 'technical-candle rising' : 'technical-candle falling'}><line x1={x} x2={x} y1={highY} y2={lowY}/>{Math.abs(openY - closeY) < .35 ? <line className="technical-candle-doji" x1={x - width / 2} x2={x + width / 2} y1={closeY} y2={closeY}/> : <rect x={x - width / 2} y={Math.min(openY, closeY)} width={width} height={Math.max(.35, Math.abs(openY - closeY))}/>}</g>;
-        })}</g>}{overlays.ma20 && <polyline points={technicalPoints(ma20, priceBounds.min, priceBounds.max)} className="technical-ma-line ma20"/>}{overlays.ma50 && <polyline points={technicalPoints(ma50, priceBounds.min, priceBounds.max)} className="technical-ma-line ma50"/>}{overlays.ma200 && <polyline points={technicalPoints(ma200, priceBounds.min, priceBounds.max)} className="technical-ma-line ma200"/>}{activePricePoint && <line x1={activePriceX} x2={activePriceX} y1="7" y2="93" className="technical-price-guide"/>}</svg>{activePricePoint && <>{priceChartMode === 'line' && <span className="technical-price-dot" style={{ left: `${activePriceX}%`, top: `${activePriceY}%` }} aria-hidden="true"/>}<div className={`technical-price-tooltip ${priceChartMode === 'candles' ? 'is-ohlc' : ''} ${activePriceX > 78 ? 'align-right' : activePriceX < 22 ? 'align-left' : ''}`} style={{ left: `${activePriceX}%`, top: `${Math.max(24, Math.min(84, activePriceY))}%` }} role="status"><span>{pointDateLabel(activePricePoint)}</span>{priceChartMode === 'candles' ? <div className="technical-tooltip-ohlc"><span>開 <b>{priceMoney(activePricePoint.open)}</b></span><span>高 <b>{priceMoney(activePricePoint.high)}</b></span><span>低 <b>{priceMoney(activePricePoint.low)}</b></span><span>收 <b>{priceMoney(activePricePoint.close)}</b></span></div> : <strong>{priceMoney(activePricePoint.close)}</strong>}<div className="technical-tooltip-overlays">{overlays.boll && activePricePoint.bollUpper !== null && <span>Boll {priceMoney(activePricePoint.bollUpper)} / {priceMoney(activePricePoint.bollLower ?? 0)}</span>}{overlays.ma20 && activePricePoint.ma20 !== null && <span>MA20 {priceMoney(activePricePoint.ma20)}</span>}{overlays.ma50 && activePricePoint.ma50 !== null && <span>MA50 {priceMoney(activePricePoint.ma50)}</span>}{overlays.ma200 && activePricePoint.ma200 !== null && <span>MA200 {priceMoney(activePricePoint.ma200)}</span>}</div></div></>}</div>
-        {volumeMax > 0 && <div className="technical-volume" aria-label={`${symbol} 成交量`}>
+        ><defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity=".25"/><stop offset="100%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity="0"/></linearGradient></defs><line x1="0" x2="100" y1="93" y2="93" className="technical-grid-line"/>{pricePlot}{activePricePoint && <line x1={activePriceX} x2={activePriceX} y1="7" y2="93" className="technical-price-guide"/>}</svg>{activePricePoint && <>{priceChartMode === 'line' && <span className="technical-price-dot" style={{ left: `${activePriceX}%`, top: `${activePriceY}%` }} aria-hidden="true"/>}<div className={`technical-price-tooltip ${priceChartMode === 'candles' ? 'is-ohlc' : ''} ${activePriceX > 78 ? 'align-right' : activePriceX < 22 ? 'align-left' : ''}`} style={{ left: `${activePriceX}%`, top: `${Math.max(24, Math.min(84, activePriceY))}%` }} role="status"><span>{pointDateLabel(activePricePoint)}</span>{priceChartMode === 'candles' ? <div className="technical-tooltip-ohlc"><span>開 <b>{priceMoney(activePricePoint.open)}</b></span><span>高 <b>{priceMoney(activePricePoint.high)}</b></span><span>低 <b>{priceMoney(activePricePoint.low)}</b></span><span>收 <b>{priceMoney(activePricePoint.close)}</b></span></div> : <strong>{priceMoney(activePricePoint.close)}</strong>}<div className="technical-tooltip-overlays">{overlays.boll && activePricePoint.bollUpper !== null && <span>Boll {priceMoney(activePricePoint.bollUpper)} / {priceMoney(activePricePoint.bollLower ?? 0)}</span>}{overlays.ma20 && activePricePoint.ma20 !== null && <span>MA20 {priceMoney(activePricePoint.ma20)}</span>}{overlays.ma50 && activePricePoint.ma50 !== null && <span>MA50 {priceMoney(activePricePoint.ma50)}</span>}{overlays.ma200 && activePricePoint.ma200 !== null && <span>MA200 {priceMoney(activePricePoint.ma200)}</span>}</div></div></>}</div>
+        {(volumeMax > 0 || waiting) && <div className="technical-volume" aria-label={`${symbol} 成交量`}>
           <span className="technical-volume-label">成交量 <b>{formatVolume(activePricePoint?.volume ?? points.at(-1)?.volume ?? null)}</b></span>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} 成交量長條圖`}>{candles.map((point, index) => {
-            if (typeof point.volume !== 'number' || point.volume <= 0) return null;
-            const x = candles.length === 1 ? 50 : index / (candles.length - 1) * 100;
-            const width = Math.max(.28, Math.min(1.35, 62 / candles.length));
-            const height = Math.max(1.5, point.volume / volumeMax * 96);
-            const active = activePricePoint && point.timestamp === candleAt(activePricePoint.timestamp);
-            return <rect key={`v-${point.timestamp}-${index}`} className={`${point.close >= point.open ? 'rising' : 'falling'}${active ? ' active' : ''}`} x={x - width / 2} y={100 - height} width={width} height={height} />;
-          })}</svg>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} 成交量長條圖`}>{volumePlot}{activeCandle >= 0 && <path className={`active ${candles[activeCandle].close >= candles[activeCandle].open ? 'rising' : 'falling'}`} d={volumeBar(candles, activeCandle, volumeMax)}/>}</svg>
         </div>}
-        <div className="technical-dates">{dateIndexes.map((index) => <span key={`${points[index].timestamp}-${index}`}>{pointDateLabel(points[index], true)}</span>)}</div>
+        <div className="technical-dates">{dateIndexes.map((index) => <span key={`${points[index].timestamp}-${index}`}>{pointDateLabel(points[index], true)}</span>)}{!points.length && <span>&nbsp;</span>}</div>
       </article>
       <article className="technical-card indicator-card">
-        <div className="technical-card-heading"><div><span>Momentum</span><h3>RSI（14）</h3></div><p className={latestRsi !== null && latestRsi >= 70 ? 'negative' : latestRsi !== null && latestRsi <= 30 ? 'positive' : ''}><strong>{latestRsi?.toFixed(1) ?? '—'}</strong>{latestRsi !== null && latestRsi >= 70 ? '偏熱' : latestRsi !== null && latestRsi <= 30 ? '偏弱' : '中性區間'}</p></div>
-        <div className="technical-chart"><span className="rsi-label overbought">70</span><span className="rsi-label oversold">30</span><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} RSI 14`}><rect x="0" y="7" width="100" height="25.8" className="rsi-hot-zone"/><rect x="0" y="67.2" width="100" height="25.8" className="rsi-cool-zone"/><line x1="0" x2="100" y1={technicalY(70, 0, 100)} y2={technicalY(70, 0, 100)} className="technical-threshold"/><line x1="0" x2="100" y1={technicalY(30, 0, 100)} y2={technicalY(30, 0, 100)} className="technical-threshold"/><polyline points={technicalPoints(rsi, 0, 100)} className="technical-rsi-line"/></svg></div>
+        <div className="technical-card-heading"><div><span>Momentum</span><h3>RSI（14）</h3></div><p className={latestRsi !== null && latestRsi >= 70 ? 'negative' : latestRsi !== null && latestRsi <= 30 ? 'positive' : ''}><strong>{latestRsi?.toFixed(1) ?? '—'}</strong>{latestRsi !== null && latestRsi >= 70 ? '偏熱' : latestRsi !== null && latestRsi <= 30 ? '偏弱' : latestRsi === null ? '—' : '中性區間'}</p></div>
+        <div className="technical-chart"><span className="rsi-label overbought">70</span><span className="rsi-label oversold">30</span><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} RSI 14`}><rect x="0" y="7" width="100" height="25.8" className="rsi-hot-zone"/><rect x="0" y="67.2" width="100" height="25.8" className="rsi-cool-zone"/><line x1="0" x2="100" y1={technicalY(70, 0, 100)} y2={technicalY(70, 0, 100)} className="technical-threshold"/><line x1="0" x2="100" y1={technicalY(30, 0, 100)} y2={technicalY(30, 0, 100)} className="technical-threshold"/>{rsiPlot}</svg></div>
       </article>
       <article className="technical-card indicator-card">
         <div className="technical-card-heading"><div><span>Trend signal</span><h3>MACD（12/26/9）</h3></div><p><strong>{latestMacd?.toFixed(2) ?? '—'}</strong>Signal {latestSignal?.toFixed(2) ?? '—'}</p></div>
-        <div className="technical-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} MACD`}><line x1="0" x2="100" y1={technicalY(0, macdBounds.min, macdBounds.max)} y2={technicalY(0, macdBounds.min, macdBounds.max)} className="technical-zero-line"/>{histogram.map((value, index) => {
-          if (value === null) return null;
-          const x = histogram.length === 1 ? 50 : index / (histogram.length - 1) * 100;
-          const zero = technicalY(0, macdBounds.min, macdBounds.max);
-          const y = technicalY(value, macdBounds.min, macdBounds.max);
-          return <rect key={`${points[index].timestamp}-${index}`} x={x - Math.max(.2, 38 / histogram.length)} y={Math.min(y, zero)} width={Math.max(.4, 76 / histogram.length)} height={Math.max(.45, Math.abs(zero - y))} className={value >= 0 ? 'macd-bar positive-bar' : 'macd-bar negative-bar'} />;
-        })}<polyline points={technicalPoints(macd, macdBounds.min, macdBounds.max)} className="technical-macd-line"/><polyline points={technicalPoints(signal, macdBounds.min, macdBounds.max)} className="technical-signal-line"/></svg></div>
+        <div className="technical-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} MACD`}>{macdPlot}</svg></div>
         <div className="macd-legend"><span><i className="macd-key"/>MACD</span><span><i className="signal-key"/>Signal</span><span><i className="histogram-key"/>Histogram</span></div>
       </article>
     </div>}
@@ -1138,12 +1066,7 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
   </section>;
 }, (previous, next) => previous.view === next.view
   && previous.symbol === next.symbol
-  && previous.range === next.range
-  && previous.customFrom === next.customFrom
-  && previous.customTo === next.customTo
-  && previous.data === next.data
-  && previous.loading === next.loading
-  && previous.error === next.error
+  && previous.quote === next.quote
   && previous.stockTrades === next.stockTrades
   && previous.lotSavingId === next.lotSavingId
   && previous.valuationOpen === next.valuationOpen
@@ -1342,12 +1265,6 @@ export default function Home() {
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>('default');
   const [backgroundSaving, setBackgroundSaving] = useState(false);
   const [drilledTicker, setDrilledTicker] = useState<string | null>(null);
-  const [technicalRange, setTechnicalRange] = useState<TechnicalRange>('6mo');
-  const [technicalCustomFrom, setTechnicalCustomFrom] = useState(() => monthsBefore(today(), 6));
-  const [technicalCustomTo, setTechnicalCustomTo] = useState(today);
-  const [technicalData, setTechnicalData] = useState<TechnicalData | null>(null);
-  const [technicalLoading, setTechnicalLoading] = useState(false);
-  const [technicalError, setTechnicalError] = useState('');
   const [allocationDate, setAllocationDate] = useState(today);
   const [allocationHistory, setAllocationHistory] = useState<AllocationHistory | null>(null);
   const [allocationLoading, setAllocationLoading] = useState(false);
@@ -1365,7 +1282,6 @@ export default function Home() {
   const rocTriggerRef = useRef<HTMLButtonElement>(null);
   const macroCacheRef = useRef(new Map<string, MacroCacheEntry>());
   const macroRefreshRequestedRef = useRef(false);
-  const technicalCacheRef = useRef(new Map<string, TechnicalCacheEntry>());
   const allocationHistoryCacheRef = useRef(new Map<string, AllocationHistory>());
   const quoteRefreshInFlightRef = useRef(false);
   const underlyingFetchedAtRef = useRef(new Map<string, number>());
@@ -1585,8 +1501,9 @@ export default function Home() {
         const panel = (event.target as Element | null)?.closest?.(isDesktop() ? '.metric-card' : '.panel, .metric-card') as HTMLElement | null;
         if (!panel) return;
         const box = panel.getBoundingClientRect();
-        panel.style.setProperty('--mx', `${event.clientX - box.left}px`);
-        panel.style.setProperty('--my', `${event.clientY - box.top}px`);
+        const zoom = panel.currentCSSZoom || 1; // 文字大小 in the desktop app
+        panel.style.setProperty('--mx', `${(event.clientX - box.left) / zoom}px`);
+        panel.style.setProperty('--my', `${(event.clientY - box.top) / zoom}px`);
       });
     };
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -2932,38 +2849,6 @@ export default function Home() {
     };
   }, [editorAutoQuoteTicker, editorQuoteRetry]);
 
-  useEffect(() => {
-    if (!drilledTicker) return;
-    const customQuery = technicalRange === 'custom' ? `&from=${technicalCustomFrom}&to=${technicalCustomTo}` : '';
-    const cacheKey = `${drilledTicker}:${technicalRange}:${technicalRange === 'custom' ? `${technicalCustomFrom}:${technicalCustomTo}` : ''}`;
-    const cached = technicalCacheRef.current.get(cacheKey);
-    if (cached && Date.now() - cached.fetchedAt < 120_000) {
-      setTechnicalData(cached.data);
-      setTechnicalError('');
-      setTechnicalLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setTechnicalLoading(true);
-    fetch(`/api/technical?symbol=${encodeURIComponent(drilledTicker)}&range=${technicalRange}${customQuery}`, { cache: 'no-store', signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json() as TechnicalData & { error?: string };
-        if (!response.ok) throw new Error(payload.error ?? '技術指標暫時無法取得');
-        if (!controller.signal.aborted) {
-          technicalCacheRef.current.set(cacheKey, { data: payload, fetchedAt: Date.now() });
-          setTechnicalData(payload);
-          setTechnicalError('');
-        }
-      })
-      .catch((error) => {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          setTechnicalError(error instanceof Error ? error.message : '技術指標暫時無法取得');
-        }
-      })
-      .finally(() => { if (!controller.signal.aborted) setTechnicalLoading(false); });
-    return () => controller.abort();
-  }, [drilledTicker, technicalRange, technicalCustomFrom, technicalCustomTo]);
-
   const selectSymbol = useCallback((suggestion: SymbolSuggestion) => {
     setEditor((current) => current ? { ...current, ticker: suggestion.symbol, market: isJapaneseTicker(suggestion.symbol) ? 'JP' : 'US' } : current);
     setSymbolSuggestions([]);
@@ -3317,55 +3202,7 @@ export default function Home() {
     return matchesQuery && matchesAllocationGroup && matchesFilter;
   }), [allocationGroupSelection, enriched, filter, kindFilter, query]);
 
-  const visualPositions = useMemo(() => {
-    const groups = new Map<string, {
-      ticker: string;
-      items: typeof filteredTrades;
-      marketValue: number;
-      pnl: number;
-      capital: number;
-      entryWeighted: number;
-      currentWeighted: number;
-      priceWeight: number;
-      stockQuantity: number;
-      optionQuantity: number;
-      cashQuantity: number;
-      strategies: Set<string>;
-    }>();
-    for (const item of filteredTrades) {
-      const ticker = item.trade.ticker || 'OTHER';
-      const group = groups.get(ticker) ?? {
-        ticker, items: [], marketValue: 0, pnl: 0, capital: 0, entryWeighted: 0,
-        currentWeighted: 0, priceWeight: 0, stockQuantity: 0, optionQuantity: 0, cashQuantity: 0, strategies: new Set<string>(),
-      };
-      const units = Math.max(.0001, Math.abs(item.trade.quantity));
-      const cash = isCashTrade(item.trade);
-      const stock = item.trade.type === 'SDI' || item.trade.event === 'STOCK';
-      group.items.push(item);
-      group.marketValue += item.marketValue;
-      group.pnl += item.pnl;
-      group.capital += investedCapitalUsd(item.trade, usdJpyRate);
-      group.entryWeighted += item.trade.entryPrice * units;
-      group.currentWeighted += (item.trade.currentPrice ?? item.trade.entryPrice) * units;
-      group.priceWeight += units;
-      if (cash) group.cashQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      else if (stock) group.stockQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      else group.optionQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      group.strategies.add(item.trade.event);
-      groups.set(ticker, group);
-    }
-    const grouped = [...groups.values()].sort((a, b) => b.marketValue - a.marketValue);
-    const total = grouped.reduce((sum, item) => sum + Math.max(0, item.marketValue), 0) || 1;
-    return grouped.map((group) => ({
-      ...group,
-      company: group.ticker === 'USD' ? '美元現金' : group.ticker === 'JPY' ? '日圓現金' : companyNames[group.ticker] ?? (isJapaneseTicker(group.ticker) ? '日本股票持倉' : '美股／ETF 持倉'),
-      entryPrice: group.entryWeighted / group.priceWeight,
-      currentPrice: group.currentWeighted / group.priceWeight,
-      roc: group.capital > 0 ? group.pnl / group.capital : 0,
-      share: Math.max(0, group.marketValue) / total,
-      strategy: [...group.strategies].slice(0, 2).join(' · '),
-    }));
-  }, [filteredTrades, usdJpyRate]);
+  const visualPositions = useMemo(() => groupPositions(filteredTrades, usdJpyRate), [filteredTrades, usdJpyRate]);
   // The research drawer's header: holding, average cost and unrealised P&L of the ticker in view.
   // 個股研究 chip row (prototype): every current holding with its P&L % as in the 持倉 list (all of the
   // ticker's trades, like the drawer's header); the list itself is filtered to one ticker while the
@@ -3397,7 +3234,10 @@ export default function Home() {
       .sort((a, b) => rank[a.kind] - rank[b.kind] || b.value - a.value);
   }, [enriched, usdJpyRate]);
   const researchSymbols = useMemo(() => researchChips.filter((chip) => chip.kind === 'stock').map((chip) => chip.symbol), [researchChips]);
-  const researchPosition = drilledTicker ? visualPositions.find((position) => position.ticker === drilledTicker) ?? null : null;
+  const researchPosition = useMemo(() => drilledTicker ? groupPositions(enriched.filter((item) => item.trade.ticker === drilledTicker), usdJpyRate)[0] ?? null : null, [drilledTicker, enriched, usdJpyRate]);
+  const researchLive = drilledTicker ? marketSnapshots[drilledTicker] ?? underlyingQuotes[drilledTicker]?.live : undefined;
+  const researchQuote = useMemo(() => researchLive && researchLive.previousClose !== null && researchLive.regularChange !== null && researchLive.regularChangePercent !== null
+    ? { price: researchLive.regularPrice, change: researchLive.regularChange, percent: researchLive.regularChangePercent, previous: researchLive.previousClose } : null, [researchLive]);
   const researchSummary = useMemo(() => {
     if (!drilledTicker || !researchPosition) return [];
     const parts: Array<{ text: string; tone?: 'positive' | 'negative' }> = [];
@@ -3510,18 +3350,12 @@ export default function Home() {
     if (drilledTicker) visitDesk(`$${drilledTicker}`);
     else if (symbolOf(deskEntry())) visitDesk('positions');
   }, [desktop, drilledTicker]);
+  useEffect(() => desktop && !loading ? keepViews() : undefined, [desktop, loading]);
   const openDeskEntry = (entry: string) => {
     const symbol = symbolOf(entry);
     if (symbol) return openTickerDetails(symbol);
     visitDesk(entry as DeskView);
-    if (!drilledTicker) return;
     setDrilledTicker(null);
-    setQuery('');
-    setFilter('open');
-    setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
   };
   const searchFromToolbar = (next: string) => {
     if (!next && drilledTicker) return;
@@ -3761,37 +3595,15 @@ export default function Home() {
 
   function openTickerDetails(ticker: string) {
     if (ticker === 'USD' || ticker === 'JPY') return;
-    const tickerChanged = ticker !== drilledTicker;
-    setAllocationGroupSelection(null);
+    if (ticker !== drilledTicker) setResearchTab('technical');
     setDrilledTicker(ticker);
+    // In the desktop app a stock is a page of its own; the list of trades stays as it was.
+    if (desktop) return visitDesk(`$${ticker}`);
+    setAllocationGroupSelection(null);
     setQuery(ticker);
     setFilter('all');
     setKindFilter('all');
     setPositionView('details');
-    if (tickerChanged) {
-      setTechnicalLoading(true);
-      setTechnicalError('');
-      setResearchTab('technical');
-    }
-  }
-
-  function selectTechnicalRange(range: TechnicalRange) {
-    if (range === technicalRange) return;
-    setTechnicalRange(range);
-    setTechnicalLoading(true);
-    setTechnicalError('');
-  }
-
-  function applyTechnicalCustomRange(from: string, to: string) {
-    if (!from || !to || from >= to) {
-      notify('請選擇有效的自訂開始與結束日期', 'problem');
-      return;
-    }
-    setTechnicalCustomFrom(from);
-    setTechnicalCustomTo(to);
-    setTechnicalRange('custom');
-    setTechnicalLoading(true);
-    setTechnicalError('');
   }
 
   function returnToPositionsOverview() {
@@ -3801,9 +3613,6 @@ export default function Home() {
     setDrilledTicker(null);
     setQuery('');
     setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
     revealSection('positions');
   }
 
@@ -3827,9 +3636,6 @@ export default function Home() {
     setFilter('all');
     setKindFilter('all');
     setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
     revealSection('positions');
   }
 
@@ -4147,49 +3953,12 @@ export default function Home() {
           <ExposurePanel inputs={exposureInputs} earnings={exposureEarnings} cashLike={cashLikeTickers} unrealized={openPnl} todayKey={todayKey} colors={allocationColors} loading={loading} />
         </Suspense>
 
-        {drilledTicker && <ResearchDrawer
-          symbol={drilledTicker}
-          company={researchPosition?.company ?? companyNames[drilledTicker] ?? ''}
-          summary={researchSummary}
-          tab={researchTab}
-          onTab={setResearchTab}
-          onClose={returnToPositionsOverview}
-          chips={researchChips}
-          onSymbol={(symbol) => { const keep = researchTab; openTickerDetails(symbol); setResearchTab(keep); }}
-        >
-          {researchTab === 'dcf'
-            ? <Suspense fallback={<div className="technical-state"><span className="technical-spinner" />正在開啟 DCF 估值…</div>}><DcfCalculator key={drilledTicker} initialTicker={drilledTicker} onClose={() => setResearchTab('technical')} ai={researchAi} /></Suspense>
-            : <StockTechnicalPanel
-          view={researchTab}
-          key={drilledTicker}
-          symbol={drilledTicker}
-          range={technicalRange}
-          customFrom={technicalCustomFrom}
-          customTo={technicalCustomTo}
-          data={technicalData}
-          loading={technicalLoading}
-          error={technicalError}
-          stockTrades={selectedStockTrades}
-          lotSavingId={lotSavingId}
-          valuationOpen={false}
-          ai={researchAi}
-          onRangeChange={selectTechnicalRange}
-          onCustomRangeApply={applyTechnicalCustomRange}
-          onClose={returnToPositionsOverview}
-          onOpenDcf={() => setResearchTab('dcf')}
-          onAddLot={() => setEditor({ ...blankTrade(), type: 'SDI', ticker: drilledTicker, event: 'STOCK', quoteMode: 'auto' })}
-          onSaveLot={saveStockLot}
-          onEditLot={(trade) => setEditor({ ...trade })}
-          onDeleteLot={(trade) => setDeleteCandidate(trade)}
-        />}
-        </ResearchDrawer>}
-
         <section className="panel positions-panel" id="positions">
           <div className="positions-toolbar">
             <div><p className="eyebrow">Active book</p><h2>交易與持倉</h2></div>
             <div className="toolbar-actions"><div className="view-switch" aria-label="持倉顯示方式"><button className={positionView === 'visual' ? 'active' : ''} onClick={() => (drilledTicker || allocationGroupSelection) ? returnToPositionsOverview() : setPositionView('visual')}>圖形持倉</button><button className={positionView === 'details' ? 'active' : ''} onClick={() => setPositionView('details')}>交易明細</button>{gainsTab && <button className={positionView === 'gains' ? 'active' : ''} onClick={() => setPositionView('gains')}>益損</button>}<button className={positionView === 'cashflows' ? 'active' : ''} onClick={() => setPositionView('cashflows')}>存提款</button></div><label className="search"><span>⌕</span><SearchInput value={query} onChange={(next) => { setAllocationGroupSelection(null); setQuery(next); }} placeholder="搜尋 ticker、策略或備註" label="搜尋交易" /></label><div className="toolbar-io"><button type="button" ref={importTriggerRef} className="toolbar-io-button" aria-haspopup="dialog" onClick={() => { void loadTradeImportDialog(); setImportOpen(true); }}>匯入</button><button type="button" className="toolbar-io-button" onClick={exportTradesCsv}>匯出 CSV</button><button type="button" className="toolbar-io-button" aria-haspopup="dialog" title="一次輸入無法自動報價的價格" onClick={() => setManualQuotesOpen(true)}><Icon name="edit" />手動報價</button></div><button className="primary-button" onClick={() => setEditor(blankTrade())}>＋新增</button></div>
           </div>
-          {drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>正在查看 <strong>{drilledTicker}</strong> 的 {filteredTrades.length} 筆交易紀錄</span></div>}
+          {drilledTicker && !desktop && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>正在查看 <strong>{drilledTicker}</strong> 的 {filteredTrades.length} 筆交易紀錄</span></div>}
           {allocationGroupSelection && !drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>持倉配置已選擇 <strong>{allocationGroupSelection.label}</strong>：{allocationGroupSelection.members.join('、')}</span></div>}
           {reconcileSummary.total > 0 && <div className="recon-banner" role="status">
             <span><b>有選擇權紀錄需要整理</b>{[reconcileSummary.closings ? `${reconcileSummary.closings} 筆平倉成交還沒和開倉配對` : '', reconcileSummary.expired ? `${reconcileSummary.expired} 筆選擇權已過到期日仍顯示未平倉` : ''].filter(Boolean).join('、')}。</span>
@@ -4202,7 +3971,7 @@ export default function Home() {
             <div className="visual-head"><span>#</span><span>標的／公司</span><span>持倉市值</span><span>成本均價／現價</span><span>標的價格波動／今日漲跌</span><span>損益／報酬率</span><span>組合占比</span></div>
             {!loading && !visualPositions.length && <div className="visual-empty">沒有符合目前篩選條件的持倉。</div>}
             {loading && <div className="visual-empty">正在整理圖形化持倉…</div>}
-            {!loading && visualPositions.map((position, index) => {
+            {!loading && <RowsInTwoSteps desk={desktop} rows={visualPositions.map((position, index) => {
               const cashPosition = position.items.every((item) => isCashTrade(item.trade));
               const openPositionItems = position.items.filter((item) => item.trade.status === 'open');
               const autoPosition = !cashPosition && openPositionItems.some((item) => item.trade.type === 'SDI' && item.trade.quoteMode === 'auto');
@@ -4235,20 +4004,20 @@ export default function Home() {
                 <span className="position-rank">{String(index + 1).padStart(2, '0')}</span>
                 {cashPosition ? <div className="visual-asset">{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {nativeMoney(position.ticker, position.cashQuantity)}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></div> : <button type="button" className="visual-asset visual-asset-button" onClick={() => openTickerDetails(position.ticker)}>{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {quantityParts.join(' · ') || '0'} · {position.strategy}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></button>}
                 <div className="visual-value"><span>持倉市值</span><strong>{money.format(position.marketValue)}</strong></div>
-                {cashPosition ? <div className="visual-price-flow cash-price-flow"><div><span>原幣現金</span><strong>{nativeMoney(position.ticker, position.cashQuantity)}</strong></div><div><span>組合換算</span><strong>{money.format(position.marketValue)}</strong></div></div> : <div className="visual-price-flow"><div><span>{position.items.every((item) => item.trade.type === 'SDI' || item.trade.event === 'STOCK') ? '股票均價' : '成交均價'}</span><strong>{nativeMoney(position.ticker, position.entryPrice)}</strong></div><div><span>{currentPriceLabel}</span><strong>{nativeMoney(position.ticker, regularDisplayPrice)}</strong>{extendedDisplayPrice !== null && <small className={`after-hours-price ${extendedDisplayPrice >= regularDisplayPrice ? 'is-up' : 'is-down'}`}><em>{extendedSession === 'pre' ? '盤前' : '盤後'}</em>{nativeMoney(position.ticker, extendedDisplayPrice)}</small>}</div></div>}
+                {cashPosition ? <div className="visual-price-flow cash-price-flow"><div className="visual-price-cost"><span>原幣現金</span><strong>{nativeMoney(position.ticker, position.cashQuantity)}</strong></div><div className="visual-price-now"><span>組合換算</span><strong>{money.format(position.marketValue)}</strong></div></div> : <div className="visual-price-flow"><div className="visual-price-cost"><span>{position.items.every((item) => item.trade.type === 'SDI' || item.trade.event === 'STOCK') ? '股票均價' : '成交均價'}</span><strong>{nativeMoney(position.ticker, position.entryPrice)}</strong></div><div className="visual-price-now"><span>{currentPriceLabel}</span><strong>{nativeMoney(position.ticker, regularDisplayPrice)}</strong>{extendedDisplayPrice !== null && <small className={`after-hours-price ${extendedDisplayPrice >= regularDisplayPrice ? 'is-up' : 'is-down'}`}><em>{extendedSession === 'pre' ? '盤前' : '盤後'}</em>{nativeMoney(position.ticker, extendedDisplayPrice)}</small>}</div></div>}
                 {cashPosition ? <div className="visual-market-move neutral cash-market-move"><CashSeal size={40} /><div><span>資料來源</span><strong>不需報價</strong><small>{position.items.some((item) => item.trade.derived) ? '含稅後股息自動現金' : '手動現金餘額'}</small></div></div> : <div className={`visual-market-move ${marketChangePercent === null ? 'neutral' : marketChangePercent >= 0 ? 'positive' : 'negative'}`}><PriceSparkline ticker={position.ticker} values={snapshot?.sparkline ?? []} changePercent={marketChangePercent} /><div><span>{marketMoveLabel}</span><strong>{marketChangePercent === null ? '等待報價' : `${marketChangePercent >= 0 ? '+' : ''}${precisePercent.format(marketChangePercent)}`}</strong><small>{marketChange === null ? '—' : `${nativeMoney(position.ticker, marketDisplayPrice)} · ${marketChange >= 0 ? '+' : ''}${nativeMoney(position.ticker, marketChange)}`}</small></div></div>}
                 <div className={`visual-gain ${cashPosition ? 'neutral' : position.pnl >= 0 ? 'positive' : 'negative'}`}><strong>{cashPosition ? money.format(0) : `${position.pnl >= 0 ? '+' : ''}${money.format(position.pnl)}`}</strong><span>{cashPosition ? '現金部位' : `${position.roc >= 0 ? '▲' : '▼'} ${percent.format(Math.abs(position.roc))}`}</span></div>
                 <div className="visual-weight"><div><span>組合占比</span><strong>{percent.format(position.share)}</strong></div><b><i style={{ width: `${Math.max(2, Math.min(100, position.share * 100))}%`, background: allocationColorOf.get(position.ticker.toUpperCase()) }} /></b></div>
                 {!cashPosition && visualFieldSet.length > 0 && <VisualFieldStrip fields={visualFieldSet} values={visualFieldValues(position, openPositionItems, snapshot, regularDisplayPrice)} />}
               </article>;
-            })}
+            })} />}
           </div> : (() => { const table =
             <table className={customTradeColumns ? 'trade-table-custom' : undefined}>
               <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} data-col={desktop ? column.id : undefined} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true">{deskSort?.column === column.id ? (deskSort.up ? '▴' : '▾') : ''}</i></button> : column.label}</th>)}</tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">正在載入你的交易紀錄…</td></tr>}
                 {!loading && !filteredTrades.length && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">沒有符合目前篩選條件的交易。</td></tr>}
-                <ProgressiveRows items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => desktop ? cloneElement<Record<string, unknown>>(renderTradeCell(column.id, item), { 'data-col': column.id, 'data-label': column.label }) : renderTradeCell(column.id, item))}</tr>} />
+                <ProgressiveRows desk={desktop} items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${desktop ? '' : drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => desktop ? cloneElement<Record<string, unknown>>(renderTradeCell(column.id, item), { 'data-col': column.id, 'data-label': column.label }) : renderTradeCell(column.id, item))}</tr>} />
               </tbody>
             </table>;
             return desktop
@@ -4256,6 +4025,37 @@ export default function Home() {
               : <div className="table-wrap">{table}</div>;
           })()}
         </section>
+
+        {/* The last block: opening a stock then moves none of the others, which would all be laid out again. */}
+        {drilledTicker && <ResearchDrawer
+          symbol={drilledTicker}
+          company={researchPosition?.company ?? companyNames[drilledTicker] ?? ''}
+          summary={researchSummary}
+          tab={researchTab}
+          onTab={setResearchTab}
+          onClose={returnToPositionsOverview}
+          chips={researchChips}
+          onSymbol={(symbol) => { const keep = researchTab; openTickerDetails(symbol); setResearchTab(keep); }}
+        >
+          {researchTab === 'dcf'
+            ? <Suspense fallback={<div className="technical-state"><span className="technical-spinner" />正在開啟 DCF 估值…</div>}><DcfCalculator key={drilledTicker} initialTicker={drilledTicker} onClose={() => setResearchTab('technical')} ai={researchAi} /></Suspense>
+            : <StockTechnicalPanel
+          view={researchTab}
+          key={drilledTicker}
+          symbol={drilledTicker}
+          quote={researchQuote}
+          stockTrades={selectedStockTrades}
+          lotSavingId={lotSavingId}
+          valuationOpen={false}
+          ai={researchAi}
+          onClose={returnToPositionsOverview}
+          onOpenDcf={() => setResearchTab('dcf')}
+          onAddLot={() => setEditor({ ...blankTrade(), type: 'SDI', ticker: drilledTicker, event: 'STOCK', quoteMode: 'auto' })}
+          onSaveLot={saveStockLot}
+          onEditLot={(trade) => setEditor({ ...trade })}
+          onDeleteLot={(trade) => setDeleteCandidate(trade)}
+        />}
+        </ResearchDrawer>}
         </div>
       </div>
 

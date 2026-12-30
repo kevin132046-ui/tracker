@@ -419,7 +419,7 @@ export default function DcfCalculator({ initialTicker = 'MSFT', onClose, ai = nu
     <div className={styles.summaryGrid}>
       <article><span>每股內在價值</span><strong>{result ? money(result.intrinsicValue, assumptions.currency) : '—'}</strong><small>Base case</small></article>
       <article><span>目前價格</span><strong>{money(assumptions.currentPrice, assumptions.currency)}</strong><small>{assumptions.ticker || '尚未選擇標的'}</small></article>
-      <article className={result && (result.upside ?? 0) >= 0 ? styles.positive : styles.negative}><span>潛在報酬</span><strong>{result?.upside === null || result?.upside === undefined ? '—' : `${result.upside >= 0 ? '+' : ''}${(result.upside * 100).toFixed(1)}%`}</strong><small>內在價值相對現價</small></article>
+      <article className={result && (result.upside ?? 0) >= 0 ? styles.positive : styles.negative}><span>潛在報酬</span><strong>{result?.upside === null || result?.upside === undefined ? '—' : `${result.upside >= 0 ? '+' : '−'}${Math.abs(result.upside * 100).toFixed(1)}%`}</strong><small>內在價值相對現價</small></article>
       <article><span>安全邊際買入價</span><strong>{result ? money(result.buyBelow, assumptions.currency) : '—'}</strong><small>{assumptions.marginOfSafety}% margin of safety</small></article>
     </div>
 

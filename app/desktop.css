@@ -158,17 +158,24 @@
 :root[data-desktop] .positions-toolbar { padding: 20px 28px 14px; }
 :root[data-desktop][data-wafu] .toolbar-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
 :root[data-desktop] .toolbar-io { display: flex; gap: 8px; margin-left: auto; }
-:root[data-desktop] .option-risk-strip dl { grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }
+/* Cards in rows of up to four; the last row fills the width too. */
+:root[data-desktop] :is(.option-risk-strip dl, .cf-summary) { display: flex; flex-wrap: wrap; }
+:root[data-desktop] :is(.option-risk-strip dl > div, .cf-summary > article) { flex: 1 1 calc(25% - 8px); min-width: 150px; }
 :root[data-desktop] .option-risk-strip dd small { overflow: visible; white-space: normal; }
 /* The two lists use the width there is; a very narrow window folds a holding on to three lines, its figures with their names. */
 :root[data-desktop][data-wafu] :is(.visual-head, .visual-position-row) { min-width: 0; grid-template-columns: minmax(180px, 2.7fr) minmax(88px, 1fr) minmax(88px, 1fr) minmax(136px, 1.35fr) minmax(94px, 1fr) minmax(60px, .8fr); gap: 12px; }
-:root[data-desktop] .visual-positions { overflow-x: clip; }
+:root[data-desktop] .visual-positions { padding-inline: 20px; overflow-x: clip; }
+/* The state of a quote reads on from the lines above it, and a row is as high as its text. */
+:root[data-desktop][data-wafu] .position-data-status { padding: 1px 0 1px 3px; background: none; }
+:root[data-desktop][data-wafu] .visual-price-flow { min-height: 0; }
 @container desk (max-width: 760px) {
   :root[data-desktop][data-wafu] .visual-head { display: none; }
-  :root[data-desktop][data-wafu] .visual-position-row { grid-template: "asset asset asset" "value prices gain" "move move weight" / repeat(3, minmax(0, 1fr)); row-gap: 14px; padding-block: 16px; }
+  :root[data-desktop][data-wafu] .visual-position-row { grid-template-areas: "asset asset gain" "value prices move" "weight weight weight"; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; padding-block: 14px; }
   :root[data-desktop] .visual-asset { grid-area: asset; } :root[data-desktop] .visual-value { grid-area: value; } :root[data-desktop] .visual-price-flow { grid-area: prices; }
-  :root[data-desktop] .visual-market-move { grid-area: move; } :root[data-desktop] .visual-gain { grid-area: gain; text-align: left; } :root[data-desktop] .visual-weight { grid-area: weight; } :root[data-desktop] .visual-position-row > .wafu-vstrip { grid-column: 1 / -1; }
+  :root[data-desktop] .visual-market-move { grid-area: move; align-self: center; } :root[data-desktop] .visual-gain { grid-area: gain; padding-top: 5px; text-align: left; } :root[data-desktop] .visual-position-row > .wafu-vstrip { grid-column: 1 / -1; margin-top: 0; padding-left: 0; }
   :root[data-desktop][data-wafu] :is(.visual-value > span, .visual-price-flow > div:last-child span, .visual-weight span) { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 11px; }
+  :root[data-desktop][data-wafu] .visual-weight { grid-area: weight; flex-direction: row-reverse; align-items: center; gap: 12px; }
+  :root[data-desktop][data-wafu] .visual-weight > div { flex: none; display: flex; align-items: baseline; gap: 8px; } :root[data-desktop][data-wafu] .visual-weight > b { flex: 1; } :root[data-desktop][data-wafu] .visual-weight span { margin: 0; }
 }
 
 /* ---------- A stock's page: its blocks stand on the page's own panel, no box in a box ---------- */
@@ -194,19 +201,34 @@
 :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td :is(strong, span, small, i, button) { color: var(--wa-ink) !important; }
 /* Eleven columns in the width of the page: labels in S, close rows, 狀態 as a lamp, and the two actions as icons. */
 :root[data-desktop] .desk-list > table { min-width: 0; }
-:root[data-desktop] .desk-list th { padding: 9px 7px; font-size: 12px; letter-spacing: .02em; }
-:root[data-desktop] .desk-list td { padding: 9px 7px; font-size: 13px; }
+:root[data-desktop] .desk-list th { padding: 9px 6px; font-size: 12px; letter-spacing: .02em; }
+:root[data-desktop] .desk-list td { padding: 9px 6px; font-size: 13px; }
 :root[data-desktop] .desk-list :is(th, td):first-child { padding-left: 20px; }
 :root[data-desktop] .desk-list :is(th, td):last-child { padding-right: 14px; }
 :root[data-desktop] .desk-list .symbol-cell { gap: 9px; }
 :root[data-desktop][data-wafu] .desk-list .status { gap: 6px; padding: 0; background: none; box-shadow: none; border: 0; font-size: 12px; }
 :root[data-desktop][data-wafu] .desk-list .price-button { height: 26px; gap: 6px; padding: 0 8px; }
-:root[data-desktop] .desk-list .price-button .ic { width: 13px; height: 13px; opacity: .6; }
 :root[data-desktop] .desk-list .row-actions { gap: 2px; }
 :root[data-desktop][data-wafu] .desk-list .row-action-button { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; }
 :root[data-desktop][data-wafu] .desk-list .row-action-button:hover { color: var(--wa-ink); background: var(--desk-fill); }
 :root[data-desktop][data-wafu] .desk-list .row-action-button.delete:hover { color: var(--wa-down); }
 :root[data-desktop] .desk-list .row-action-button .ic { width: 17px; height: 17px; }
+/* When the columns no longer fit (components/desktop/DeskTradeList.tsx measures), a trade folds onto a few lines, every figure under its name; the names in the header stay, to sort by. */
+:root[data-desktop] .desk-list[data-fold] :is(table, thead, tbody) { display: block; }
+:root[data-desktop] .desk-list[data-fold] thead tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 20px; }
+:root[data-desktop][data-wafu] .desk-list[data-fold] th { padding: 0; background: none; border: 0; }
+:root[data-desktop] .desk-list[data-fold] thead tr { background: rgb(var(--wa-raise-rgb) / .05); border-bottom: 1px solid var(--wa-line); }
+:root[data-desktop] .desk-list[data-fold] th[data-col='actions'] { display: none; }
+:root[data-desktop] .desk-list[data-fold] tr[data-trade-id] { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(112px, 20%), 1fr)); gap: 10px 14px; padding: 12px 20px 14px; border-bottom: 1px solid var(--wa-line); }
+:root[data-desktop][data-wafu] .desk-list[data-fold] tr[data-trade-id] > td { min-width: 0; padding: 0; background: none !important; border: 0; box-shadow: none; }
+:root[data-desktop] .desk-list[data-fold] td[data-label]:not([data-col='ticker'], [data-col='actions'], [data-col='status'])::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--wa-muted); font-size: 11px; font-weight: 400; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='ticker'] { grid-column: 1 / -1; padding-right: 170px !important; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='actions'] { position: absolute; top: 14px; right: 16px; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='status'] { position: absolute; top: 20px; right: 92px; }
+:root[data-desktop] .desk-list[data-fold] tr[aria-selected='true'] { background: var(--wa-accent); }
+:root[data-desktop] .desk-list[data-fold] tr[aria-selected='true'] > td::before { color: inherit !important; }
+:root[data-desktop] .desk-list[data-fold]:not(:focus, :focus-within) tr[aria-selected='true'], :root[data-desk-blur] .desk-list[data-fold] tr[aria-selected='true'] { background: rgb(var(--wa-raise-rgb) / .16); }
+:root[data-desktop] .desk-list[data-fold]:has(th:nth-child(13)) tr[data-trade-id] { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 .desk-sort { padding: 0; color: inherit; font: inherit; letter-spacing: inherit; background: none; border: 0; white-space: nowrap; }
 .desk-sort:hover { color: var(--wa-ink); }
 .desk-sort i { display: inline-block; min-width: 1em; font-style: normal; text-align: center; }
@@ -303,7 +325,14 @@
 /* Rows that a phone swipes or squeezes go on to a second line in a narrow window. */
 :root[data-desktop] :is(.filter-row, .technical-card-heading) { flex-wrap: wrap; row-gap: 8px; }
 :root[data-desktop] .technical-card-heading h3 { white-space: nowrap; }
-:root[data-desktop] .cf-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+:root[data-desktop] .roc-breakdown-modal table.roc-breakdown-table { min-width: 0; }
+/* The preview of an import has sixteen columns: the window is as wide as it can be, and they stand closer. */
+:root[data-desktop] .import-modal { width: min(1320px, 100%); }
+:root[data-desktop] .import-modal table.import-preview-table { min-width: 0; }
+:root[data-desktop] .import-preview-table :is(th, td) { padding: 8px 6px; }
+:root[data-desktop] .import-preview-table td.import-messages { min-width: 190px; }
+@media (max-width: 1300px) { :root[data-desktop] .import-preview-table :is(th, td) { white-space: normal; } :root[data-desktop] .import-preview-table td.import-messages { min-width: 120px; } }
+:root[data-desktop] .roc-breakdown-table :is(th, td) { padding-inline: 10px; }
 :root[data-desktop][data-wafu] .wafu-research { padding: 18px 20px 20px; background: var(--wa-panel); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); }
 :root[data-desktop][data-wafu] .wafu-research-body > .technical-panel { margin: 0; }
 

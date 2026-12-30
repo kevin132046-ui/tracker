@@ -447,7 +447,7 @@ function retranslate(current: string, record: { source: string; written: string 
   return { source, next };
 }
 
-const translatedAttributes = ['placeholder', 'aria-label', 'title'] as const;
+const translatedAttributes = ['placeholder', 'aria-label', 'title', 'data-label'] as const;
 
 function translateText(node: Text, language: Language) {
   const current = node.nodeValue ?? '';

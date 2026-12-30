@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
-import { FormEvent, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { FormEvent, Suspense, cloneElement, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { BrokerWorkspace } from '@/lib/broker-workspace';
 import {
@@ -390,11 +390,13 @@ const monthsBefore = (dateString: string, months: number) => {
   date.setUTCDate(Math.min(originalDay, lastDay));
   return date.toISOString().slice(0, 10);
 };
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-const yenMoney = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+// One minus sign (−) everywhere: Intl writes a hyphen, which is shorter than the + beside it.
+const figures = (locale: string, options: Intl.NumberFormatOptions) => { const intl = new Intl.NumberFormat(locale, options); return { format: (value: number) => intl.format(value).replace('-', '−') }; };
+const money = figures('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+const yenMoney = figures('ja-JP', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const quantityNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
-const percent = new Intl.NumberFormat('zh-TW', { style: 'percent', maximumFractionDigits: 1 });
-const precisePercent = new Intl.NumberFormat('zh-TW', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percent = figures('zh-TW', { style: 'percent', maximumFractionDigits: 1 });
+const precisePercent = figures('zh-TW', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Rounded first, so a tiny loss shows 0.00% rather than −0.00%.
 const signedPrecisePercent = (value: number) => { const rounded = Math.round(value * 10000) / 10000 || 0; return `${rounded > 0 ? '+' : ''}${precisePercent.format(rounded)}`; };
 // 收益分析 labels: 36 months span three years, so month labels carry the year (2025/9).
@@ -4170,15 +4172,15 @@ export default function Home() {
             })}
           </div> : (() => { const table =
             <table className={customTradeColumns ? 'trade-table-custom' : undefined}>
-              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true">{deskSort?.column === column.id ? (deskSort.up ? '▴' : '▾') : ''}</i></button> : column.label}</th>)}</tr></thead>
+              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} data-col={desktop ? column.id : undefined} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true">{deskSort?.column === column.id ? (deskSort.up ? '▴' : '▾') : ''}</i></button> : column.label}</th>)}</tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">正在載入你的交易紀錄…</td></tr>}
                 {!loading && !filteredTrades.length && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">沒有符合目前篩選條件的交易。</td></tr>}
-                <ProgressiveRows items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => renderTradeCell(column.id, item))}</tr>} />
+                <ProgressiveRows items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => desktop ? cloneElement<Record<string, unknown>>(renderTradeCell(column.id, item), { 'data-col': column.id, 'data-label': column.label }) : renderTradeCell(column.id, item))}</tr>} />
               </tbody>
             </table>;
             return desktop
-              ? <DeskTradeList order={deskRows.map((item) => item.trade.id)} onEdit={editFromList} onLook={setLookId} onDelete={deleteFromList} onCopy={copySymbols} onMenu={openTradeMenu} onCount={setDeskSelected}>{table}</DeskTradeList>
+              ? <DeskTradeList order={deskRows.map((item) => item.trade.id)} columns={visibleTradeColumns.map((column) => column.id).join()} onEdit={editFromList} onLook={setLookId} onDelete={deleteFromList} onCopy={copySymbols} onMenu={openTradeMenu} onCount={setDeskSelected}>{table}</DeskTradeList>
               : <div className="table-wrap">{table}</div>;
           })()}
         </section>

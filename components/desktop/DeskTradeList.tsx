@@ -11,8 +11,10 @@ import { pickRow } from '@/lib/desk-nav';
  * The selection is painted straight onto the rows (tr[data-trade-id]), so moving through a long list
  * does not re-render the whole page.
  */
-export default function DeskTradeList({ order, onEdit, onLook, onDelete, onCopy, onMenu, onCount, children }: {
+export default function DeskTradeList({ order, columns, onEdit, onLook, onDelete, onCopy, onMenu, onCount, children }: {
   order: number[];
+  /** The columns on show, as one string: the width they need is measured again when it changes. */
+  columns: string;
   onEdit: (id: number) => void;
   onLook: (id: number) => void;
   onDelete: (ids: number[]) => void;
@@ -50,6 +52,30 @@ export default function DeskTradeList({ order, onEdit, onLook, onDelete, onCopy,
     return () => observer.disconnect();
   }, [paint]);
   useEffect(() => () => onCount(0), [onCount]);
+  // Columns that do not fit fold onto lines (data-fold, app/desktop.css) instead of scrolling sideways.
+  useLayoutEffect(() => {
+    const list = root.current;
+    const table = list?.querySelector('table');
+    if (!list || !table) return;
+    let need = 0;
+    const fit = () => {
+      const room = list.clientWidth;
+      if (!room) return;
+      if (list.dataset.fold !== undefined) {
+        if (room < need) return;
+        delete list.dataset.fold;
+      }
+      if (table.offsetWidth > room) {
+        need = table.offsetWidth;
+        list.dataset.fold = '';
+      }
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(list);
+    watch.observe(table);
+    return () => { watch.disconnect(); delete list.dataset.fold; };
+  }, [columns]);
 
   const select = (next: ListPick) => { pick.current = next; paint(); onCount(next.selected.size); };
   const chosen = () => order.filter((id) => pick.current.selected.has(id));

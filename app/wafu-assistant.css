@@ -27,8 +27,8 @@ p.wafu-assistant-msg { white-space: pre-wrap; }
 .wafu-assistant-msg.is-thinking i:nth-child(2) { animation-delay: .15s; }
 .wafu-assistant-msg.is-thinking i:nth-child(3) { animation-delay: .3s; }
 @keyframes wafu-think { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.wafu-assistant-presets { display: flex; gap: 6px; padding: 8px 14px 0; overflow-x: auto; scrollbar-width: none; }
-.wafu-assistant-presets button { flex: none; max-width: 260px; padding: 6px 10px; font-size: 12px; color: var(--wa-ink-2); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgb(var(--wa-raise-rgb) / .04); border: 1px solid var(--wa-line-2); border-radius: 999px; cursor: pointer; }
+.wafu-assistant-presets { display: flex; flex-wrap: wrap; gap: 6px; max-height: 40%; padding: 8px 14px 0; overflow-y: auto; scrollbar-width: none; }
+.wafu-assistant-presets button { flex: none; max-width: 100%; padding: 6px 10px; font-size: 12px; color: var(--wa-ink-2); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgb(var(--wa-raise-rgb) / .04); border: 1px solid var(--wa-line-2); border-radius: 999px; cursor: pointer; }
 .wafu-assistant-presets button:hover:not(:disabled) { color: var(--wa-accent); border-color: var(--wa-accent); }
 .wafu-assistant-presets button:disabled { opacity: .45; cursor: default; }
 .wafu-assistant-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 14px 6px; }

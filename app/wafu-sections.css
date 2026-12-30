@@ -437,8 +437,8 @@
 .wafu-gains-tabs { display: flex; gap: 4px; margin-bottom: 10px; overflow-x: auto; border-bottom: 1px solid var(--wa-line); scrollbar-width: none; }
 .wafu-gains-tabs button { padding: 9px 12px; color: var(--wa-muted); background: none; border: 0; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .wafu-gains-tabs button.on { color: var(--wa-ink); border-bottom-color: var(--wa-accent); }
-.wafu-gains-wrap { overflow-x: auto; background: rgb(0 0 0 / .12); border: 1px solid var(--wa-line); border-radius: 10px; }
-.wafu-gains-table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.wafu-gains-wrap { container-type: inline-size; overflow-x: auto; background: rgb(0 0 0 / .12); border: 1px solid var(--wa-line); border-radius: 10px; }
+.wafu-gains-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .wafu-gains-table th { padding: 11px 14px; color: var(--wa-ink-2, var(--wa-ink)); border-bottom: 1px solid var(--wa-line); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; }
 .wafu-gains-table td { padding: 11px 14px; color: var(--wa-ink); border-bottom: 1px solid rgb(255 255 255 / .05); font-size: 13px; text-align: right; white-space: nowrap; }
 .wafu-gains-table th:first-child, .wafu-gains-table td:first-child { text-align: left; }
@@ -460,9 +460,9 @@
 .wafu-gains-note { margin: 10px 2px 0; color: var(--wa-muted); font-size: 11px; line-height: 1.6; }
 .wafu-gains-note b { color: var(--wa-ink-2, var(--wa-ink)); font-weight: 600; }
 .wafu-gains-table td small.wafu-gains-sub { display: none; }
-@media (max-width: 720px) {
-  .wafu-gains { padding: 0 17px 18px; }
-  .wafu-gains-table { min-width: 0; font-size: 12px; }
+@media (max-width: 720px) { .wafu-gains { padding: 0 17px 18px; } }
+@media screen { @container (max-width: 680px) {
+  .wafu-gains-table { font-size: 12px; }
   .wafu-gains-table th, .wafu-gains-table td { padding: 9px 10px; font-size: 12px; }
   /* 銷售所得 / 調整成本 / WS move under the name. */
   .wafu-gains-table th:nth-child(n+2):nth-child(-n+4), .wafu-gains-table td:nth-child(n+2):nth-child(-n+4) { display: none; }
@@ -475,7 +475,7 @@
   .wafu-gains-lot td small.wafu-gains-sub, .wafu-gains-total td small.wafu-gains-sub { margin-left: 0; }
   .wafu-gains-ticker td:first-child { padding-left: 22px; }
   .wafu-gains-lot td:first-child { padding-left: 34px; }
-}
+} }
 
 /* 列印: only the 益損 report (everything else is taken out of the layout), dark ink on paper. */
 @media print {
@@ -584,7 +584,7 @@
 .cf-table td:nth-child(3), .cf-table th:nth-child(3) { text-align: right !important; font-variant-numeric: tabular-nums; }
 .cf-table td.positive { color: var(--wa-up); }
 .cf-table td.negative { color: var(--wa-down); }
-.cf-note-cell { max-width: 320px; overflow: hidden; color: var(--wa-ink-2, var(--wa-ink)) !important; text-overflow: ellipsis; white-space: nowrap; }
+.cf-note-cell { overflow: hidden; color: var(--wa-ink-2, var(--wa-ink)) !important; text-overflow: ellipsis; white-space: nowrap; }
 .cf-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; }
 .cf-tag.deposit { color: var(--wa-up); background: var(--wa-up-soft); }
 .cf-tag.withdrawal { color: var(--wa-down); background: var(--wa-down-soft); }
@@ -600,14 +600,18 @@
   .cf-return { grid-column: 1 / -1; }
   .cf-date input, .cf-amount input { width: 100%; }
   .cf-date, .cf-amount { flex: 1 1 130px; }
-  /* Type and amount stay; currency and note give way (the 益損 table's phone rules hide columns 2–4). */
-  .wafu-gains-table.cf-table th:nth-child(n+2):nth-child(-n+3), .wafu-gains-table.cf-table td:nth-child(n+2):nth-child(-n+3) { display: table-cell; }
-  .wafu-gains-table.cf-table th:nth-child(4), .wafu-gains-table.cf-table td:nth-child(4), .wafu-gains-table.cf-table th:nth-child(5), .wafu-gains-table.cf-table td:nth-child(5) { display: none; }
-  .wafu-gains-table.cf-table { min-width: 0; }
-  .wafu-gains-table.cf-table td:first-child { width: auto; white-space: nowrap; }
   .cf-summary strong { font-size: clamp(15px, 4.3vw, 19px); white-space: nowrap; overflow-wrap: normal; }
   .cf-actions button { margin-left: 4px; padding: 4px 8px; }
 }
+/* The 益損 table's narrow form hides columns 2–4 and gives the rest to the first. Here the note has what is left;
+   only a phone does without it, and without the currency. */
+.cf-table .cf-note-cell { width: 100%; min-width: 90px; max-width: 0; }
+@media screen { @container (max-width: 680px) {
+  .wafu-gains-table.cf-table :is(th, td):not(.cf-note-cell) { display: table-cell; width: auto; padding-left: 10px; white-space: nowrap; }
+} }
+@media screen { @container (max-width: 560px) {
+  .wafu-gains-table.cf-table :is(th, td):is(:nth-child(4), :nth-child(5)):not([colspan]) { display: none; }
+} }
 /* 六項指標: six figure cards over the 淨值曲線／回撤／逐月 views */
 .wafu-six-panel { margin-bottom: 14px; container-type: inline-size; }
 .wafu-six-panel.is-pending .wafu-six-grid, .wafu-six-panel.is-pending .wafu-six-chart { opacity: .6; transition: opacity .2s; }

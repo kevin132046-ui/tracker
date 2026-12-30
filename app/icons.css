@@ -4,6 +4,8 @@
  * the page around it does not have.
  */
 .ic { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Beside a word in a button the icon is the size of the word. */
+.toolbar-io-button .ic { width: 16px; height: 16px; margin-left: -2px; } .price-button .ic { width: 13px; height: 13px; opacity: .6; }
 .ic-dot { fill: var(--ic-dot); stroke: none; }
 .ic-ink { fill: currentColor; stroke: none; }
 .ic-line { stroke: var(--ic-dot); }

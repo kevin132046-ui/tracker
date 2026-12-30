@@ -1,0 +1,55 @@
+# Temporary: how the window looks and behaves on Windows 10's generation (Server 2022) and macOS 15.
+name: Lab
+
+on:
+  push:
+    branches: ['claude/inspiring-cray-1ugnc1']
+    paths: ['desktop/zz-lab*', '.github/workflows/zz-lab.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y pnpm@10 install --frozen-lockfile
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: dist/
+          retention-days: 1
+
+  look:
+    needs: site
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-dist
+          path: dist/
+      - run: npm ci
+      - name: Bigger screen
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./zz-lab.ps1 size 1920 1080
+      - name: Look
+        run: npx electron zz-lab.mjs
+        timeout-minutes: 6

@@ -417,6 +417,13 @@ function pairsFor(from: Language, to: Language) {
   return pairs;
 }
 
+/** Everything the interface can say in the language it shows now: the characters its fonts must have ready. */
+export function interfaceText() {
+  const saved = window.localStorage.getItem(storageKey);
+  const shown = column[isLanguage(saved) ? saved : 'zh-TW'];
+  return translations.map((entry) => entry[shown] ?? '').join('');
+}
+
 const skipElement = (element: Element | null) => !element || Boolean(element.closest('[data-i18n-skip],script,style,textarea,[contenteditable="true"]'));
 
 function translateValue(value: string, pairs: ReadonlyArray<readonly [string, string]>) {

@@ -39,4 +39,4 @@ export function revealSection(id: string, behavior: ScrollBehavior = 'auto') {
 }
 
 /** ⌘ on a Mac, Ctrl elsewhere, for the shortcuts printed in menus. */
-export const shortcut = (key: string) => window.optionflowDesktop?.platform === 'darwin' ? `⌘${key}` : `Ctrl+${key}`;
+export const shortcut = (key: string) => window.optionflowDesktop?.platform === 'darwin' ? `⌘${key}`.replace('⌘Alt+', '⌥⌘') : `Ctrl+${key}`;

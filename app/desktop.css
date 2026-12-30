@@ -55,6 +55,10 @@
 .desk-lights button:active::before { filter: brightness(.8); }
 :root[data-desk-blur] .desk-lights:not(:hover) button { --light: #6b6e76; }
 
+/* ---------- Round corners on Windows 10: desktop/round.mjs cuts them and draws the outer side of the edge ---------- */
+:root[data-desk-round] { --desk-edge: color-mix(in srgb, rgb(var(--wa-line-2-rgb)) 30%, var(--wa-bg)); }
+:root[data-desk-round]::after { content: ''; position: fixed; z-index: 2147483647; inset: 0; border: calc(1px / var(--desk-zoom, 1)) solid var(--desk-edge); border-radius: calc(10px / var(--desk-zoom, 1)); box-shadow: 0 0 0 10px var(--desk-edge); pointer-events: none; }
+
 /* ---------- Sidebar ---------- */
 .desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 256px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: var(--wa-panel-solid); border-right: 1px solid var(--wa-line); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 :root[data-desk-sidebar='off'] .desk-sidebar { translate: -100% 0; visibility: hidden; transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; }
@@ -179,8 +183,9 @@
 :root[data-desktop][data-wafu] .settings-tabs button.on::after { display: none; }
 :root[data-desktop] .settings-body { grid-area: 2 / 2; align-content: start; overflow: auto; padding: 6px 22px 26px; }
 :root[data-desktop] .settings-body > * { animation: none; }
-/* One face and one set of sizes on every tab: 16 titles and amounts, 13 text and controls, 12 notes and labels. */
-:root[data-desktop][data-wafu] .settings-panel :is(.settings-tabs button, h2, input, select, textarea) { font-family: var(--wa-f-body); }
+/* One face and one set of sizes on every tab: 16 titles and amounts, 13 text and controls, 12 notes and labels.
+ * Only the characters drawn as icons keep the display face. */
+:root[data-desktop][data-wafu] .settings-panel :not(.settings-feature-icon, .wafu-swatch) { font-family: var(--wa-f-body); }
 :root[data-desktop] .settings-body * { font-size: 13px !important; }
 :root[data-desktop] .settings-body :is(h3, .settings-data-stamp dd, .dividend-cash-preview strong) { font-size: 16px !important; }
 :root[data-desktop] .settings-body :is(small, .settings-feature-heading p, .settings-feature-status, .settings-feature-actions > span, .settings-data-stamp dt, .ai-key-badge, .wafu-intro-note, .ai-settings-status, .ai-free-tier-note, .earnings-ai-hint, .dividend-settings-error, .settings-disclaimer, .settings-disclaimer *) { font-size: 12px !important; }
@@ -197,7 +202,7 @@
 /* ---------- Where the site's own styles need a stronger word ---------- */
 :root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-on-accent) !important; }
 :root[data-desktop][data-wafu][data-desk-blur] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-ink) !important; }
-:root[data-desktop] .desk-status .market-pill.market-pill { width: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
+:root[data-desktop] .desk-status .market-pill.market-pill { display: inline-flex; width: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
 :root[data-desktop][data-wafu] .desk-list tr[aria-selected='true'] > td :is(.price-button, .symbol-cell-button, .symbol-cell-button *, [class*='seal'], [class*='seal'] *) { color: inherit !important; background: none; border-color: currentColor; box-shadow: none; }
 :root[data-desktop][data-wafu] .delete-confirm { background: var(--wa-panel-solid); }
 :root[data-desktop] .delete-confirm > p { margin-bottom: 22px; }

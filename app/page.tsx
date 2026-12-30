@@ -52,7 +52,7 @@ import type { Tone, ToneSetting } from '@/lib/wafu/tone';
 import { applyTone, loadToneSetting, resolveTone, saveToneSetting, toneChoices } from '@/lib/wafu/tone';
 import EditableHeroTitle from '@/components/EditableHeroTitle';
 import { freeQuotaLine, freeQuotaOpen, lookupQuota } from '@/components/FreeQuota';
-import LanguageSwitcher from '@/components/LanguageSwitcher';
+import LanguageSwitcher, { interfaceText } from '@/components/LanguageSwitcher';
 import CrestMark from '@/components/wafu/CrestMark';
 // The opening's controller (its markup ships with the layout: StaticOpening).
 import WafuOpening from '@/components/wafu/opening/Opening';
@@ -63,6 +63,7 @@ import { ActiveSection, setActiveSection } from '@/components/wafu/ActiveSection
 import SearchInput from '@/components/wafu/SearchInput';
 import DeskChrome from '@/components/desktop/DeskChrome';
 import DeskTradeList from '@/components/desktop/DeskTradeList';
+import { preloadFonts } from '@/components/desktop/preload-fonts';
 import { dragSettings, placeSettings } from '@/components/desktop/settings-drag';
 import QuickLook from '@/components/desktop/QuickLook';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
@@ -2383,6 +2384,13 @@ export default function Home() {
     }, 1_500);
     return () => window.clearTimeout(preloadTimer);
   }, [brokerHubEnabled, desktop]);
+
+  // Desktop app: the same for the fonts, once the trades are in the page; each theme has its own.
+  useEffect(() => {
+    if (!desktop || loading) return;
+    const fontTimer = window.setTimeout(() => void preloadFonts(interfaceText()), 1_000);
+    return () => window.clearTimeout(fontTimer);
+  }, [desktop, loading, wafuTheme]);
 
   useEffect(() => {
     const cached = benchmarkCacheRef.current.get(rangeMode);

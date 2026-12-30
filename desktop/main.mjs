@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { roundCorners, squareWindows } from './round.mjs';
 import { defaultPort, keyHeader, seedDefaultBackground, startServer } from './server.mjs';
 import { tileBounds } from './tiles.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const mac = process.platform === 'darwin';
 const require = createRequire(import.meta.url);
 const smokeArg = process.argv.find((arg) => arg.startsWith('--smoke-test'));
 const smokeTest = smokeArg !== undefined;
@@ -49,49 +51,72 @@ let window = null;
 const about = () => dialog.showMessageBox(window, { type: 'info', title: 'OptionFlow', message: `OptionFlow 桌面版 ${app.getVersion()}`, detail: `資料存在：\n${dataDir}\n\n程式碼以 MIT License 釋出。` });
 const openProject = () => shell.openExternal('https://github.com/kevin132046-ui/tracker');
 
-// The window has no menu bar; the page's 「⋯」 menu shows the commands. This menu keeps the system
-// shortcuts working (editing, zoom, full screen, close) even if the page itself fails to load.
+// On Windows and Linux the window has no menu bar; the page's 「⋯」 menu shows the commands. This menu keeps
+// the system shortcuts working (editing, zoom, full screen, close) even if the page itself fails to load.
+// On a Mac it is the menu bar at the top of the screen, with the words macOS uses.
 function buildMenu() {
+  const line = { type: 'separator' };
+  // The page's own commands (DeskChrome.tsx): the same as pressing their keys, so a sheet still blocks them.
+  const page = (label, key, ...more) => ({
+    label,
+    accelerator: ['Cmd', ...more, key].join('+'),
+    click: () => window?.webContents.sendInputEvent({ type: 'keyDown', keyCode: key, modifiers: ['cmd', ...more] }),
+  });
   const template = [
+    ...(mac ? [{
+      label: 'OptionFlow',
+      submenu: [
+        { label: '關於 OptionFlow', click: about }, line,
+        page('設定…', ','), line,
+        { label: '服務', role: 'services' }, line,
+        { label: '隱藏 OptionFlow', role: 'hide' },
+        { label: '隱藏其他', role: 'hideOthers' },
+        { label: '全部顯示', role: 'unhide' }, line,
+        { label: '結束 OptionFlow', role: 'quit' },
+      ],
+    }] : []),
     {
       label: '檔案',
       submenu: [
+        ...(mac ? [page('新增交易…', 'N'), page('匯入…', 'O'), page('匯出 CSV', 'E'), line] : []),
         { label: '開啟資料資料夾', click: () => shell.openPath(dataDir) },
-        { label: '開啟記錄檔資料夾', click: () => shell.openPath(logDir) },
-        { type: 'separator' },
+        { label: '開啟記錄檔資料夾', click: () => shell.openPath(logDir) }, line,
         { label: '關閉視窗', role: 'close' },
-        { label: '結束', role: 'quit' },
+        ...(mac ? [] : [{ label: '結束', role: 'quit' }]),
       ],
     },
     {
       label: '編輯',
       submenu: [
         { label: '還原', role: 'undo' },
-        { label: '重做', role: 'redo' },
-        { type: 'separator' },
+        { label: '重做', role: 'redo' }, line,
         { label: '剪下', role: 'cut' },
         { label: '拷貝', role: 'copy' },
         { label: '貼上', role: 'paste' },
         { label: '全選', role: 'selectAll' },
+        ...(mac ? [line, page('搜尋', 'F')] : []),
       ],
     },
     {
-      label: '檢視',
+      label: mac ? '顯示方式' : '檢視',
       submenu: [
+        ...(mac ? [page('更新報價', 'R'), page('上一頁', '['), page('下一頁', ']'), page('顯示或隱藏側邊欄', 'S', 'alt'), line] : []),
         { label: '重新載入', role: 'reload', accelerator: 'CmdOrCtrl+Shift+R' },
         { label: '實際大小', role: 'resetZoom' },
         { label: '放大', role: 'zoomIn' },
-        { label: '縮小', role: 'zoomOut' },
-        { type: 'separator' },
+        { label: '縮小', role: 'zoomOut' }, line,
         { label: '全螢幕', role: 'togglefullscreen' },
         { label: '開發者工具', role: 'toggleDevTools' },
       ],
     },
+    // macOS adds its own tiling commands to this one.
+    ...(mac ? [{ label: '視窗', role: 'window', submenu: [{ label: '縮到最小', role: 'minimize' }, { label: '縮放', role: 'zoom' }, line, { label: '將所有視窗移至最前', role: 'front' }] }] : []),
     {
       label: '說明',
+      ...(mac ? { role: 'help' } : {}),
       submenu: [
         { label: 'GitHub 專案頁', click: openProject },
-        { label: `關於 OptionFlow ${app.getVersion()}`, click: about },
+        ...(mac ? [] : [{ label: `關於 OptionFlow ${app.getVersion()}`, click: about }]),
       ],
     },
   ];
@@ -108,7 +133,9 @@ function tile(zone) {
   if (!untiled) untiled = window.getNormalBounds();
   if (window.isFullScreen()) window.setFullScreen(false);
   if (window.isMaximized()) window.unmaximize();
-  window.setBounds(bounds);
+  // On Windows a window reaches a little further than the page in it: room to grab its edges, which nobody sees.
+  const outer = window.getBounds(), page = window.getContentBounds();
+  window.setBounds({ x: bounds.x - page.x + outer.x, y: bounds.y - page.y + outer.y, width: bounds.width + outer.width - page.width, height: bounds.height + outer.height - page.height });
 }
 
 function untile() {
@@ -207,7 +234,8 @@ function createWindow(url) {
     icon: path.join(here, 'resources', 'icon.png'),
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
-  if (process.platform === 'darwin') window.setWindowButtonVisibility(false);
+  if (mac) window.setWindowButtonVisibility(false);
+  if (squareWindows) roundCorners(window);
   if (readSettings().maximized) window.maximize();
   keepLinksOutside(window.webContents, url);
   editMenuOnText(window.webContents);
@@ -263,10 +291,11 @@ async function runSmokeTest(win) {
     const result = await win.webContents.executeJavaScript(`(async () => {
       const trades = await fetch('/api/trades').then((r) => r.json());
       const background = await fetch('/api/background').then((r) => r.json());
-      return { title: document.title, trades: Array.isArray(trades.trades) ? trades.trades.length : -1, background: background.exists === true, desktop: document.documentElement.dataset.desktop === '1' };
+      const root = document.documentElement;
+      return { title: document.title, trades: Array.isArray(trades.trades) ? trades.trades.length : -1, background: background.exists === true, desktop: root.dataset.desktop === '1', round: root.hasAttribute('data-desk-round') };
     })()`);
     console.log(`SMOKE ${JSON.stringify(result)}`);
-    if (!/OptionFlow/.test(result.title) || result.trades < 1 || !result.background || !result.desktop) throw new Error(JSON.stringify(result));
+    if (!/OptionFlow/.test(result.title) || result.trades < 1 || !result.background || !result.desktop || result.round !== squareWindows) throw new Error(JSON.stringify(result));
     if (smokeShot) {
       await new Promise((resolve) => setTimeout(resolve, 12_000));
       const buttons = await win.webContents.executeJavaScript("document.querySelectorAll('.desk-lights button').length");

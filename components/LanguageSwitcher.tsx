@@ -225,7 +225,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['關閉後改回頁面上方的選單列；電腦版不受影響。', 'オフにすると上部のメニューバーに戻ります。PC 版には影響しません。', 'Off: the menu strip at the top returns. The desktop page is unaffected.'],
   ['iPhone／iPad：用 Safari 開啟 → 分享 → 加入主畫面。Android：Chrome 選單 → 安裝應用程式（或加到主畫面）。安裝後全螢幕開啟，資料與網頁版相同。', 'iPhone／iPad：Safari で開く → 共有 → ホーム画面に追加。Android：Chrome のメニュー → アプリをインストール（またはホーム画面に追加）。インストール後は全画面で開き、データは Web 版と同じです。', 'iPhone/iPad: open in Safari → Share → Add to Home Screen. Android: Chrome menu → Install app (or Add to Home screen). It then opens full screen with the same data as the website.'],
   ['安裝成手機 App', 'スマホアプリとしてインストール', 'Install as a phone app'], ['安裝 App', 'アプリをインストール', 'Install app'],
-  ['手機底部選單', 'スマホ下部メニュー', 'Phone bottom menu'], ['換背景圖片', '背景画像を変更', 'Change backdrop'], ['背景圖片', '背景画像', 'Backdrop picture'], ['主選單', 'メインメニュー', 'Main menu'], ['更多', 'その他', 'More'],
+  ['手機底部選單', 'スマホ下部メニュー', 'Phone bottom menu'], ['換背景圖片', '背景画像を変更', 'Change backdrop'], ['換圖片', '画像を変更', 'Change picture'], ['背景圖片', '背景画像', 'Backdrop picture'], ['主選單', 'メインメニュー', 'Main menu'], ['更多', 'その他', 'More'],
   ['處理中…', '処理中…', 'Working…'], ['已上傳。', 'アップロードしました。', 'Uploaded.'], ['已移除。', '削除しました。', 'Removed.'], ['上傳失敗。', 'アップロードに失敗しました。', 'Upload failed.'], ['移除失敗。', '削除に失敗しました。', 'Remove failed.'],
   ['更換', '変更', 'Replace'], ['上傳', 'アップロード', 'Upload'], ['移除', '削除', 'Remove'],
   ['瀏覽器擋下自動播放，請再按一次播放。', 'ブラウザが自動再生を止めました。もう一度再生を押してください。', 'The browser blocked autoplay; press play again.'], ['音檔讀取失敗。', '音源を読み込めませんでした。', 'Could not load the track.'],

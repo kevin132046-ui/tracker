@@ -172,7 +172,7 @@
 :root[data-wafu] .settings-panel { background: var(--wa-panel-solid); border-color: var(--wa-line-2); }
 :root[data-wafu] .settings-feature-card { background: rgb(255 255 255 / .025); border-color: var(--wa-line); border-radius: var(--wa-r-lg); box-shadow: none; }
 :root[data-wafu] .settings-feature-card.is-enabled { border-color: rgb(var(--wa-accent-rgb) / .35); }
-:root[data-wafu] .settings-feature-icon { color: var(--wa-on-accent); background: var(--wa-accent); border-radius: var(--wa-r); box-shadow: none; font-family: var(--wa-f-display); }
+:root[data-wafu] .settings-feature-icon { border-radius: var(--wa-r); }
 :root[data-wafu] input, :root[data-wafu] select, :root[data-wafu] textarea { color-scheme: dark; }
 /* The browser draws a select's option list on an opaque surface of its own. A translucent select background
    (--wa-raise) shows through to white there, which left the light ink unreadable. Options get the tone's solid
@@ -185,11 +185,7 @@
 .wafu-theme-option b, .wafu-theme-option small { display: block; }
 .wafu-theme-option b { font-size: 13.5px; }
 .wafu-theme-option small { margin-top: 2px; font-size: 11px; }
-.wafu-swatch { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 8px; font-family: 'Shippori Mincho B1', 'Noto Serif TC', serif; font-size: 16px; font-weight: 700; }
-.wafu-swatch.is-kikyo { color: #9dbcf0; background: #0c0d11; border: 1px solid rgb(157 188 240 / .4); border-radius: 2px; }
-.wafu-swatch.is-shigure { color: #62d4d2; background: #07141a; border: 1px solid rgb(98 212 210 / .4); border-radius: 50%; }
-.wafu-swatch.is-random { color: #ece8df; background: linear-gradient(135deg, #0c0d11 50%, #07141a 50%); border: 1px solid #c9d3e2; }
-.settings-feature-icon.wafu { background: linear-gradient(145deg, #4a5a86, #262d45); box-shadow: 0 8px 18px rgba(38,45,69,.2); font-family: 'Shippori Mincho B1', 'Noto Serif TC', serif; font-size: 20px; }
+.wafu-swatch { width: 44px; height: 38px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
 :root[data-wafu] .wafu-theme-option { color: var(--wa-ink); background: rgb(255 255 255 / .03); border-color: var(--wa-line); border-radius: var(--wa-r); }
 :root[data-wafu] .wafu-theme-option:hover { border-color: var(--wa-line-2); }
 :root[data-wafu] .wafu-theme-option.active { background: var(--wa-accent-soft); border-color: var(--wa-accent); }

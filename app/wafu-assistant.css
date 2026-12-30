@@ -8,8 +8,6 @@
 }
 @keyframes wafu-assistant-in { from { transform: translateX(24px); opacity: 0; } }
 .wafu-assistant > header { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; border-bottom: 1px solid var(--wa-line); }
-.wafu-assistant-halo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; }
-.wafu-assistant-halo .halo-ico { filter: drop-shadow(0 0 4px rgb(var(--wa-accent-rgb) / .55)); }
 .wafu-assistant > header > div { flex: 1; min-width: 0; }
 .wafu-assistant h2 { margin: 0; font-family: var(--wa-f-display); font-size: 16px; }
 .wafu-assistant > header small { color: var(--wa-muted); font-size: 11.5px; }

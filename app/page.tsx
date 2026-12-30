@@ -54,7 +54,8 @@ import { applyTone, loadToneSetting, resolveTone, saveToneSetting, toneChoices }
 import EditableHeroTitle from '@/components/EditableHeroTitle';
 import { freeQuotaLine, freeQuotaOpen, lookupQuota } from '@/components/FreeQuota';
 import LanguageSwitcher, { interfaceText } from '@/components/LanguageSwitcher';
-import CrestMark from '@/components/wafu/CrestMark';
+import Emblem from '@/components/wafu/Emblem';
+import Icon from '@/components/Icon';
 // The opening's controller (its markup ships with the layout: StaticOpening).
 import WafuOpening from '@/components/wafu/opening/Opening';
 import NavIcon from '@/components/wafu/NavIcon';
@@ -3810,18 +3811,18 @@ export default function Home() {
         const cell = dividendSource ? <span className="symbol-cell dividend-source-cell"><TickerSeal ticker={dividendSource} kind="cash" corner="息" /><span><strong>{dividendSource}</strong><small>{companyNames[dividendSource] ?? (isJapaneseTicker(dividendSource) ? '日本股票' : '股息發放公司')}</small></span></span> : isCashTrade(trade) ? <span className="symbol-cell"><TickerSeal ticker={trade.ticker || 'USD'} kind="cash" /><strong>{trade.ticker || 'USD'}</strong></span> : <button type="button" className="symbol-cell symbol-cell-button" onClick={() => trade.ticker && openTickerDetails(trade.ticker)}><TickerSeal ticker={trade.ticker || 'OTHER'} kind={trade.type === 'SDI' ? 'stock' : 'option'} corner={trade.type === 'SDI' ? (isJapaneseTicker(trade.ticker) ? 'JP' : 'US') : (optionRightOf(trade) === 'put' ? 'P' : optionRightOf(trade) === 'call' ? 'C' : undefined)} /><strong>{trade.ticker || '—'}</strong></button>;
         // Desktop app: a click selects the row, so the chart has a button of its own.
         const chartOf = dividendSource || (isCashTrade(trade) ? null : trade.ticker);
-        return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M5 2.5v2M5 11v3M12 3.500v2.500M12 11.500v2" /><rect x="3" y="4.5" width="4" height="6.500" rx=".8" /><rect x="10" y="6" width="4" height="5.500" rx=".8" /></svg></button></span> : cell}</td>;
+        return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><Icon name="market" /></button></span> : cell}</td>;
       }
       case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : trade.type}</span></td>;
       case 'dates': return <td key={columnId} className={customTradeColumns ? 'trade-dates-cell' : undefined}><strong>{dateLabel(trade.openDate)}</strong><span className="subtle">Exp {dateLabel(trade.expiryDate)}</span></td>;
       case 'strike': return <td key={columnId}>{trade.strike || '—'}</td>;
       case 'quantity': return <td key={columnId}>{isCashTrade(trade) ? nativeMoney(trade.ticker, trade.quantity) : trade.quantity}</td>;
       case 'entry': return <td key={columnId}>{isCashTrade(trade) ? '—' : nativeMoney(trade.ticker, trade.entryPrice)}</td>;
-      case 'current': return <td key={columnId}>{isCashTrade(trade) ? <span className="cash-table-status"><CashSeal />不需報價</span> : priceEditId === trade.id ? <div className="inline-price"><span>{isJapaneseTicker(trade.ticker) ? '¥' : '$'}</span><input autoFocus inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveInlinePrice(trade); if (event.key === 'Escape') setPriceEditId(null); }} /><button onClick={() => saveInlinePrice(trade)}>✓</button></div> : <button className="price-button" onClick={() => { setPriceEditId(trade.id); setPriceInput(String(trade.currentPrice ?? '')); }}><span className={trade.quoteMode === 'auto' ? 'live-dot' : 'manual-dot'} />{trade.currentPrice === null ? '設定' : nativeMoney(trade.ticker, trade.currentPrice)} <i>✎</i></button>}</td>;
+      case 'current': return <td key={columnId}>{isCashTrade(trade) ? <span className="cash-table-status"><CashSeal />不需報價</span> : priceEditId === trade.id ? <div className="inline-price"><span>{isJapaneseTicker(trade.ticker) ? '¥' : '$'}</span><input autoFocus inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveInlinePrice(trade); if (event.key === 'Escape') setPriceEditId(null); }} /><button onClick={() => saveInlinePrice(trade)}>✓</button></div> : <button className="price-button" onClick={() => { setPriceEditId(trade.id); setPriceInput(String(trade.currentPrice ?? '')); }}><span className={trade.quoteMode === 'auto' ? 'live-dot' : 'manual-dot'} />{trade.currentPrice === null ? '設定' : nativeMoney(trade.ticker, trade.currentPrice)} <i aria-hidden="true"><Icon name="edit" /></i></button>}</td>;
       case 'pnl': return <td key={columnId} className={pnl >= 0 ? 'positive' : 'negative'}><strong>{money.format(pnl)}</strong></td>;
       case 'roc': return <td key={columnId} className={roc >= 0 ? 'positive' : 'negative'}>{percent.format(roc)}</td>;
       case 'status': return <td key={columnId}><span className={`status ${trade.status}`}><i />{trade.status === 'open' ? '未平倉' : '已平倉'}</span></td>;
-      case 'actions': return <td key={columnId}>{trade.derived ? <span className="row-actions"><button className="row-action-button" onClick={() => openDividendAdjustment(trade)} aria-label={`調減 ${trade.dividendSourceTicker ?? '股息'}`}>調減</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.dividendSourceTicker ?? '股息'}`}>刪除</button></span> : <span className="row-actions"><button className="row-action-button" onClick={() => setEditor({ ...trade })} aria-label={`編輯 ${trade.ticker ?? '交易'}`}>編輯</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.ticker ?? '交易'}`}>刪除</button></span>}</td>;
+      case 'actions': return <td key={columnId}>{trade.derived ? <span className="row-actions"><button className="row-action-button" onClick={() => openDividendAdjustment(trade)} aria-label={`調減 ${trade.dividendSourceTicker ?? '股息'}`} title={desktop ? '調減' : undefined}>{desktop ? <Icon name="edit" /> : '調減'}</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.dividendSourceTicker ?? '股息'}`} title={desktop ? '刪除' : undefined}>{desktop ? <Icon name="bin" /> : '刪除'}</button></span> : <span className="row-actions"><button className="row-action-button" onClick={() => setEditor({ ...trade })} aria-label={`編輯 ${trade.ticker ?? '交易'}`} title={desktop ? '編輯' : undefined}>{desktop ? <Icon name="edit" /> : '編輯'}</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.ticker ?? '交易'}`} title={desktop ? '刪除' : undefined}>{desktop ? <Icon name="bin" /> : '刪除'}</button></span>}</td>;
       case 'dte': return metricCell(option?.dte === null || option?.dte === undefined ? null : `${option.dte} 天`, '', trade.expiryDate ?? undefined);
       case 'held': {
         const held = cash ? null : days > 0 ? days : Math.max(1, calendarDaysBetween(trade.openDate, trade.closeDate ?? todayKey) ?? 1);
@@ -3947,6 +3948,7 @@ export default function Home() {
         <section className="hero" id="overview">
           <div className="wafu-hero-title"><EditableHeroTitle onNotify={notify} theme={wafuTheme} /><p className="wafu-hero-sub">{wafuTheme === 'shigure' ? '赤冬 · 雪夜的自家調配帳' : '作戰參謀的帳簿 · 百花繚亂'}</p></div>
           <LiveMarketClocks />
+          {desktop && <button type="button" className="hero-picture" onClick={() => backgroundInputRef.current?.click()}><Icon name="picture" />換圖片</button>}
         </section>
 
         <section className="metric-grid" aria-label="投資組合摘要">
@@ -4105,7 +4107,7 @@ export default function Home() {
         <section className="panel positions-panel" id="positions">
           <div className="positions-toolbar">
             <div><p className="eyebrow">Active book</p><h2>交易與持倉</h2></div>
-            <div className="toolbar-actions"><div className="view-switch" aria-label="持倉顯示方式"><button className={positionView === 'visual' ? 'active' : ''} onClick={() => (drilledTicker || allocationGroupSelection) ? returnToPositionsOverview() : setPositionView('visual')}>圖形持倉</button><button className={positionView === 'details' ? 'active' : ''} onClick={() => setPositionView('details')}>交易明細</button>{gainsTab && <button className={positionView === 'gains' ? 'active' : ''} onClick={() => setPositionView('gains')}>益損</button>}<button className={positionView === 'cashflows' ? 'active' : ''} onClick={() => setPositionView('cashflows')}>存提款</button></div><label className="search"><span>⌕</span><SearchInput value={query} onChange={(next) => { setAllocationGroupSelection(null); setQuery(next); }} placeholder="搜尋 ticker、策略或備註" label="搜尋交易" /></label><div className="toolbar-io"><button type="button" ref={importTriggerRef} className="toolbar-io-button" aria-haspopup="dialog" onClick={() => { void loadTradeImportDialog(); setImportOpen(true); }}>匯入</button><button type="button" className="toolbar-io-button" onClick={exportTradesCsv}>匯出 CSV</button><button type="button" className="toolbar-io-button" aria-haspopup="dialog" title="一次輸入無法自動報價的價格" onClick={() => setManualQuotesOpen(true)}>✎ 手動報價</button></div><button className="primary-button" onClick={() => setEditor(blankTrade())}>＋新增</button></div>
+            <div className="toolbar-actions"><div className="view-switch" aria-label="持倉顯示方式"><button className={positionView === 'visual' ? 'active' : ''} onClick={() => (drilledTicker || allocationGroupSelection) ? returnToPositionsOverview() : setPositionView('visual')}>圖形持倉</button><button className={positionView === 'details' ? 'active' : ''} onClick={() => setPositionView('details')}>交易明細</button>{gainsTab && <button className={positionView === 'gains' ? 'active' : ''} onClick={() => setPositionView('gains')}>益損</button>}<button className={positionView === 'cashflows' ? 'active' : ''} onClick={() => setPositionView('cashflows')}>存提款</button></div><label className="search"><span>⌕</span><SearchInput value={query} onChange={(next) => { setAllocationGroupSelection(null); setQuery(next); }} placeholder="搜尋 ticker、策略或備註" label="搜尋交易" /></label><div className="toolbar-io"><button type="button" ref={importTriggerRef} className="toolbar-io-button" aria-haspopup="dialog" onClick={() => { void loadTradeImportDialog(); setImportOpen(true); }}>匯入</button><button type="button" className="toolbar-io-button" onClick={exportTradesCsv}>匯出 CSV</button><button type="button" className="toolbar-io-button" aria-haspopup="dialog" title="一次輸入無法自動報價的價格" onClick={() => setManualQuotesOpen(true)}><Icon name="edit" />手動報價</button></div><button className="primary-button" onClick={() => setEditor(blankTrade())}>＋新增</button></div>
           </div>
           {drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>正在查看 <strong>{drilledTicker}</strong> 的 {filteredTrades.length} 筆交易紀錄</span></div>}
           {allocationGroupSelection && !drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>持倉配置已選擇 <strong>{allocationGroupSelection.label}</strong>：{allocationGroupSelection.members.join('、')}</span></div>}
@@ -4195,7 +4197,7 @@ export default function Home() {
 
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={desktop ? placeSettings : undefined}>
-          <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><CrestMark theme={wafuTheme} size={30} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
+          <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><Emblem theme={wafuTheme} size={26} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
           <div className="settings-tabs" role="tablist" aria-label="設定分類">
             {settingsTabs.map(([tab, label]) => <button key={tab} type="button" role="tab" id={`settings-tab-${tab}`} aria-selected={settingsTab === tab} aria-controls="settings-tabpanel" className={settingsTab === tab ? 'on' : ''} onClick={() => setSettingsTab(tab)}>{label}</button>)}
           </div>
@@ -4203,7 +4205,7 @@ export default function Home() {
             {settingsTab === 'look' && <>
             <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><WafuThemeCard preference={wafuPreference} onChange={updateWafuPreference} intro={wafuIntro} onIntroChange={updateWafuIntro} liteAuto={introLiteAuto} onLiteAutoChange={updateIntroLiteAuto} onPreviewIntro={previewIntro} /></Suspense>
             <section className="settings-feature-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">字</span><div><p>Text size</p><h3>文字大小</h3></div><span className="settings-feature-status">{textScale === 'normal' ? '標準' : textScale === 'large' ? '大' : '特大'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="text" /></span><div><p>Text size</p><h3>文字大小</h3></div><span className="settings-feature-status">{textScale === 'normal' ? '標準' : textScale === 'large' ? '大' : '特大'}</span></div>
               <p>放大頁面內容的文字與數字，版面比例一起等比放大。</p>
               <div className="wafu-intro-row">
                 <span id="text-scale-label">大小</span>
@@ -4213,7 +4215,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${toneSetting !== 'off' ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">燈</span><div><p>Tone</p><h3>色調</h3></div><span className="settings-feature-status">{toneChoices.find(([value]) => value === toneSetting)?.[1] ?? '現行'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="lantern" /></span><div><p>Tone</p><h3>色調</h3></div><span className="settings-feature-status">{toneChoices.find(([value]) => value === toneSetting)?.[1] ?? '現行'}</span></div>
               <p>在桔梗與時雨之上換顏色與質感：燈籠是暖色夜晚，和紙是白天的紙本帳簿，NASA 是 70 年代航太設備的白色外殼（面板、接縫、小標籤，紅色只留給新增交易），清水是日光下的清水模牆（模板縫、螺栓孔、牆上的開口與一池靜水）。暖色自動會在 06:00–18:00 用和紙、其餘時間用燈籠。版面與功能不變。</p>
               <div className="wafu-intro-row">
                 <span id="tone-label">色調</span>
@@ -4223,7 +4225,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${Object.keys(chartColors).length ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">彩</span><div><p>Chart colours</p><h3>圖表顏色</h3></div><span className="settings-feature-status">{Object.keys(chartColors).length ? '自訂' : '跟隨主題'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="swatches" /></span><div><p>Chart colours</p><h3>圖表顏色</h3></div><span className="settings-feature-status">{Object.keys(chartColors).length ? '自訂' : '跟隨主題'}</span></div>
               <p>收益分析折線的顏色，從和色中選擇；也可以直接點圖表圖例旁的色點更改。單期長條仍以綠漲紅跌顯示。</p>
               <div className="wafu-chart-color-rows">
                 {(['mine', 'spy', 'boxx'] as const).map((key) => <div key={key} className="wafu-chart-color-row"><ChartColorPicker label={perfNames[key]} value={chartColors[key]} fallback={perfColors[key]} onChange={(color) => updateChartColor(key, color)} align="start" /><span>{perfNames[key]}</span><small>{wairoName(chartColors[key]) ?? '跟隨主題'}</small></div>)}
@@ -4231,7 +4233,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card home-bar-settings-card ${bottomNav !== 'off' ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">帖</span><div><p>Bottom navigation</p><h3>底部導覽</h3></div><span className="settings-feature-status">{bottomNav === 'guide' ? '引導條' : bottomNav === 'menu' ? '選單列' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="dock" /></span><div><p>Bottom navigation</p><h3>底部導覽</h3></div><span className="settings-feature-status">{bottomNav === 'guide' ? '引導條' : bottomNav === 'menu' ? '選單列' : '已關閉'}</span></div>
               <p>引導條：畫面下方一條細線，左右滑切換區塊、點一下回頂部、往上滑或長按開啟快捷面板（新增交易、匯入、AI、個股研究、通知、設定、音樂）；鍵盤可用 ← → 與 Enter。選單列：手機上把總覽、持倉、收益、AI、設定、更多放在底部，直接點選。</p>
               <div className="wafu-intro-row bottom-nav-row">
                 <span id="bottom-nav-label">樣式</span>
@@ -4252,7 +4254,7 @@ export default function Home() {
             {settingsTab === 'ai' && <>
             <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><AiSettingsCard enabled={aiEnabled} onEnabledChange={updateAiEnabled} status={aiStatus} keys={aiKeys} onKeysChange={updateAiKeys} defaultProvider={defaultAiProvider} onDefaultProviderChange={updateDefaultAiProvider} openAiModel={openAiModel} onOpenAiModelChange={updateOpenAiModel} lookupModel={lookupModel} onLookupModelChange={updateLookupModel} claudeModel={claudeModel} onClaudeModelChange={updateClaudeModel} usageTier={openAiTier} onUsageTierChange={updateOpenAiTier} questions={analysisQuestions} onQuestionsChange={updateAnalysisQuestions} /></Suspense>
             <section className={`settings-feature-card assistant-settings-card ${assistantPrefs.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">談</span><div><p>AI assistant</p><h3>AI 助理</h3></div><span className="settings-feature-status">{assistantPrefs.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chat" /></span><div><p>AI assistant</p><h3>AI 助理</h3></div><span className="settings-feature-status">{assistantPrefs.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>側欄的「AI」可以問關於自己持倉的問題：到期、風險、損益。送出時附上持倉摘要（代號、數量、價格與總額，不含備註），使用「AI 設定」中的金鑰與模型；只提供分析，不會更動交易。</p>
               <div className="wafu-intro-row assistant-voice-row">
                 <span id="assistant-voice-label">口吻</span>
@@ -4269,7 +4271,7 @@ export default function Home() {
             </>}
             {settingsTab === 'modules' && <>
             <section className={`settings-feature-card notify-settings-card ${notifyEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">報</span><div><p>Notifications</p><h3>通知中心</h3></div><span className="settings-feature-status">{notifyEnabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="bell" /></span><div><p>Notifications</p><h3>通知中心</h3></div><span className="settings-feature-status">{notifyEnabled ? '已開啟' : '已關閉'}</span></div>
               <p>頂欄的通知集中顯示財報公布、財報日、美日休市、7 天內到期的選擇權與股息入帳，可逐則關閉或全部標為已讀。</p>
               <div className="settings-feature-actions">
                 <span>關閉後改回頁首的提示列，不另外計算通知。</span>
@@ -4285,7 +4287,7 @@ export default function Home() {
               </div>}
             </section>
             {digestState && <section className={`settings-feature-card ${digestState.settings.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">彙</span><div><p>Daily digest</p><h3>每日彙總</h3></div><span className="settings-feature-status">{digestState.settings.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="news" /></span><div><p>Daily digest</p><h3>每日彙總</h3></div><span className="settings-feature-status">{digestState.settings.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>每天美股收盤後（台灣清晨）整理一份：追蹤市值的變化、變動最大的持股、7 天內到期的選擇權、30 天內財報、市場定調與集中度，並核對昨天 OpenAI 免費額度有沒有正常（清單上的模型被收費會在鈴鐺提醒）。只描述，不給買賣建議。</p>
               <div className="settings-feature-actions">
                 <span>桌面版和沒跑到的日子，會在打開網站時補上。</span>
@@ -4301,7 +4303,7 @@ export default function Home() {
               </div>}
             </section>}
             <section className={`settings-feature-card ${gainsTab ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">益</span><div><p>Gains &amp; losses</p><h3>益損分頁</h3></div><span className="settings-feature-status">{gainsTab ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="gains" /></span><div><p>Gains &amp; losses</p><h3>益損分頁</h3></div><span className="settings-feature-status">{gainsTab ? '已開啟' : '已關閉'}</span></div>
               <p>在「交易與持倉」加上益損分頁：今年、去年的已實現損益與未實現損益，分短期與長期，可展開到每檔與每筆交易，並可列印或下載 CSV。</p>
               <div className="settings-feature-actions">
                 <span>關閉後只隱藏分頁，不影響其他計算。</span>
@@ -4309,7 +4311,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${brokerHubEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true">◎</span><div><p>Optional module</p><h3>跨券商資產追蹤與再平衡</h3></div><span className="settings-feature-status">{brokerHubLoading ? '讀取中' : brokerHubEnabled ? '已開啟' : '預設關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="broker" /></span><div><p>Optional module</p><h3>跨券商資產追蹤與再平衡</h3></div><span className="settings-feature-status">{brokerHubLoading ? '讀取中' : brokerHubEnabled ? '已開啟' : '預設關閉'}</span></div>
               <p>把不同券商的手動部位聚合成單一全景，提供 USD／JPY 平抑檢視、偏離診斷、只買不賣試算與跨券商待辦清單。</p>
               <div className="settings-feature-actions">
                 <span>關閉時不載入資料、不啟動額外計算；再次開啟時會保留原資料。</span>
@@ -4318,7 +4320,7 @@ export default function Home() {
               {brokerHubEnabled && <button type="button" className="settings-open-workspace" onClick={openBrokerHub}>前往跨券商工作區</button>}
             </section>
             <section className={`settings-feature-card dividend-settings-card ${dividendSettings.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon dividend" aria-hidden="true">$</span><div><p>Cash automation</p><h3>外國投資人股息稅與現金入帳</h3></div><span className="settings-feature-status">{dividendLoading ? '計算中' : dividendSettings.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="coins" /></span><div><p>Cash automation</p><h3>外國投資人股息稅與現金入帳</h3></div><span className="settings-feature-status">{dividendLoading ? '計算中' : dividendSettings.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>依美股與日股持倉在除息事件日的股數，分別計算稅後股息並自動加入 USD／JPY 現金。稅率可依券商、稅務身分或租稅協定自行調整。</p>
               <div className="dividend-tax-grid">
                 <label><span>美股外國人股息預扣稅率</span><div><input type="number" min="0" max="100" step="0.001" value={dividendSettings.usTaxRate} onChange={(event) => setDividendSettings((current) => ({ ...current, usTaxRate: Math.min(100, Math.max(0, Number(event.target.value))) }))} /><i>%</i></div><small>暫定 30%，可依適用協定修改</small></label>
@@ -4347,7 +4349,7 @@ export default function Home() {
               <div className="settings-feature-actions dividend-settings-actions"><span>{dividendUpdatedAt ? `最近計算 ${new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(dividendUpdatedAt))}` : '開啟後會依現有股票持倉自動試算；僅供追蹤，不是稅務建議。'}</span><div>{dividendAdjustmentCount > 0 && <button type="button" className="dividend-save-button restore" disabled={dividendSaving} onClick={resetDividendAdjustments}>還原 {dividendAdjustmentCount} 筆調整</button>}<button type="button" className="dividend-save-button" disabled={dividendSaving} onClick={() => persistDividendSettings(dividendSettings)}>{dividendSaving ? '保存中…' : '保存稅率'}</button><button type="button" className={`settings-toggle ${dividendSettings.enabled ? 'is-on' : ''}`} role="switch" aria-checked={dividendSettings.enabled} disabled={dividendSaving} onClick={() => persistDividendSettings({ ...dividendSettings, enabled: !dividendSettings.enabled })}><i /><b>{dividendSettings.enabled ? '開啟' : '關閉'}</b></button></div></div>
             </section>
             <section className={`settings-feature-card holiday-notice-settings-card ${holidayNoticeEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon holiday" aria-hidden="true">休</span><div><p>Market calendar</p><h3>美日休市預告</h3></div><span className="settings-feature-status">{holidayNoticeEnabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="calendar" /></span><div><p>Market calendar</p><h3>美日休市預告</h3></div><span className="settings-feature-status">{holidayNoticeEnabled ? '已開啟' : '已關閉'}</span></div>
               <p>未來 7 天內有美股或日股休市、或美股提前收盤（13:00 ET）時，在頁首下方顯示一行提示。</p>
               <div className="settings-feature-actions">
                 <span>按提示右側的 × 只會隱藏目前這幾天；設定保存在這個瀏覽器。</span>
@@ -4355,7 +4357,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card earnings-settings-card ${earningsEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon earnings" aria-hidden="true">決</span><div><p>Earnings calendar</p><h3>持倉財報日曆與提醒</h3></div><span className="settings-feature-status">{earningsEnabled ? (earningsSymbolKey && yahooEarnings?.key !== earningsSymbolKey ? '讀取中' : '已開啟') : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="report" /></span><div><p>Earnings calendar</p><h3>持倉財報日曆與提醒</h3></div><span className="settings-feature-status">{earningsEnabled ? (earningsSymbolKey && yahooEarnings?.key !== earningsSymbolKey ? '讀取中' : '已開啟') : '已關閉'}</span></div>
               <p>列出未平倉股票與選擇權標的的下一次財報日；財報前 7 天起在頁首下方提醒。日期來自 Yahoo Finance，查不到時可自行填入。</p>
               {earningsEnabled && <div className="earnings-table" role="table" aria-label="持倉財報日">
                 {!earningsRows.length && <p className="earnings-empty">目前沒有未平倉的股票或選擇權。</p>}
@@ -4407,7 +4409,7 @@ export default function Home() {
             </>}
             {settingsTab === 'data' && <>
             <section className="settings-feature-card data-settings-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">帳</span><div><p>Trades data</p><h3>匯入與匯出</h3></div><span className="settings-feature-status">{trades.length} 筆</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="transfer" /></span><div><p>Trades data</p><h3>匯入與匯出</h3></div><span className="settings-feature-status">{trades.length} 筆</span></div>
               <p>讀取 CSV（券商成交紀錄或自製表格），或用 AI 辨識券商 App 的截圖與一句話紀錄後匯入；也可把全部交易匯出成 CSV 備份。交易資料存在本站的資料庫。</p>
               <dl className="settings-data-stamp">
                 <div>
@@ -4430,7 +4432,7 @@ export default function Home() {
               </div>
             </section>
             <section className="settings-feature-card is-enabled exposure-settings-card">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">險</span><div><p>Exposure</p><h3>持倉風險・類現金</h3></div><span className="settings-feature-status">{cashLikeTickers.length} 檔</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="risk" /></span><div><p>Exposure</p><h3>持倉風險・類現金</h3></div><span className="settings-feature-status">{cashLikeTickers.length} 檔</span></div>
               <p>這些代號在持倉風險面板裡算作類現金：不進產業或主題分組，也不套用壓力情境。用逗號或空白分隔。</p>
               <p>主題、自訂事件和類現金清單存在網站資料庫，所有裝置共用，每日彙總也會用到。</p>
               <form className="exposure-settings-form" onSubmit={(event) => { event.preventDefault(); saveCashLike(cashLikeDraft ?? cashLikeTickers.join(', ')); }}>
@@ -4444,7 +4446,7 @@ export default function Home() {
             </section>
             <Suspense fallback={null}><BackupCard /></Suspense>
             <section className="settings-feature-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">註</span><div><p>How it&apos;s worked out</p><h3>計算與標示說明</h3></div></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="book" /></span><div><p>How it&apos;s worked out</p><h3>計算與標示說明</h3></div></div>
               <dl className="settings-help">
                 <div><dt>收益走勢・時間加權報酬</dt><dd>每日損益 ÷ 當日占用資本（個股市值＋max（BOXX, 賣權擔保金））；股票用 Yahoo 收盤並還原分割、含股息，選擇權以內含價值＋時間價值逐日估值。</dd></div>
                 <div><dt>六項指標</dt><dd>交易統計：已平倉的個股 FIFO 批次（不含 BOXX）與選擇權交易；大賺＝個股報酬 ≥ 20%、選擇權獲利 ≥ $100。淨值與回撤：每個交易日以收盤估值，股價還原分割與分拆、含股息，選擇權以內含價值＋時間價值（隨 √剩餘天數 遞減）估值；時間加權報酬的資本＝個股市值＋max（BOXX, 賣權擔保金）。回撤百分比從資本第一次達到最高的 10% 起算，避免初期小部位放大百分比。</dd></div>
@@ -4475,12 +4477,12 @@ export default function Home() {
                   </div><small>{editor.type === 'CASH' ? '現金以原幣餘額保存；組合總值會用最新 USD／JPY 匯率換算。' : editorMarket === 'JP' ? '支援東京證券交易所 4 位股票代碼，價格以日圓顯示。' : '支援美股、ETF 與選擇權交易。'}</small></fieldset>
                   <fieldset className="choice-field"><legend>交易類型</legend><div className="trade-type-picker">
                     {([
-                      ['Sell', '賣方', '收取權利金'],
-                      ['Buy', '買方', '支付權利金'],
-                      ['Ass', '指派', '承接標的'],
-                      ['SDI', '股票', '現股持倉'],
-                      ['CASH', '現金', 'USD／JPY 餘額'],
-                    ] as const).map(([type, label, description]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i>{type === 'Sell' ? '↓' : type === 'Buy' ? '↑' : type === 'Ass' ? '↳' : type === 'CASH' ? '$' : '◇'}</i><span><strong>{label}</strong><small>{description}</small></span></button>)}
+                      ['Sell', '賣方', '收取權利金', 'sell'],
+                      ['Buy', '買方', '支付權利金', 'buy'],
+                      ['Ass', '指派', '承接標的', 'assign'],
+                      ['SDI', '股票', '現股持倉', 'market'],
+                      ['CASH', '現金', 'USD／JPY 餘額', 'cash'],
+                    ] as const).map(([type, label, description, icon]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i aria-hidden="true"><Icon name={icon} /></i><span><strong>{label}</strong><small>{description}</small></span></button>)}
                   </div></fieldset>
                   {editorMarket === 'US' && <div className="strategy-shortcuts" role="group" aria-label="選擇權快速策略"><span>快速策略</span>{([['Sell', 'PUT', '賣 PUT'], ['Sell', 'CALL', '賣 CALL'], ['Buy', 'PUT', '買 PUT'], ['Buy', 'CALL', '買 CALL']] as const).map(([type, event, text]) => {
                     const selected = editor.type === type && editor.event === event;

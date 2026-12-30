@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { WafuAssetKind, WafuAssetSlot } from '@/lib/wafu/asset-slots';
 import { assetKind, assetSlotCount, maxAssetBytes, themeSlots } from '@/lib/wafu/asset-slots';
 import { isZipFile, unzip } from '@/lib/wafu/unzip';
@@ -127,7 +128,7 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
   };
 
   return <section className="settings-feature-card wafu-media-card is-enabled">
-    <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">景</span><div><p>Backdrop &amp; music</p><h3>和風背景與音樂</h3></div><span className="settings-feature-status">{status === 'loading' ? '讀取中' : `${Object.keys(assets).length} 個檔案`}</span></div>
+    <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="picture" /></span><div><p>Backdrop &amp; music</p><h3>和風背景與音樂</h3></div><span className="settings-feature-status">{status === 'loading' ? '讀取中' : `${Object.keys(assets).length} 個檔案`}</span></div>
     <p>每個主題可以放多張背景圖（最多 5 張，每次造訪隨機一張）、開場剪影（最多 3 張）與背景音樂（最多 8 首，依序播放）。檔案只存在你的 Cloudflare R2，不會進 GitHub。</p>
     <div className="wafu-media-toggles">
       {toggles.map((toggle) => <label key={toggle.key}><input type="checkbox" checked={prefs[toggle.key]} onChange={(event) => {

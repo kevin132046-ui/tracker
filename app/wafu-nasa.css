@@ -186,7 +186,7 @@
 /* ---------- Settings: panels; the one destructive action behind hazard stripes ---------- */
 :root[data-wafu][data-tone='nasa'] .settings-panel { background: var(--wa-shell-bg); }
 :root[data-wafu][data-tone='nasa'] .settings-feature-card { background: var(--nasa-rivets), var(--nasa-white); border: 0; border-radius: 2px; box-shadow: var(--nasa-seams); }
-:root[data-wafu][data-tone='nasa'] .settings-feature-icon { color: var(--wa-ink); background: transparent; border: 1.5px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
+:root[data-wafu][data-tone='nasa'] .settings-feature-icon { background: transparent; border: 1.5px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .settings-feature-status { color: var(--nasa-white); background: var(--nasa-ink); border: 0; border-radius: 0; font-family: var(--wa-f-mono); letter-spacing: .06em; }
 :root[data-wafu][data-tone='nasa'] .wafu-intro-choices button { color: var(--wa-ink); background: var(--nasa-white); border: 1px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .wafu-intro-choices button.active { color: var(--nasa-white); background: var(--nasa-ink); }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { kikyoOutline, snowCrystal, yukiwaOutline } from '@/lib/wafu/marks';
+import Emblem, { haloHeart, haloRing } from '@/components/wafu/Emblem';
+import { kikyoOutline } from '@/lib/wafu/marks';
 import { paperFibre } from '@/lib/wafu/ink';
 
 /**
@@ -10,8 +11,8 @@ import { paperFibre } from '@/lib/wafu/ink';
  * 桔梗 · 墨染: a drop of ink falls on washi and spreads; the character (the backdrop picture) shows in
  * the ink, the steps are written down the side and the 桔梗 seal is pressed; then the ink floods the
  * page and lifts away, leaving the same picture in colour behind the dashboard.
- * 時雨 · 一筆: one dry-brush stroke crosses the rainy night with the character inside it, an ensō closes
- * round the 雪輪; then the stroke opens over the whole screen and lifts away.
+ * 時雨 · 一筆: one dry-brush stroke crosses the rainy night with the character inside it, an ensō goes all
+ * the way round her halo and her flask appears under it; then the stroke opens over the whole screen and lifts away.
  *
  * Every motion is a transform or opacity change (wafu-opening.css), so the compositor runs it even
  * while the page underneath is still loading. The picture never moves: it lies still underneath, and
@@ -61,12 +62,13 @@ function Shigure() {
     <div className="ink-title" aria-hidden="true">時雨</div>
     <div className="enso" aria-hidden="true">
       <svg viewBox="-1.3 -1.3 2.6 2.6">
-        <path className="enso-ring" d="M -0.05 -1.12 A 1.12 1.12 0 1 1 -0.32 -1.073" />
-        <g className="enso-crest" transform="scale(0.62)"><path d={yukiwaOutline()} /><path className="enso-detail" d={snowCrystal(0.44)} /></g>
+        <defs><linearGradient id="op-halo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dcb2ee" /><stop offset=".5" stopColor="#aab6f3" /><stop offset="1" stopColor="#7fd6ec" /></linearGradient></defs>
+        <path className="enso-ring" pathLength={1} d="M0-1.120A1.120 1.120 0 1 1 0 1.120A1.120 1.120 0 1 1 0-1.120Z" />
+        <path className="enso-crest" transform="rotate(12) scale(.78)" d={haloRing + haloHeart} />
       </svg>
       <i className="ink-icon" />
     </div>
-    <div className="ink-seal" aria-hidden="true"><svg viewBox="-1.25 -1.25 2.5 2.5"><path d={yukiwaOutline()} /></svg></div>
+    <div className="ink-flask"><Emblem theme="shigure" size={72} /></div>
   </div>;
 }
 

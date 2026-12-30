@@ -111,20 +111,21 @@
 .ink-rain i:nth-child(13) { left: 93%; animation-delay: -1.25s; } .ink-rain i:nth-child(14) { left: 99%; animation-delay: -.15s; }
 @keyframes ink-rain { from { transform: translate(0, 0) rotate(14deg); } to { transform: translate(-28vh, 120vh) rotate(14deg); } }
 .op-shigure .ink-title { left: calc(4vw + env(safe-area-inset-left, 0px)); top: 9vh; color: #cfe0df; font-size: clamp(32px, 4.4vw, 58px); }
-/* An ensō closes round the 雪輪 (or the uploaded emblem). */
+/* An ensō goes all the way round her halo (or the uploaded emblem). */
 .enso { position: absolute; z-index: 3; right: calc(9vw + env(safe-area-inset-right, 0px)); top: 13vh; width: clamp(110px, 15vmin, 170px); aspect-ratio: 1; pointer-events: none; }
 .enso svg { width: 100%; height: 100%; overflow: visible; }
-.enso-ring { fill: none; stroke: #cfe0df; stroke-width: .09; stroke-linecap: round; stroke-dasharray: 7; stroke-dashoffset: 7; transition: stroke-dashoffset 1.1s cubic-bezier(.5, .1, .3, 1); }
+.enso-ring { fill: none; stroke: #cfe0df; stroke-width: .09; stroke-linecap: round; stroke-dasharray: 1.02; stroke-dashoffset: 1.02; transition: stroke-dashoffset 1.1s cubic-bezier(.5, .1, .3, 1); }
 :root[data-op-step~='4'] .enso-ring { stroke-dashoffset: 0; }
-.enso-crest { opacity: 0; transition: opacity .9s ease; }
-.enso-crest path { fill: none; stroke: #cfe0df; stroke-width: .08; stroke-linejoin: round; stroke-linecap: round; }
-.enso-crest .enso-detail { stroke: #9fe3e0; stroke-width: .055; }
+.enso-crest { opacity: 0; fill: none; stroke: url(#op-halo); stroke-width: .075; stroke-linejoin: round; stroke-linecap: round; transition: opacity .9s ease; }
 :root[data-op-step~='5'] .enso-crest { opacity: 1; }
 :root[data-op-icon] .enso-crest { display: none; }
 :root[data-op-icon] .enso .ink-icon { display: block; position: absolute; inset: 20%; background: var(--op-icon) center / contain no-repeat; opacity: 0; transition: opacity .9s ease; }
 :root[data-op-icon][data-op-step~='5'] .enso .ink-icon { opacity: 1; }
-.op-shigure .ink-seal { right: calc(9vw + env(safe-area-inset-right, 0px)); top: calc(13vh + clamp(110px, 15vmin, 170px) + 12px); width: clamp(30px, 3vw, 40px); background: #c4594b; }
-.op-shigure .ink-seal path { stroke: #eef7f6; stroke-width: .1; }
+/* Her flask, set down under the ring where the seal would be. */
+.ink-flask { --size: clamp(58px, 8.5vmin, 92px); position: absolute; z-index: 3; right: calc(9vw + (clamp(110px, 15vmin, 170px) - var(--size)) / 2 + env(safe-area-inset-right, 0px)); top: calc(13vh + clamp(110px, 15vmin, 170px) + 16px); width: var(--size); aspect-ratio: 1; opacity: 0; transform: translateY(-14px) rotate(-9deg); pointer-events: none; }
+.ink-flask svg { width: 100%; height: 100%; overflow: visible; }
+.ink-flask .em-edge { stroke: #fff; stroke-width: 6.5; }
+:root:is([data-op='stamp'], [data-op='opening'], [data-op='fading']) .ink-flask { opacity: 1; transform: rotate(-9deg); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1), opacity .14s ease; }
 
 /* ---- The steps, written down the side; the progress is a hairline beside them ---- */
 .op .opening-caption { position: absolute; z-index: 5; top: 14vh; display: flex; align-items: flex-start; gap: 12px; color: var(--o-ink); transition: opacity .4s ease; pointer-events: none; }
@@ -149,7 +150,7 @@
   .op-kikyo .ink-title, .op-kikyo .ink-seal { right: calc(54px + env(safe-area-inset-right, 0px)); top: 12vh; }
   .op-kikyo .ink-seal { top: calc(12vh + clamp(30px, 4.2vw, 54px) * 2.6 + 18px); }
   .enso { right: 16px; top: 9vh; width: 96px; }
-  .op-shigure .ink-seal { right: 16px; top: calc(9vh + 108px); }
+  .ink-flask { --size: 56px; right: 36px; top: calc(9vh + 108px); }
 }
 
 /* Reduced motion: no motion at all; the controller runs a short timeline and a fade. */

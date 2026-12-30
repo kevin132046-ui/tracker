@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { makeBackup, openBackup, restoreBackup, type BackupProgress, type OpenedBackup } from '@/lib/backup-client';
 import { downloadBlob, localDateKey } from '@/lib/download';
 
@@ -65,7 +66,7 @@ export default function BackupCard() {
   const fileBytes = review?.backup.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
 
   return <section className="settings-feature-card is-enabled">
-    <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">藏</span><div><p>Full backup</p><h3>完整備份與還原</h3></div></div>
+    <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="archive" /></span><div><p>Full backup</p><h3>完整備份與還原</h3></div></div>
     <p>把交易、存提款、DCF 情境、跨券商與股息設定、背景圖、和風素材與音樂，以及這個瀏覽器的顯示設定，存成一個 ZIP。可在網站版與桌面版之間搬移。API 金鑰與 AI 對話不會放進備份。</p>
     <div className="settings-data-actions">
       <button type="button" className="primary-button" disabled={busy} onClick={() => void exportBackup()}>匯出完整備份</button>

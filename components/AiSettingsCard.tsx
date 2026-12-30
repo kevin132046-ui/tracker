@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import Icon from '@/components/Icon';
 import type { ClaudeModel, KeyCheck, ModelDetection } from '@/lib/ai-models';
 import { claudeChoices, keyStateLabel, loadModelDetection, resolveClaudeModel, saveModelDetection, watchModelDetection } from '@/lib/ai-models';
 import type { AiProvider } from '@/lib/earnings';
@@ -134,7 +135,7 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
 
   if (!enabled) {
     return <section className="settings-feature-card ai-settings-card">
-      <div className="settings-feature-heading"><span className="settings-feature-icon ai" aria-hidden="true">AI</span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">已關閉</span></div>
+      <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chip" /></span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">已關閉</span></div>
       <p>AI 功能已關閉：不顯示財報解讀、AI 查財報日、AI 記錄交易與 AI 助理，也不會送出任何 AI 請求。其他功能照常。</p>
       <div className="settings-feature-actions">
         <span>開啟後可用 Claude 或 ChatGPT；金鑰只存在這個瀏覽器。</span>
@@ -151,7 +152,7 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
 
   const ready = status?.state === 'ok' && (Boolean(keys.openai || keys.anthropic) || status.providers.openai || status.providers.anthropic);
   return <section className="settings-feature-card ai-settings-card is-enabled">
-    <div className="settings-feature-heading"><span className="settings-feature-icon ai" aria-hidden="true">AI</span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">{ready ? status.mode === 'byok' ? '自備金鑰' : '可使用' : '待設定金鑰'}</span></div>
+    <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chip" /></span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">{ready ? status.mode === 'byok' ? '自備金鑰' : '可使用' : '待設定金鑰'}</span></div>
     <p>用於查財報日、產生財報解讀和追問，在「匯入」用一句話或截圖記錄交易，以及 AI 助理。每次使用都會花費你的 API 額度；結果僅供參考，不是投資建議。</p>
     <div className="settings-feature-actions ai-settings-switch">
       <span>AI 功能總開關：關閉後所有 AI 按鈕都會隱藏，不送出任何 AI 請求。</span>

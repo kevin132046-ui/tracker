@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from './DcfCalculator.module.css';
 import type { AiEntryContext } from '@/components/AiTradeEntry';
+import { TickerSeal } from '@/components/wafu/HankoTile';
 import type { AiCompanyInfo } from '@/lib/company-ai';
 import { askCompanyAi, cachedCompanyAi, companyAiProviderName } from '@/lib/company-ai';
 import type { AiProvider } from '@/lib/earnings';
@@ -402,8 +403,7 @@ export default function DcfCalculator({ initialTicker = 'MSFT', onClose, ai = nu
   return <section className={styles.workspace} id="valuation" aria-labelledby="dcf-title">
     <header className={styles.header}>
       <div className={styles.identity}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/logo?ticker=${encodeURIComponent(assumptions.ticker || 'MSFT')}&v=6`} alt="" width="58" height="58" decoding="async" draggable={false} />
+        <TickerSeal ticker={assumptions.ticker || 'MSFT'} kind="stock" corner={assumptions.currency === 'JPY' ? 'JP' : 'US'} size={56} />
         <div><p>Valuation workspace</p><h2 id="dcf-title">DCF 內在價值試算</h2><span>以自由現金流、WACC 與永續成長率估算企業價值</span></div>
       </div>
       <div className={styles.headerActions}><div className={styles.tickerControl}><label>Ticker<input value={assumptions.ticker} onChange={(event) => set('ticker', event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === 'Enter') void loadCompany(assumptions.ticker); }} /></label><div role="group" aria-label="估值幣別"><button type="button" className={assumptions.currency === 'USD' ? styles.active : ''} onClick={() => switchCurrency('USD')}>USD</button><button type="button" className={assumptions.currency === 'JPY' ? styles.active : ''} onClick={() => switchCurrency('JPY')}>JPY</button></div></div><button type="button" className={styles.loadButton} disabled={companyLoading} onClick={() => void loadCompany(assumptions.ticker)}>{companyLoading ? '讀取中…' : '自動帶入資料'}</button>{onClose && <button type="button" className={styles.closeButton} onClick={onClose}>關閉估值表</button>}</div>

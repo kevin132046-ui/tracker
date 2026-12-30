@@ -80,6 +80,7 @@
 :root[data-wafu][data-tone='concrete'] .metric-card > span.metric-return { font-family: var(--wa-f-display); font-weight: 500; }
 
 /* ---------- Title: an opening in the wall, water below, the name cast into the last board ---------- */
+/* The boards around the opening have seams but no tie holes, so that its edge never cuts through one. */
 :root[data-wafu][data-tone='concrete'] .hero {
   --cc-water: 58px;
   --cc-view: var(--wafu-photo, var(--custom-background, linear-gradient(180deg, #a7b6ba 0%, #d3dad8 49.6%, #7f908f 50%, #a9b5b1 100%)));
@@ -88,7 +89,7 @@
     url('./concrete/water.svg') 0 100% / 100% var(--cc-water) no-repeat,
     linear-gradient(180deg, rgb(38 62 70 / .6), rgb(62 88 94 / .42)) 0 100% / 100% var(--cc-water) no-repeat,
     url('./concrete/light.svg') 0 0 / 100% calc(100% - var(--cc-water)) no-repeat,
-    url('./concrete/form.svg') 0 0 / 25% auto repeat-y, url('./concrete/form.svg') 33.333% 0 / 25% auto repeat-y, url('./concrete/form.svg') 66.667% 0 / 25% auto repeat-y,
+    url('./concrete/seam.svg') 0 0 / 25% auto repeat-y, url('./concrete/edge.svg') 33.333% 0 / 25% auto repeat-y, url('./concrete/form.svg') 66.667% 0 / 25% auto repeat-y,
     url('./concrete/board.svg') 100% 0 / 25% auto repeat-y,
     var(--cc-image) -120px -60px / 640px, var(--cc-slab);
 }

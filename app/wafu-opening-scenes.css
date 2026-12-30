@@ -2,8 +2,6 @@
    They share the stages, the controller and the caption of the ink openings (wafu-opening.css); <html data-op-style> picks
    'ink' or 'scene'. As there, every motion is a transform or opacity change on a layer of its own. */
 :root:not([data-op-style='scene']) .op-scene, :root[data-op-style='scene'] .op-theme:not(.op-scene) { display: none; }
-.op-scene { transition: none; }
-:root[data-op-style='scene']:is([data-op='opening'], [data-op='fading']) .op-theme { opacity: 1; }
 
 /* ---- 桔梗 · 一手 ---- */
 .op-move { --g: 76px; --mv-line: rgb(157 188 240 / .2); --mv-dusk: radial-gradient(62vmax 54vmax at 50% 50%, transparent 40%, rgb(10 12 24 / .82) 100%); color: #ece8df; }
@@ -197,7 +195,3 @@
 /* 效能模式: what only decorates stands still; the opening itself still plays. */
 :root[data-perf='lite'] .op-scene :is(.mv-tail, .mv-tail svg, .mv-cat-ear svg, .cup-snow, .cup-steam i, .cup-shimmer) { animation: none !important; }
 :root[data-perf='lite'] .op-scene .cup-snow-near { display: none; }
-/* Reduced motion: the finished picture fades (the controller runs a short timeline). */
-@media (prefers-reduced-motion: reduce) {
-  :root[data-op-style='scene']:is([data-op='opening'], [data-op='fading']) :is(.cup-night, .cup-steam) { visibility: visible; }
-}

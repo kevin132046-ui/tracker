@@ -183,6 +183,7 @@ export default function Opening({ theme, style, reduced, ready, onDone, onReveal
     const cleanup = () => {
       delete root.dataset.op;
       delete root.dataset.opStep;
+      delete root.dataset.opFade;
       root.style.removeProperty('--op-p');
       delete root.dataset.wafuIntro;
     };
@@ -237,7 +238,17 @@ export default function Opening({ theme, style, reduced, ready, onDone, onReveal
       await wait(reduced ? 150 : lastStepMs);
       if (!alive) return;
       setStep(steps.length);
-      if (reduced) { stage('opening'); await wait(380); if (alive) finish(); return; }
+      if (reduced) {
+        // The finished picture, and then the page through it: nothing moves on the way out.
+        stage('stamp');
+        await wait(420);
+        if (!alive) return;
+        root.dataset.opFade = '1';
+        callbacks.current.onReveal?.();
+        await wait(340);
+        if (alive) finish();
+        return;
+      }
       stage('form');
       await wait(form);
       if (!alive) return;

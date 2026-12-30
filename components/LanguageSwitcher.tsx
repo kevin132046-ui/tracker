@@ -510,16 +510,19 @@ export default function LanguageSwitcher() {
     if (isLanguage(saved) && saved !== 'zh-TW') queueMicrotask(() => setLanguage(saved));
   }, []);
 
+  // Written only when a language is chosen, never while starting: until the saved one is read this shows Chinese, and in the
+  // desktop app the whole thing is mounted a second time right after.
+  const keep = (next: Language) => { window.localStorage.setItem(storageKey, next); setLanguage(next); };
+
   // The desktop app's 「⋯」 menu chooses the language from outside.
   useEffect(() => {
-    const pick = (event: Event) => { const next = (event as CustomEvent).detail; if (isLanguage(next)) setLanguage(next); };
+    const pick = (event: Event) => { const next = (event as CustomEvent).detail; if (isLanguage(next)) keep(next); };
     window.addEventListener('optionflow-language', pick);
     return () => window.removeEventListener('optionflow-language', pick);
   }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
-    window.localStorage.setItem(storageKey, language);
     // The page is written in Chinese: showing that takes one walk, to put back what was translated, and none after it.
     if (language === 'zh-TW') {
       if (translated.current) translateRoot(document.body, language);
@@ -567,7 +570,7 @@ export default function LanguageSwitcher() {
   }, [language, open]);
 
   const choose = (next: Language) => {
-    setLanguage(next);
+    keep(next);
     setOpen(false);
     toggleRef.current?.focus();
   };

@@ -79,7 +79,8 @@
 :root[data-op-step~='1'] .ink-paw-1, :root[data-op-step~='2'] .ink-paw-2, :root[data-op-step~='3'] .ink-paw-3, :root[data-op-step~='4'] .ink-paw-4, :root[data-op-step~='5'] .ink-paw-5 { opacity: .9; transform: rotate(var(--r)); transition: transform .16s cubic-bezier(.2, .8, .3, 1), opacity .06s linear; }
 
 /* The theme's name and its seal, down the right side. */
-.ink-title { position: absolute; z-index: 3; writing-mode: vertical-rl; font-family: var(--wa-f-title); line-height: 1; letter-spacing: .2em; opacity: 0; transform: translateY(-12px); transition: opacity .5s ease, transform .8s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
+/* The name is one character wide, so it stands upright without the font's vertical metrics (some fallback fonts have none). */
+.ink-title { position: absolute; z-index: 3; width: 1em; margin-top: -.1em; font-family: var(--wa-f-title); line-height: 1.2; text-align: center; word-break: break-all; opacity: 0; transform: translateY(-12px); transition: opacity .5s ease, transform .8s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
 .op-kikyo .ink-title { right: calc(3.5vw + 64px + env(safe-area-inset-right, 0px)); top: 14vh; color: #2b241c; font-weight: 700; font-size: clamp(30px, 4.2vw, 54px); }
 :root[data-op-step~='1'] .ink-title { opacity: .92; transform: none; }
 .ink-seal { position: absolute; z-index: 3; display: grid; place-items: center; width: clamp(38px, 4vw, 52px); aspect-ratio: 1; border-radius: 5px; opacity: 0; transform: scale(1.5); pointer-events: none; }
@@ -192,12 +193,12 @@
   .ink-flask { --size: 74px; right: 36px; top: calc(9vh + 122px); }
 }
 
-/* Reduced motion: no motion at all; the controller runs a short timeline and a fade. */
+/* Reduced motion: no motion at all; the controller runs a short timeline, and the finished picture fades over the page. */
 @media (prefers-reduced-motion: reduce) {
   .op *, .op *::before, .op *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }
-  :root:is([data-op='opening'], [data-op='fading']) .op .op-theme { opacity: 0; transition: opacity .3s ease !important; }
   .ink-drop, .ink-rain, .ink-stoat { display: none; }
 }
+:root[data-op-fade] .op { opacity: 0; transition: opacity .32s ease !important; pointer-events: none; }
 /* 效能模式: the loops stop (the ink still spreads; it is only scaled). */
 :root[data-perf='lite'] .ink-rain { display: none; }
 
@@ -205,6 +206,7 @@
    the veil goes as the ink lifts, so the page is there underneath. */
 :root[data-wafu-intro] body::after { content: ""; position: fixed; inset: 0; z-index: 999; background: var(--wa-bg); }
 :root[data-wafu-intro]:is([data-op='opening'], [data-op='fading']) body::after { opacity: 0; transition: opacity 0s .4s; }
+:root[data-wafu-intro][data-op-fade] body::after { opacity: 0; }
 /* As the ink lifts, the page rises into place. */
 :root[data-wafu-reveal] .topbar, :root[data-wafu-reveal] .side-nav, :root[data-wafu-reveal] .dashboard > :nth-child(-n+4) { animation: op-rise 0.8s ease backwards; }
 :root[data-wafu-reveal] .side-nav { animation-delay: 0.12s; }
@@ -213,4 +215,4 @@
 :root[data-wafu-reveal] .dashboard > :nth-child(3) { animation-delay: 0.44s; }
 :root[data-wafu-reveal] .dashboard > :nth-child(4) { animation-delay: 0.56s; }
 @keyframes op-rise { from { opacity: 0; transform: translateY(14px); } }
-@media (prefers-reduced-motion: reduce) { :root[data-wafu-reveal] .topbar, :root[data-wafu-reveal] .side-nav, :root[data-wafu-reveal] .dashboard > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root[data-wafu-reveal] :is(.topbar, .side-nav, .dashboard > :nth-child(-n+4)) { animation: none; } }

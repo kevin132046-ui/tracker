@@ -18,7 +18,6 @@
 .em-body .em-steel { fill: #cdd4dd; } .em-body .em-steel-lit { fill: #eef1f5; } .em-body .em-strap { fill: #8edaf0; } .em-body .em-glass { fill: #79cde6; }
 .em-snow { fill: #e6f8fd; } .em-cheek { fill: #f6b3b6; } .em-pins { fill: none; stroke: #e0475a; stroke-width: 2.3; stroke-linecap: round; }
 .em-face { fill: #3b4a78; } .em-face path { fill: none; stroke: #3b4a78; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.em-halo { fill: none; stroke-width: .13; stroke-linejoin: round; stroke-linecap: round; }
 
 /* 夜: on a dark ground the flask gets a white edge, like a sticker. */
 :root[data-wafu] { --ic-dot: var(--wa-accent); --em-ground: var(--wa-panel-solid); --em-flower: #b3a5f0; --em-heart: #e2bf6a; --em-edge: #fff; }
@@ -28,9 +27,10 @@
 :root[data-wafu][data-tone='nasa'] { --ic-dot: var(--nasa-red); --em-flower: #1b1b1b; --em-heart: #d63a2c; }
 :root[data-wafu][data-tone='concrete'] { --em-flower: #43488f; --em-heart: #efede8; }
 
-/* The desktop's title bar keeps to one ink; the count sits on the bell's shoulder. */
+/* The desktop's title bar keeps to one ink; the count sits on the bell's shoulder and grows away from it. */
 .desk-toolbar, .desk-sidebar-bar, .desk-foot { --ic-dot: currentColor; }
 :is(.desk-toolbar, .desk-sidebar) .ic { width: var(--desk-icon); height: var(--desk-icon); }
-:root[data-desktop] .desk-toolbar .wafu-notify-badge { top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font: 600 calc(11px)/16px var(--desk-font); box-shadow: 0 0 0 2px var(--wa-bg); }
+:root[data-desktop] .desk-toolbar .wafu-notify-badge { top: -1px; right: auto; left: calc(100% - 13px); min-width: 16px; height: 16px; padding: 0 4px; font: 600 calc(11px)/16px var(--desk-font); box-shadow: 0 0 0 2px var(--wa-bg); }
+:root[data-desktop][data-tone='concrete'] .desk-toolbar .wafu-notify-badge { box-shadow: 0 0 0 2px var(--wa-panel-solid); }
 /* A theme's card shows its emblem; 每次隨機 shows both. */
 .wafu-swatch .emblem + .emblem { margin-left: -4px; }

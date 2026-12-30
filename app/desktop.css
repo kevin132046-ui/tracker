@@ -154,6 +154,14 @@
 :root[data-desktop] .wafu-research-head { padding: 0 0 12px; }
 :root[data-desktop] .wafu-research-sub { font-size: 13.5px; }
 :root[data-desktop] .wafu-research-body { overflow: visible; padding: 16px 0 0; }
+/* ---------- 總覽: the picture can be changed on the picture, and the line beside the name stays legible on any ---------- */
+:root[data-desktop] .hero { position: relative; }
+:root[data-desktop] .hero-picture { position: absolute; z-index: 2; left: 0; bottom: 0; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 84%, transparent); border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--wa-line-2); }
+:root[data-desktop] .hero-picture:hover { background: var(--wa-panel-solid); }
+:root[data-desktop] .hero-picture .ic { width: 16px; height: 16px; }
+@container desk (max-width: 640px) { :root[data-desktop] .hero-picture { inset: 0 auto auto 0; } }
+:root[data-desktop] .wafu-hero-sub { text-shadow: 0 0 2px var(--wa-bg), 0 0 5px var(--wa-bg), 0 0 9px var(--wa-bg); }
+
 /* ---------- Controls: one height and one size of type on every page ----------
  * Buttons, fields and segmented controls that stand in a row are --ctl high. */
 :root[data-desktop] { --ctl: 32px; }

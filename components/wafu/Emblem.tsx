@@ -1,10 +1,8 @@
-import { useId } from 'react';
-
 /**
  * Each theme's emblem, flat and in few colours (app/icons.css). 桔梗 is the bellflower of the app's own icon. 時雨 is
  * drawn after her own things: the ice-blue flask she carries, its cap flipped open and a snowy ridge on the front, with
- * her two red hairpins; `halo` adds hers above it. The emblem stands for the theme wherever one is named: the settings
- * title and cards, the assistant, the home bar, and the end of 時雨's opening.
+ * her two red hairpins. The emblem stands for the theme wherever one is named: the settings title and cards, the
+ * assistant, the home bar, and the end of 時雨's opening.
  */
 const polar = (deg: number, r: number) => `${(32 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(33.5 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
 /** One petal of the bellflower, pointing up at `a` degrees: joined at the heart, full at the shoulder, then a long tip. */
@@ -43,13 +41,8 @@ function Flask() {
 export const haloRing = 'M-.165-.986.165-.986.173-.72.415-.719.537-.509.772-.636.937-.35.71-.21.83 0 .71.21.937.35.772.636.537.509.415.719.173.72.165.986-.165.986-.173.72-.415.719-.537.509-.772.636-.937.35-.71.21-.83 0-.71-.21-.937-.35-.772-.636-.537-.509-.415-.719-.173-.72Z';
 export const haloHeart = 'M0-.36.312-.18V.18L0 .36-.312.18V-.18ZM0-.36V-.6M.312-.18.52-.3M.312.18.52.3M0 .36V.6M-.312.18-.52.3M-.312-.18-.52-.3';
 
-export default function Emblem({ theme, size = 26, halo = false, className = '' }: { theme: 'kikyo' | 'shigure'; size?: number; halo?: boolean; className?: string }) {
-  const id = useId();
+export default function Emblem({ theme, size = 26, className = '' }: { theme: 'kikyo' | 'shigure'; size?: number; className?: string }) {
   return <svg className={`emblem emblem-${theme} ${className}`} viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false">
-    {theme === 'kikyo' ? <Bellflower /> : halo ? <>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dcb2ee" /><stop offset=".5" stopColor="#aab6f3" /><stop offset="1" stopColor="#7fd6ec" /></linearGradient></defs>
-      <path className="em-halo" stroke={`url(#${id})`} transform="translate(47 15) rotate(24) scale(17 12.500)" d={haloRing + haloHeart} />
-      <g transform="translate(-3.500 11) scale(.82) rotate(-7 32 36)"><Flask /></g>
-    </> : <Flask />}
+    {theme === 'kikyo' ? <Bellflower /> : <g transform="translate(3.200 3.100) scale(.94)"><Flask /></g>}
   </svg>;
 }

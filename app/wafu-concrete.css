@@ -105,8 +105,6 @@
 :root[data-wafu][data-tone='concrete'] .hero .hero-title-accent { color: var(--wa-accent); }
 :root[data-wafu][data-tone='concrete'] :is(.hero-sub, .wafu-hero-sub) { color: var(--wa-ink-2); font-weight: 400; text-shadow: none; }
 :root[data-wafu][data-tone='concrete'] .hero-title-edit-icon { background: var(--cc-lit); border-color: var(--cc-seam); }
-/* The app puts a small plate on the frame's lower corner to change the picture. */
-.hero-picture { display: none; }
 /* The clock on a small slab of its own. */
 :root[data-wafu][data-tone='concrete'] .hero .as-of { flex: none; margin: 0 26px 0 22px; padding: 12px 14px 14px; color: var(--wa-ink-2); background: var(--cc-image) -300px -90px / 640px, var(--cc-slab); border: 0; border-radius: 1px; box-shadow: var(--cc-stand); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-wafu][data-tone='concrete'] :is(.hero .as-of p, .clock-stack-heading > span) { color: var(--wa-ink-2); }
@@ -240,9 +238,9 @@
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) { padding: 3px; background: rgb(30 32 34 / .05); border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) button { border-radius: 1px; }
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) > button:is(.on, .active, .selected) { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
-:root[data-desktop][data-tone='concrete'] .hero-picture { position: absolute; z-index: 2; left: 47px; bottom: calc(var(--cc-water) + 47px); display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: var(--cc-lit); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 rgb(16 18 20 / .5); }
+/* 換圖片 is a small plate on the frame's lower corner. */
+:root[data-desktop][data-tone='concrete'] .hero-picture { left: 47px; bottom: calc(var(--cc-water) + 47px); background: var(--cc-lit); border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 rgb(16 18 20 / .5); }
 @container desk (max-width: 780px) { :root[data-desktop][data-tone='concrete'] .hero-picture { inset: 39px auto auto 39px; } }
 :root[data-desktop][data-tone='concrete'] .hero-picture:hover { background: #f7f5f1; }
-:root[data-desktop][data-tone='concrete'] .hero-picture .ic { width: 16px; height: 16px; }
 /* A chosen row takes the plate off its symbol; without a border of its own the plate leaves its outline. */
 :root[data-desktop][data-wafu][data-tone='concrete'] .desk-list tr[aria-selected='true'] > td .hanko { box-shadow: inset 0 0 0 1px currentColor; }

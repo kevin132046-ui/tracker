@@ -36,7 +36,9 @@
 .desk-title span { color: var(--wa-muted); font-size: 12px; }
 .desk-icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .desk-tool, .desk-toolbar .wafu-notify-toggle { flex: none; display: grid; place-items: center; width: 32px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
-:root[data-wafu] .desk-toolbar .wafu-notify-toggle { width: 32px; height: 28px; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-wafu] .desk-toolbar .wafu-notify-toggle { width: 32px; height: 28px; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; anchor-name: --desk-bell; }
+/* 通知 hangs from its button, but in a narrow window it stops at the sidebar instead of going behind it. */
+:root[data-desktop] .desk-toolbar .wafu-notify-panel { position: fixed; top: calc(var(--desk-bar) - 4px); right: auto; left: max(var(--desk-side) + 10px, anchor(--desk-bell right) - 460px); width: min(460px, 100vw - var(--desk-side) - 20px); }
 .desk-tool:hover:not(:disabled), :root[data-wafu] .desk-toolbar .wafu-notify-toggle:is(:hover, [aria-expanded='true']) { color: var(--wa-ink); background: var(--desk-fill); }
 .desk-tool:active:not(:disabled), .desk-tool.is-on { color: var(--wa-ink); background: rgb(var(--wa-raise-rgb) / .14); }
 .desk-tool:disabled { opacity: .35; }
@@ -163,7 +165,10 @@
 
 /* ---------- Sheets ---------- */
 :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) { background: rgb(0 0 0 / .36); backdrop-filter: none; animation: desk-fade .14s; }
-:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { border-radius: 12px; animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
+/* Below the toolbar, so that a large sheet stays clear of the window buttons. */
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .confirm-backdrop.import-backdrop, .confirm-backdrop.digest-backdrop) { padding: calc(var(--desk-bar) + 10px) 22px 18px; }
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { max-height: calc(100vh - var(--desk-bar) - 28px); border-radius: 12px; animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > :is(.desk-look, .delete-confirm) { overflow-y: auto; }
 @keyframes desk-fade { from { opacity: 0; } }
 @keyframes desk-sheet { from { opacity: 0; transform: scale(.95); } }
 .desk-look { width: min(520px, 100%); padding: 18px 20px 20px; color: var(--wa-ink); font: 13px/1.5 var(--desk-font); background: var(--wa-panel-solid); border: 1px solid var(--wa-line-2); outline: 0; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }

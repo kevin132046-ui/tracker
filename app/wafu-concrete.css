@@ -70,7 +70,7 @@
   background: var(--cc-face); border: 0; border-radius: 1px; box-shadow: var(--cc-stand); outline: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 /* In a stock's own page there is no second frame. */
-:root[data-wafu][data-tone='concrete'] .wafu-research .stock-analysis-panel.is-embedded, :root[data-tone='concrete'] .is-embedded :is(.technical-header, .technical-grid) { background: none; box-shadow: none; }
+:root[data-wafu][data-tone='concrete'] .wafu-research .stock-analysis-panel.is-embedded, :root[data-tone='concrete'] .is-embedded :is(.technical-header, .technical-grid, .stock-lots-section) { background: none; box-shadow: none; }
 /* No two slabs show the same part of the tile. */
 :root[data-wafu][data-tone='concrete'] :is(.metric-card, .panel):nth-child(2n) { --cc-at: -230px -150px; }
 :root[data-wafu][data-tone='concrete'] :is(.metric-card, .panel):nth-child(3n) { --cc-at: -410px -330px; }
@@ -150,8 +150,8 @@
 
 /* ---------- Controls ---------- */
 :root[data-wafu][data-tone='concrete'] :is(.topbar, .dashboard, .settings-panel, .modal-backdrop > *, .confirm-backdrop > *, .column-picker-layer, .wafu-assistant, .wafu-notify-panel, .wafu-music-panel)
-  :is(button, input, select, textarea, label, div, section, article, dl, p, em, a, td, .wafu-perf-legend-item, .market-pill, .metric-card-action > span, .wafu-regime-tile, .wafu-regime-chip, .wafu-regime-tag, .exposure-summary > span, .exposure-level, .exposure-tag, .count-badge,
-  .editor-title-row > span, .editor-section-heading > span, .trade-type-picker i, .summary-symbol > span, .allocation-bar-track, .allocation-bar-track > i, .exposure-stress-track, .exposure-stress-track > span, .ntc-tk, .ntc-mk, .ntc-n):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, .wafu-swatch) { border-radius: 1px; }
+  :is(button, input, select, textarea, label, form, div, section, article, dl, p, em, a, td, .stock-lot-money, .exposure-amount, .wafu-perf-legend-item, .market-pill, .metric-card-action > span, .wafu-regime-tile, .wafu-regime-chip, .wafu-regime-tag, .exposure-summary > span, .exposure-level, .exposure-tag, .count-badge,
+  .editor-title-row > span, .editor-section-heading > span, .trade-type-picker i, .summary-symbol > span, .allocation-bar-track, .allocation-bar-track > i, .exposure-stress-track, .exposure-stress-track > span, .ntc-tk, .ntc-mk, .ntc-n):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, .wafu-swatch, [class*='healthRing']) { border-radius: 1px; }
 :root[data-tone='concrete']:not([data-desktop]) :is(.modal-backdrop, .confirm-backdrop) > * { border-radius: 1px; }
 :root[data-wafu][data-tone='concrete'] :is(.panel h2, .import-modal, .import-modal h2) { color: var(--wa-ink); }
 :root[data-wafu][data-tone='concrete'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch, .import-mode-tabs, .ntc-seg) { gap: 0; padding: 3px; background: rgb(30 32 34 / .05); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
@@ -160,18 +160,26 @@
 :root[data-wafu][data-tone='concrete'] :is(.segmented button.selected, .view-switch button.active, .allocation-chart-switch button.active, .clock-zone-switch button.active, .import-mode-tabs button.active, .ntc-seg button.on) { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
 :root[data-wafu][data-tone='concrete'] .secondary-button { color: var(--wa-ink); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
 :root[data-wafu][data-tone='concrete'] .secondary-button:hover { background: #f7f5f1; box-shadow: inset 0 0 0 1px var(--wa-ink-2), 2px 2px 0 var(--cc-shadow); }
-:root[data-wafu][data-tone='concrete'] :is(.primary-button, .topbar .primary-button) { box-shadow: 2px 2px 0 var(--cc-shadow); letter-spacing: .06em; font-weight: 500; }
+:root[data-wafu][data-tone='concrete'] :is(.primary-button, .topbar .primary-button, .stock-lots-heading > button) { box-shadow: 2px 2px 0 var(--cc-shadow); letter-spacing: .06em; font-weight: 500; }
 :root[data-wafu][data-tone='concrete'] :is(input, select, textarea) { color-scheme: light; }
 :root[data-wafu][data-tone='concrete'] .panel .eyebrow::before { background: var(--wa-accent); box-shadow: none; }
 
 /* ---------- What lies inside a slab is a shallow recess ---------- */
-:root[data-wafu][data-tone='concrete'] :is(.macro-market-card, .allocation-history-controls, .exposure-summary > span, .exposure-card, .exposure-legend-item, .wafu-kpi, .count-badge, .wafu-regime-chip, .option-risk-strip, .wafu-gains-wrap, .cf-summary article, .cf-kind, .ntc-ana, .ntc-metrics > div) { background: rgb(30 32 34 / .035); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] :is(.macro-market-card, .allocation-history-controls, .exposure-summary > span, .exposure-card, .exposure-legend-item, .wafu-kpi, .count-badge, .wafu-regime-chip, .option-risk-strip, .wafu-gains-wrap, .technical-card, .stock-lot-row, .cf-summary article, .cf-kind, .ntc-ana, .ntc-metrics > div) { background: rgb(30 32 34 / .035); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); }
 :root[data-wafu][data-tone='concrete'] .allocation-history-controls button.active { color: var(--wa-ink); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] :is(.technical-overlay-switches button, .technical-close).is-active { box-shadow: 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .technical-overlay-switches button.is-active { background: var(--cc-lit); }
+/* What a chart says at the pointer covers the lines behind it. */
+:root[data-wafu][data-tone='concrete'] :is(.technical-price-tooltip, .return-chart-tooltip, .wafu-perf-tip) { background: var(--cc-lit); border: 1px solid var(--wa-ink-2); border-radius: 1px; outline: 0; box-shadow: 4px 4px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .technical-price-tooltip :is(strong, b) { color: var(--wa-ink); }
+:root[data-wafu][data-tone='concrete'] :is(.roc-breakdown-table-wrap, .import-preview-wrap) { scrollbar-color: rgb(30 32 34 / .34) transparent; }
 :root[data-wafu][data-tone='concrete'] .donut-svg-label { text-shadow: none; }
 :root[data-wafu][data-tone='concrete'] .donut-center { background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam); }
 
 /* ---------- The one colour is for what is chosen, the main action and 我的組合; everything else is grey and ink ---------- */
-:root[data-wafu][data-tone='concrete'] :is(.table-wrap td:not(.positive, .negative) > strong:not(.positive, .negative), .trade-modal h3, .option-risk-strip :is(h3, strong:not(.positive, .negative)), .technical-card-heading :is(h3, strong), .technical-title strong:not(.positive, .negative)) { color: var(--wa-ink); font-weight: 600; }
+:root[data-wafu][data-tone='concrete'] :is(.table-wrap td:not(.positive, .negative) > strong:not(.positive, .negative), .trade-modal h3, .option-risk-strip :is(h3, strong:not(.positive, .negative)), .technical-card-heading :is(h3, strong), .technical-title strong:not(.positive, .negative), .technical-quote > strong, .stock-lots-heading h3, :is(.stock-lot-summary, .stock-lot-identity, .stock-lot-readonly) strong) { color: var(--wa-ink); font-weight: 600; }
+:root[data-wafu][data-tone='concrete'] .stock-lot-row input { color: var(--wa-ink); }
+:root[data-tone='concrete'] .roc-breakdown-modal { --wa-accent: var(--wa-ink); }
 :root[data-wafu][data-tone='concrete'] .symbol-cell > strong { color: var(--wa-ink); }
 :root[data-wafu][data-tone='concrete'] th { color: var(--wa-ink-2); background: #cfcdc7; }
 /* 月曆: paler pigments, so that the ink on the strongest month still reads. */
@@ -182,7 +190,9 @@
 :root[data-tone='concrete'] .ntc-mk.is-jp { color: var(--wa-down); }
 :root[data-wafu][data-tone='concrete'] :is(.toolbar-io-button, .macro-refresh-button, .column-picker-trigger, .recon-banner button, .row-action-button, .wafu-kpis-head > button, .metric-card-action > span) { color: var(--wa-ink); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
 :root[data-wafu][data-tone='concrete'] :is(.toolbar-io-button, .macro-refresh-button, .column-picker-trigger, .recon-banner button, .row-action-button, .wafu-kpis-head > button, .metric-card-action > span):hover { background: #f7f5f1; box-shadow: inset 0 0 0 1px var(--wa-ink-2), 2px 2px 0 var(--cc-shadow); }
-:root[data-wafu][data-tone='concrete'] :is(.wafu-intro-choices button.active, .wafu-research-tabs button.on, .filter-row > button.active, .filter-sub > button.active, .exposure-switch button.active) { color: var(--wa-accent); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); font-weight: 600; }
+:root[data-wafu][data-tone='concrete'] :is(.wafu-intro-choices button.active, .wafu-research-tabs button.on, .filter-row > button.active, .exposure-switch button.active) { color: var(--wa-accent); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); font-weight: 600; }
+/* This one has a border in every state, so it keeps it: the buttons beside it stay where they are. */
+:root[data-wafu][data-tone='concrete'] .filter-sub > button.active { color: var(--wa-accent); background: var(--cc-lit); border-color: var(--cc-seam); box-shadow: 2px 2px 0 var(--cc-shadow); font-weight: 600; }
 
 /* Symbols on small plates: concrete for shares, oak for options, water for cash. */
 :root[data-wafu][data-tone='concrete'] .hanko { background: var(--cc-lit); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam), 1.5px 1.5px 0 var(--cc-shadow); }
@@ -223,6 +233,7 @@
 :root[data-tone='concrete'] :is(.desk-sidebar nav button, .desk-tool, .desk-search) { border-radius: 1px; }
 :root[data-desktop][data-tone='concrete']:not([data-desk-blur]) :is(.desk-sidebar nav [aria-current='page'], .settings-tabs button.on) { box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
 :root[data-desktop][data-tone='concrete'] :is(.desk-sidebar nav [aria-current='page'], .settings-tabs button.on) { --wa-accent: var(--cc-lit); --wa-on-accent: var(--cc-flower); }
+:root[data-desktop][data-wafu][data-tone='concrete'] .wafu-research { background: var(--cc-face); border: 0; box-shadow: var(--cc-stand); }
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .positions-toolbar .view-switch) { padding: 3px; background: rgb(30 32 34 / .05); border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button { border-radius: 1px; }
 :root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs button.on, .positions-toolbar .view-switch button.active) { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }

@@ -114,3 +114,12 @@
 .aiSources a { color: var(--wa-accent); text-decoration: underline; text-underline-offset: 2px; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aiBanner button { margin-left: auto; min-height: 30px; padding: 0 10px; color: var(--wa-ink-2); background: none; border: 1px solid var(--wa-line); border-radius: 8px; font-size: 11px; cursor: pointer; }
 @media (max-width: 720px) { .aiBanner { margin: 0 16px 14px; } .aiBanner button { margin-left: 0; } }
+
+/* 色調 → 清水 (app/wafu-concrete.css): square, and shadows as hard as everywhere else. */
+:global([data-tone='concrete']) :is(.header p, .historyHeader p) { color: var(--wa-muted); }
+:global([data-tone='concrete']) .segmented button[aria-pressed="true"] { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:global([data-tone='concrete']) .chartViewport { scrollbar-color: rgb(30 32 34 / .34) transparent; }
+:global([data-tone='concrete']) .chartBar { rx: 1px; }
+:global([data-tone='concrete']) :is(.chartBarActive, .tooltipBox) { filter: none; }
+:global([data-tone='concrete']) .tooltipBox { stroke: var(--wa-ink-2); rx: 1px; }
+:global([data-tone='concrete']) .tooltipValue { fill: var(--wa-ink); }

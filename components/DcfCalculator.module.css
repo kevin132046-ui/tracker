@@ -88,3 +88,11 @@
 .aiDiagnosis dt b { color: var(--wa-accent); font-variant-numeric: tabular-nums; }
 .aiDiagnosis dd { margin: 0; }
 .aiForecastNote { overflow-wrap: anywhere; }
+
+/* 色調 → 清水 (app/wafu-concrete.css): square, plain bars, and shadows as hard as everywhere else. */
+:global([data-tone='concrete']) :is(.identity p, .cardHeading p) { color: var(--wa-muted); }
+:global([data-tone='concrete']) :is(.identity img, .sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 1px; }
+:global([data-tone='concrete']) :is(.workspace, .projectionChart i) { box-shadow: none; }
+:global([data-tone='concrete']) .projectionChart i { background: var(--wa-accent); }
+:global([data-tone='concrete']) :is(.identity img, .loadButton) { box-shadow: 2px 2px 0 var(--cc-shadow); }
+:global([data-tone='concrete']) .tickerControl button.active { background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }

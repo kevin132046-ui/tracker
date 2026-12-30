@@ -74,6 +74,7 @@ import type { DeskView } from '@/lib/desk-nav';
 import { deskEntry, isDesktop, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
 import { readyLazy } from '@/lib/ready-lazy';
 import { chunkChanges, postTradeBatch } from '@/lib/trade-batch';
+import { comboCollateral, comboLabelOf, comboLegs, comboName, comboNet, comboOutcome, comboProblem, comboStrategy, comboTitle, comboTrades, pickComboStrike, startCombo, type ComboDraft, type ComboId, type ComboSide } from '@/lib/option-combo';
 import MusicDock from '@/components/wafu/MusicDock';
 import NotifyCenter from '@/components/wafu/NotifyCenter';
 import GuideBar from '@/components/wafu/GuideBar';
@@ -105,6 +106,7 @@ import { applyWafu, defaultWafuPreference, loadWafuPreference, resolveWafu, save
 import type { IntroStyle, IntroStylePreference, WafuIntroPreference } from '@/lib/wafu/intro';
 import { currentIntroStyle, defaultWafuIntro, introPending, liftIntroVeil, loadIntroLiteAuto, loadIntroStyle, loadWafuIntro, nextIntroStyle, saveIntroLiteAuto, saveIntroStyle, saveWafuIntro } from '@/lib/wafu/intro';
 import DatePicker from '@/components/DatePicker';
+import { ComboChips, ComboLegs, ComboSummary, comboLegNames, comboTarget } from '@/components/ComboEntry';
 import TradeColumnPicker from '@/components/TradeColumnPicker';
 import { changeActionLabels, latestRecordDate, parseTradesChanged, type TradesChanged } from '@/lib/trades-changed';
 import DailyDigestPanel from '@/components/DailyDigestPanel';
@@ -140,6 +142,9 @@ type Trade = {
   dividendCalculatedNet?: number;
   dividendAdjustment?: number;
 };
+
+/** What 新增交易 edits: a trade, or while `combo` is set the legs of a multi-leg option position. */
+type EditorTrade = Trade & { combo?: ComboDraft };
 
 // 交易與持倉 lists 未平倉 and 現金 up front; 歷史紀錄 holds the closed trades ('all' = every trade, open ones too).
 type FilterMode = 'all' | 'open' | 'closed' | 'cash';
@@ -390,8 +395,11 @@ const monthsBefore = (dateString: string, months: number) => {
   date.setUTCDate(Math.min(originalDay, lastDay));
   return date.toISOString().slice(0, 10);
 };
-// One minus sign (−) everywhere: Intl writes a hyphen, which is shorter than the + beside it.
-const figures = (locale: string, options: Intl.NumberFormatOptions) => { const intl = new Intl.NumberFormat(locale, options); return { format: (value: number) => intl.format(value).replace('-', '−') }; };
+// One minus sign (−) everywhere: Intl writes a hyphen, which is shorter than the + beside it. An amount rounded to 0 has none.
+const figures = (locale: string, options: Intl.NumberFormatOptions) => {
+  const intl = new Intl.NumberFormat(locale, options);
+  return { format: (value: number) => { const text = intl.format(value); return text.replace('-', /[1-9∞]/.test(text) ? '−' : ''); } };
+};
 const money = figures('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 const yenMoney = figures('ja-JP', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const quantityNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
@@ -1273,7 +1281,7 @@ export default function Home() {
   const [brokerHubLoading, setBrokerHubLoading] = useState(true);
   const [brokerHubToggleSaving, setBrokerHubToggleSaving] = useState(false);
   const [brokerWorkspaceSeed, setBrokerWorkspaceSeed] = useState<BrokerWorkspace | null>(null);
-  const [editor, setEditor] = useState<Trade | null>(null);
+  const [editor, setEditor] = useState<EditorTrade | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -2768,8 +2776,52 @@ export default function Home() {
   const editorOptionRight = editor && editorMarket === 'US' ? optionRightOf({ ...editor, market: editorMarket }) : null;
   const editorUnderlyingSymbol = editorOptionRight ? underlyingSymbolOf(editor?.ticker) : '';
   const editorUnderlyingQuote = editorUnderlyingSymbol ? underlyingQuotes[editorUnderlyingSymbol] ?? null : null;
+  // 組合策略 (跨式、勒式、價差…): the legs share the ticker, the dates and the number of sets; each is stored as
+  // a trade of its own.
+  const editorCombo = editor?.combo && !editor.id && editorMarket === 'US' && (editor.type === 'Sell' || editor.type === 'Buy') ? editor.combo : null;
+  const editorComboView = (() => {
+    if (!editor || !editorCombo) return null;
+    const side: ComboSide = editor.type === 'Buy' ? 1 : -1;
+    const quantity = Math.abs(editor.quantity) || 0;
+    const legs = comboLegs(editorCombo, side);
+    const days = daysToExpiry(editor.expiryDate, todayKey);
+    const records = comboTrades(editorCombo, side, { quantity, fees: editor.fees, notes: editor.notes })?.map((leg): Trade => ({ ...editor, ...leg, market: 'US' }));
+    const pnl = records?.reduce((sum, trade) => sum + metrics(trade).pnl, 0) ?? null;
+    const capital = records?.reduce((sum, trade) => sum + investedCapitalUsd(trade, 1), 0) ?? 0;
+    const spot = editorUnderlyingQuote?.price ?? null;
+    const deltas = legs.map((leg) => leg.strike === null || days === null || spot === null ? null : analyzeOptionPosition({
+      right: leg.right, direction: leg.direction, quantity, strike: leg.strike, daysToExpiry: days, optionPrice: editor.status === 'open' && leg.current ? leg.current : leg.entry, underlyingPrice: spot,
+    }).positionDelta);
+    return {
+      side, legs, days, records, pnl, name: comboName(editorCombo), title: comboTitle(editorCombo.id, side),
+      roc: pnl !== null && capital > 0 ? pnl / capital : null, net: comboNet(legs), now: comboNet(legs, 'current'),
+      outcome: comboOutcome(legs, quantity, editor.fees), collateral: comboCollateral(legs, quantity),
+      delta: deltas.every((delta) => delta !== null) ? deltas.reduce<number>((sum, delta) => sum + delta!, 0) : null,
+    };
+  })();
+  const editorPreviewPnl = editorComboView ? editorComboView.pnl : editorPreviewMetrics?.pnl;
+  const editorPreviewRoc = editorComboView ? editorComboView.roc : editorPreviewMetrics?.roc;
+  /** Starts a combination with what is already typed for the same kind of option. */
+  const pickCombo = (id: ComboId) => setEditor((current) => {
+    if (!current || current.combo?.id === id) return current;
+    const right = optionRightFromEvent(current.event);
+    const typed = current.combo
+      ? comboStrategy(current.combo.id).legs.map((leg, index) => ({ ...leg, ...current.combo!.legs[index] }))
+      : right ? [{ right, direction: -1 as ComboSide, strike: current.strike ?? '', entry: current.entryPrice > 0 ? String(current.entryPrice) : '', current: current.currentPrice ? String(current.currentPrice) : '' }] : [];
+    return { ...current, type: current.type === 'Buy' ? 'Buy' : 'Sell', event: 'PUT', ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual', combo: startCombo(id, typed) };
+  });
+  /** One option again: the leg of that kind keeps its strike and prices. */
+  const pickSingle = (type: 'Sell' | 'Buy', event: 'PUT' | 'CALL') => setEditor((current) => {
+    if (!current) return current;
+    const at = current.combo ? comboStrategy(current.combo.id).legs.findIndex((leg) => leg.right === (event === 'PUT' ? 'put' : 'call')) : -1;
+    const kept = at < 0 ? null : current.combo!.legs[at];
+    return {
+      ...current, type, event, ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual', combo: undefined,
+      ...(kept ? { strike: kept.strike, entryPrice: Number(kept.entry) || 0, currentPrice: Number(kept.current || kept.entry) || 0 } : null),
+    };
+  });
   const editorOption = (() => {
-    if (!editor || !editorOptionRight) return null;
+    if (!editor || !editorOptionRight || editorCombo) return null;
     const quantity = Math.abs(editor.quantity) || 0;
     const strike = parseStrike(editor.strike);
     const direction: 1 | -1 = isShortTrade(editor) ? -1 : 1;
@@ -3511,6 +3563,7 @@ export default function Home() {
     if (editor.status === 'closed' && !editor.closeDate) return notify('請填寫平倉日', 'problem');
     if (editor.closeDate && editor.closeDate < editor.openDate) return notify('平倉日不得早於開倉日', 'problem');
     if (!(editor.quantity > 0)) return notify(editor.type === 'CASH' ? '請輸入大於 0 的現金餘額' : '請輸入大於 0 的持倉數量', 'problem');
+    if (editorCombo && editorComboView) return saveCombo(editorCombo, editorComboView.side, editorComboView.records);
     setSaving(true);
     try {
       const cash = editor.type === 'CASH';
@@ -3532,6 +3585,25 @@ export default function Home() {
       const saved = await persistTrade(preparedTrade, editor.id ? 'PUT' : 'POST');
       setEditor(null);
       notifyUndo('交易已安全儲存', async () => { if (before) await persistTrade(before, 'PUT'); else await changeTrades({ deletes: [saved.id] }); });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '儲存失敗', 'problem');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Every leg of a combination in one request: all of them are stored, or none. */
+  async function saveCombo(combo: ComboDraft, side: ComboSide, records: Trade[] | null | undefined) {
+    const problem = comboProblem(combo, side, editor?.status === 'closed');
+    if (problem || !records) return notify(problem ?? '請填寫每一腿的成交價', 'problem');
+    setSaving(true);
+    try {
+      const ticker = normalizeTickerForMarket(editor?.ticker, 'US');
+      const saved = await postTradeBatch<Trade>({ updates: [], deletes: [], creates: records.map((trade) => ({ ...trade, ticker })) });
+      setTrades((current) => [...saved, ...current]);
+      setEditor(null);
+      window.setTimeout(() => void refreshDividendCash(false), 0);
+      notifyUndo(`${comboName(combo)} 已儲存（${saved.length} 筆）`, () => changeTrades({ deletes: saved.map((trade) => trade.id) }));
     } catch (error) {
       notify(error instanceof Error ? error.message : '儲存失敗', 'problem');
     } finally {
@@ -3821,7 +3893,7 @@ export default function Home() {
         const chartOf = dividendSource || (isCashTrade(trade) ? null : trade.ticker);
         return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><Icon name="market" /></button></span> : cell}</td>;
       }
-      case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : trade.type}</span></td>;
+      case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : [trade.type, comboLabelOf(trade.notes)].filter(Boolean).join(' · ')}</span></td>;
       case 'dates': return <td key={columnId} className={customTradeColumns ? 'trade-dates-cell' : undefined}><strong>{dateLabel(trade.openDate)}</strong><span className="subtle">Exp {dateLabel(trade.expiryDate)}</span></td>;
       case 'strike': return <td key={columnId}>{trade.strike || '—'}</td>;
       case 'quantity': return <td key={columnId}>{isCashTrade(trade) ? nativeMoney(trade.ticker, trade.quantity) : trade.quantity}</td>;
@@ -4473,7 +4545,7 @@ export default function Home() {
       {manualQuotesOpen && <Suspense fallback={null}><ManualQuotes rows={manualQuoteRows} onSave={saveManualQuotes} onClose={() => setManualQuotesOpen(false)} /></Suspense>}
       {editor && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}>
         <section className="trade-modal" role="dialog" aria-modal="true" aria-labelledby="trade-editor-title">
-          <header><div><p className="eyebrow">Trade workspace</p><div className="editor-title-row"><h2 id="trade-editor-title">{editor.id ? '編輯交易' : '新增交易'}</h2><span>{editor.id ? `#${editor.id}` : 'New position'}</span></div></div><button className="close-button" onClick={() => setEditor(null)} aria-label="關閉">×</button></header>
+          <header><div><p className="eyebrow">Trade workspace</p><div className="editor-title-row"><h2 id="trade-editor-title">{editor.id ? '編輯交易' : '新增交易'}</h2>{(editor.id > 0 || !desktop) && <span>{editor.id ? `#${editor.id}` : 'New position'}</span>}</div></div><button className="close-button" onClick={() => setEditor(null)} aria-label="關閉">×</button></header>
           <form onSubmit={saveEditor}>
             <div className="editor-layout">
               <div className="editor-fields">
@@ -4481,7 +4553,7 @@ export default function Home() {
                   <div className="editor-section-heading"><span>01</span><div><h3>交易設定</h3><p>先選擇交易方向，再搜尋標的與策略。</p></div></div>
                   <fieldset className="choice-field editor-market-switch"><legend>{editor.type === 'CASH' ? '現金幣別' : '股票市場'}</legend><div className="market-choice">
                     <button type="button" className={editorMarket === 'US' ? 'active' : ''} onClick={() => { setEditor({ ...editor, market: 'US', ticker: editor.type === 'CASH' ? 'USD' : isJapaneseTicker(editor.ticker) ? '' : editor.ticker, event: editor.type === 'CASH' ? 'CASH' : editor.event }); setSymbolSuggestions([]); setEditorQuote(null); }}>美元 USD</button>
-                    <button type="button" className={editorMarket === 'JP' ? 'active' : ''} onClick={() => { setEditor(editor.type === 'CASH' ? { ...editor, market: 'JP', ticker: 'JPY', event: 'CASH', quoteMode: 'manual' } : { ...editor, market: 'JP', ticker: isJapaneseTicker(editor.ticker) ? editor.ticker : '', type: 'SDI', event: 'STOCK', quoteMode: 'auto' }); setSymbolSuggestions([]); setEditorQuote(null); }}>日圓 JPY</button>
+                    <button type="button" className={editorMarket === 'JP' ? 'active' : ''} onClick={() => { setEditor(editor.type === 'CASH' ? { ...editor, market: 'JP', ticker: 'JPY', event: 'CASH', quoteMode: 'manual' } : { ...editor, market: 'JP', ticker: isJapaneseTicker(editor.ticker) ? editor.ticker : '', type: 'SDI', event: 'STOCK', quoteMode: 'auto', combo: undefined }); setSymbolSuggestions([]); setEditorQuote(null); }}>日圓 JPY</button>
                   </div><small>{editor.type === 'CASH' ? '現金以原幣餘額保存；組合總值會用最新 USD／JPY 匯率換算。' : editorMarket === 'JP' ? '支援東京證券交易所 4 位股票代碼，價格以日圓顯示。' : '支援美股、ETF 與選擇權交易。'}</small></fieldset>
                   <fieldset className="choice-field"><legend>交易類型</legend><div className="trade-type-picker">
                     {([
@@ -4490,12 +4562,13 @@ export default function Home() {
                       ['Ass', '指派', '承接標的', 'assign'],
                       ['SDI', '股票', '現股持倉', 'market'],
                       ['CASH', '現金', 'USD／JPY 餘額', 'cash'],
-                    ] as const).map(([type, label, description, icon]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i aria-hidden="true"><Icon name={icon} /></i><span><strong>{label}</strong><small>{description}</small></span></button>)}
+                    ] as const).map(([type, label, description, icon]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, combo: type === 'Sell' || type === 'Buy' ? editor.combo : undefined, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i aria-hidden="true"><Icon name={icon} /></i><span><strong>{label}</strong><small>{description}</small></span></button>)}
                   </div></fieldset>
                   {editorMarket === 'US' && <div className="strategy-shortcuts" role="group" aria-label="選擇權快速策略"><span>快速策略</span>{([['Sell', 'PUT', '賣 PUT'], ['Sell', 'CALL', '賣 CALL'], ['Buy', 'PUT', '買 PUT'], ['Buy', 'CALL', '買 CALL']] as const).map(([type, event, text]) => {
-                    const selected = editor.type === type && editor.event === event;
-                    return <button type="button" key={text} className={`${type === 'Sell' ? 'is-sell' : 'is-buy'} ${selected ? 'active' : ''}`} aria-pressed={selected} onClick={() => setEditor((current) => current ? { ...current, type, event, ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual' } : current)}>{text}</button>;
+                    const selected = !editorCombo && editor.type === type && editor.event === event;
+                    return <button type="button" key={text} className={`${type === 'Sell' ? 'is-sell' : 'is-buy'} ${selected ? 'active' : ''}`} aria-pressed={selected} onClick={() => pickSingle(type, event)}>{text}</button>;
                   })}</div>}
+                  {editorMarket === 'US' && !editor.id && <ComboChips value={editorCombo?.id ?? null} onPick={pickCombo} />}
                   <div className="form-grid">
                     <label className="ticker-search-field">{editor.type === 'CASH' ? '幣別' : 'Ticker'}
                       <span className="ticker-input-shell">
@@ -4536,9 +4609,21 @@ export default function Home() {
                         ><span><strong>{suggestion.symbol}</strong>{suggestion.name}</span><small>{suggestion.exchange || suggestion.type}</small></button>)}
                       </span>}
                     </label>
+                    {editorCombo && editorComboView ? <div className="combo-what"><span>策略／事件</span><strong>{editorComboView.title}</strong><small>{comboStrategy(editorCombo.id).hint}</small></div> : <>
                     <label>策略／事件<input required readOnly={editor.type === 'CASH'} value={editor.type === 'CASH' ? 'CASH' : editor.event} onChange={(event) => setEditor({ ...editor, event: event.target.value.toUpperCase() })} placeholder="PUT / CALL / STOCK" /></label>
                     <label>履約價／組合<input readOnly={editor.type === 'CASH'} value={editor.type === 'CASH' ? '不適用' : editor.strike ?? ''} onChange={(event) => setEditor({ ...editor, strike: event.target.value })} placeholder="70 或 185/180" /></label>
+                    </>}
                   </div>
+                  {editorCombo && editorComboView && <>
+                    <ComboLegs draft={editorCombo} side={editorComboView.side} closed={editor.status === 'closed'} quantity={Math.abs(editor.quantity) || 0} money={money.format} onChange={(combo) => setEditor((current) => current ? { ...current, combo } : current)} />
+                    <div className="strike-chip-row">
+                      <span className="strike-chip-label" aria-live="polite">{editorUnderlyingQuote ? <>履約價快選<b>{`${editorUnderlyingSymbol} ${quoteSessionLabel(editorUnderlyingQuote.session)} ${money.format(editorUnderlyingQuote.price)}`}</b><i>{comboTarget(editorCombo, editorComboView.side)}</i></> : editorUnderlyingSymbol ? underlyingFailures.has(editorUnderlyingSymbol) ? `暫時無法取得 ${editorUnderlyingSymbol} 報價，請直接輸入履約價` : `正在讀取 ${editorUnderlyingSymbol} 報價…` : '輸入 Ticker 後會顯示現價附近的履約價'}</span>
+                      {editorUnderlyingQuote && <div className="strike-chips" role="group" aria-label="現價附近的履約價">{strikeChoices(editorUnderlyingQuote.price).map(({ strike, offset }) => {
+                        const selected = editorComboView.legs.some((leg) => leg.strike === strike);
+                        return <button type="button" key={strike} className={selected ? 'active' : ''} aria-pressed={selected} title={offset === 0 ? '價平' : `現價 ${signedPercent(offset)}`} onClick={() => setEditor((current) => current?.combo ? { ...current, combo: pickComboStrike(current.combo, strike) } : current)}>{quantityNumber.format(strike)}<small>{offset === 0 ? 'ATM' : signedPercent(offset)}</small></button>;
+                      })}</div>}
+                    </div>
+                  </>}
                   {editorOption && <div className="strike-chip-row">
                     <span className="strike-chip-label" aria-live="polite">{editorUnderlyingQuote ? <>履約價快選<b>{`${editorUnderlyingSymbol} ${quoteSessionLabel(editorUnderlyingQuote.session)} ${money.format(editorUnderlyingQuote.price)}`}</b></> : editorUnderlyingSymbol ? underlyingFailures.has(editorUnderlyingSymbol) ? `暫時無法取得 ${editorUnderlyingSymbol} 報價，請直接輸入履約價` : `正在讀取 ${editorUnderlyingSymbol} 報價…` : '輸入 Ticker 後會顯示現價附近的履約價'}</span>
                     {editorUnderlyingQuote && <div className="strike-chips" role="group" aria-label="現價附近的履約價">{strikeChoices(editorUnderlyingQuote.price).map(({ strike, offset }) => {
@@ -4555,19 +4640,23 @@ export default function Home() {
                     <DatePicker label="開倉日" kind="open" required value={editor.openDate} todayKey={todayKey} market={editorMarket} onChange={(value) => setEditor((current) => current ? { ...current, openDate: value } : current)} />
                     {editor.type !== 'CASH' && <DatePicker label="到期日" kind="expiry" value={editor.expiryDate ?? ''} todayKey={todayKey} market={editorMarket} referenceDate={editor.openDate} onChange={(value) => setEditor((current) => current ? { ...current, expiryDate: value || null } : current)} />}
                     {editor.type !== 'CASH' && <DatePicker label="平倉日" kind="close" value={editor.closeDate ?? ''} todayKey={todayKey} market={editorMarket} min={editor.openDate} expiryDate={editor.expiryDate} onChange={(value) => setEditor((current) => current ? { ...current, closeDate: value || null, status: value ? 'closed' : 'open' } : current)} />}
-                    <label>{editor.type === 'CASH' ? '現金餘額' : '數量'}<input min="0" step="0.01" type="number" value={editor.quantity} onChange={(event) => setEditor({ ...editor, quantity: Number(event.target.value), collateral: editor.type === 'CASH' ? Number(event.target.value) : editor.collateral })} /></label>
+                    <label>{editor.type === 'CASH' ? '現金餘額' : editorCombo ? '組數' : '數量'}<input min="0" step="0.01" type="number" value={editor.quantity} onChange={(event) => setEditor({ ...editor, quantity: Number(event.target.value), collateral: editor.type === 'CASH' ? Number(event.target.value) : editor.collateral })} /></label>
                   </div>
                 </section>
 
                 <section className="editor-section">
                   <div className="editor-section-heading"><span>03</span><div><h3>價格與風險</h3><p>輸入價格、費用與投入資本，損益會立即重算。</p></div></div>
                   {editor.type === 'CASH' ? <div className="cash-editor-info"><span>{editorCurrencySymbol}</span><div><strong>{editorPriceMoney(editor.quantity)}</strong><small>現金不需股票報價；會以 {editorDisplayTicker} 原幣保存並納入持倉配置。</small></div></div> : <>
-                  <div className="form-grid price-fields">
+                  {editorCombo && editorComboView ? <div className="form-grid combo-costs">
+                    <label>手續費（合計）<div className="money-input"><span>$</span><input min="0" step="0.01" type="number" value={editor.fees} onChange={(event) => setEditor({ ...editor, fees: Number(event.target.value) })} /></div></label>
+                    {editorComboView.collateral === 0 ? <div className="combo-what"><span>擔保／投入資本</span><small>買進的一腿已涵蓋風險，不需另外的擔保</small></div>
+                      : <label>擔保（合計）<div className="money-input"><span>$</span><input min="0" step="0.01" type="number" value={editorCombo.collateral} placeholder={editorComboView.collateral === null ? '自動計算' : `自動 ${quantityNumber.format(editorComboView.collateral)}`} onChange={(event) => setEditor({ ...editor, combo: { ...editorCombo, collateral: event.target.value } })} /></div></label>}
+                  </div> : <div className="form-grid price-fields">
                     <label>成本／成交價<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.entryPrice} onChange={(event) => setEditor({ ...editor, entryPrice: Number(event.target.value) })} /></div></label>
                     <label><span className="field-label-row"><span>持倉／平倉價</span>{editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && <small>自動填入</small>}</span><div className={`money-input ${editorQuoteLoading ? 'is-quote-loading' : ''}`} aria-busy={editorQuoteLoading}><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" readOnly={editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto'} value={editor.currentPrice ?? ''} onChange={(event) => setEditor({ ...editor, currentPrice: event.target.value === '' ? null : Number(event.target.value) })} />{editorQuoteLoading && <i className="quote-price-spinner" aria-label="正在取得報價" />}</div>{editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && <span className={`auto-quote-status ${editorQuoteError ? 'error' : ''}`} aria-live="polite">{editorQuoteLoading ? '正在取得最新可用報價…' : editorQuoteError ? <>{editorQuoteError}<button type="button" onClick={() => setEditorQuoteRetry((current) => current + 1)}>重試</button></> : editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)} 已填入` : '輸入 Ticker 後會自動填入'}</span>}</label>
                     <label>手續費<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.fees} onChange={(event) => setEditor({ ...editor, fees: Number(event.target.value) })} /></div></label>
                     <label>擔保／投入資本<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.collateral} onChange={(event) => setEditor({ ...editor, collateral: Number(event.target.value) })} /></div></label>
-                  </div>
+                  </div>}
                   {editorOption?.autoCollateral != null && <div className="collateral-helper">
                     <span>{`賣出 PUT 擔保：履約價 ${quantityNumber.format(editorOption.strike ?? 0)} × 100 × ${quantityNumber.format(Math.abs(editor.quantity))} 口 = `}<b>{money.format(editorOption.autoCollateral)}</b></span>
                     {editor.collateral === editorOption.autoCollateral
@@ -4585,10 +4674,11 @@ export default function Home() {
               <aside className="editor-summary">
                 <div className="summary-sticky">
                    <p className="eyebrow">Live preview</p><h3>{editor.type === 'CASH' ? '現金預覽' : '交易預覽'}</h3>
-                  <div className="summary-symbol"><span>{editorDisplayTicker?.slice(0, 1) || '—'}</span><div><strong>{editorDisplayTicker || '尚未選擇標的'}</strong><small>{editorMarket === 'JP' ? '日本 · ' : '美國 · '}{editor.event || '選擇策略'}</small></div></div>
-                   <div className="summary-price-pair">{editor.type === 'CASH' ? <><div><span>原幣餘額</span><strong>{editorPriceMoney(editor.quantity)}</strong></div><div><span>組合換算 USD</span><strong>{money.format(editorPreviewMetrics?.marketValue ?? 0)}</strong></div></> : <><div><span>買入／成交價</span><strong>{editorPriceMoney(editor.entryPrice)}</strong></div><div><span>目前價格</span><strong>{editor.currentPrice === null ? '尚未設定' : editorPriceMoney(editor.currentPrice)}</strong></div></>}</div>
-                   <div className="summary-result"><span>{editor.type === 'CASH' ? '納入組合價值（USD）' : '即時計算損益（USD）'}</span><strong className={editor.type === 'CASH' ? '' : (editorPreviewMetrics?.pnl ?? 0) >= 0 ? 'positive' : 'negative'}>{money.format(editor.type === 'CASH' ? editorPreviewMetrics?.marketValue ?? 0 : editorPreviewMetrics?.pnl ?? 0)}</strong></div>
-                   <dl>{editor.type === 'CASH' ? <><div><dt>幣別</dt><dd>{editorDisplayTicker}</dd></div><div><dt>狀態</dt><dd>可用現金</dd></div><div><dt>報價</dt><dd>不需股票 API</dd></div></> : <><div><dt>ROC</dt><dd className={(editorPreviewMetrics?.roc ?? 0) >= 0 ? 'positive' : 'negative'}>{percent.format(editorPreviewMetrics?.roc ?? 0)}</dd></div><div><dt>持有天數</dt><dd>{editorPreviewMetrics?.days || 0} 天</dd></div><div><dt>狀態</dt><dd>{editor.status === 'open' ? '未平倉' : '已平倉'}</dd></div><div><dt>報價</dt><dd>{editorQuoteLoading ? '讀取中…' : editor.quoteMode === 'auto' && editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)}` : editor.quoteMode === 'auto' ? '自動更新' : '手動價格'}</dd></div></>}</dl>
+                  <div className="summary-symbol"><span>{editorDisplayTicker?.slice(0, 1) || '—'}</span><div><strong>{editorDisplayTicker || '尚未選擇標的'}</strong><small>{editorMarket === 'JP' ? '日本 · ' : '美國 · '}{editorComboView ? editorComboView.title : editor.event || '選擇策略'}</small></div></div>
+                   <div className="summary-price-pair">{editor.type === 'CASH' ? <><div><span>原幣餘額</span><strong>{editorPriceMoney(editor.quantity)}</strong></div><div><span>組合換算 USD</span><strong>{money.format(editorPreviewMetrics?.marketValue ?? 0)}</strong></div></> : editorComboView ? <><div><span>{(editorComboView.net ?? -editorComboView.side) >= 0 ? '每組淨收' : '每組淨付'}</span><strong>{editorComboView.net === null ? '尚未設定' : money.format(Math.abs(editorComboView.net))}</strong></div><div><span>{editor.status === 'closed' ? '平倉每組' : '目前每組'}</span><strong>{editorComboView.now === null ? '尚未設定' : money.format(Math.abs(editorComboView.now))}</strong></div></> : <><div><span>買入／成交價</span><strong>{editorPriceMoney(editor.entryPrice)}</strong></div><div><span>目前價格</span><strong>{editor.currentPrice === null ? '尚未設定' : editorPriceMoney(editor.currentPrice)}</strong></div></>}</div>
+                   <div className="summary-result"><span>{editor.type === 'CASH' ? '納入組合價值（USD）' : '即時計算損益（USD）'}</span><strong className={editor.type === 'CASH' ? '' : (editorPreviewPnl ?? 0) >= 0 ? 'positive' : 'negative'}>{money.format(editor.type === 'CASH' ? editorPreviewMetrics?.marketValue ?? 0 : editorPreviewPnl ?? 0)}</strong></div>
+                   <dl>{editor.type === 'CASH' ? <><div><dt>幣別</dt><dd>{editorDisplayTicker}</dd></div><div><dt>狀態</dt><dd>可用現金</dd></div><div><dt>報價</dt><dd>不需股票 API</dd></div></> : <><div><dt>ROC</dt><dd className={(editorPreviewRoc ?? 0) >= 0 ? 'positive' : 'negative'}>{percent.format(editorPreviewRoc ?? 0)}</dd></div><div><dt>持有天數</dt><dd>{editorPreviewMetrics?.days || 0} 天</dd></div><div><dt>狀態</dt><dd>{editor.status === 'open' ? '未平倉' : '已平倉'}</dd></div><div><dt>報價</dt><dd>{editorQuoteLoading ? '讀取中…' : editor.quoteMode === 'auto' && editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)}` : editor.quoteMode === 'auto' ? '自動更新' : '手動價格'}</dd></div></>}</dl>
+                  {editorComboView && <ComboSummary outcome={editorComboView.outcome} days={editorComboView.days} delta={editorComboView.delta === null ? null : `${signedDecimal(editorComboView.delta)} 股`} money={money.format} />}
                   {editorOption && <div className="option-summary">
                     <p className="eyebrow">Option analytics</p>
                     <dl>
@@ -4609,7 +4699,7 @@ export default function Home() {
                 </div>
               </aside>
             </div>
-            <footer className="editor-actions">{editor.id > 0 && <button type="button" className="editor-delete-button" onClick={() => setDeleteCandidate(editor)}>刪除交易</button>}<p><span>●</span> 資料會安全儲存並立即更新儀表板</p><button type="button" className="cancel-button" onClick={() => setEditor(null)}>取消</button><button className="primary-button save-button" disabled={saving || editorQuoteLoading}>{saving ? '儲存中…' : editorQuoteLoading ? '取得報價中…' : '儲存交易'}</button></footer>
+            <footer className="editor-actions">{editor.id > 0 && <button type="button" className="editor-delete-button" onClick={() => setDeleteCandidate(editor)}>刪除交易</button>}<p><span>●</span> {editorCombo && editorComboView ? `會存成 ${editorCombo.legs.length} 筆（${comboLegNames(editorCombo, editorComboView.side)}），備註標上【${editorComboView.name}】` : '資料會安全儲存並立即更新儀表板'}</p><button type="button" className="cancel-button" onClick={() => setEditor(null)}>取消</button><button className="primary-button save-button" disabled={saving || editorQuoteLoading}>{saving ? '儲存中…' : editorQuoteLoading ? '取得報價中…' : '儲存交易'}</button></footer>
           </form>
         </section>
       </div>}

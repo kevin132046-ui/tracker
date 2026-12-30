@@ -219,6 +219,8 @@
 .wafu-mq-hint { color: var(--wa-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wafu-mq-input { display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 36px; border: 1px solid var(--wa-line); border-radius: 8px; background: var(--wa-raise); }
 .wafu-mq-input:focus-within { border-color: var(--wa-accent); }
+/* The frame shows the focus; the field in it has no second one. */
+:root[data-wafu] .wafu-mq-input input:focus-visible { outline: 0; box-shadow: none; }
 .wafu-mq-row.is-bad .wafu-mq-input { border-color: var(--wa-down); }
 .wafu-mq-input i { font-style: normal; color: var(--wa-muted); font-size: 12px; }
 .wafu-mq-input input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--wa-ink); font: 600 14px/1 inherit; font-variant-numeric: tabular-nums; text-align: right; }

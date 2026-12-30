@@ -12,20 +12,22 @@ import {
   type TradeColumnId,
 } from '@/lib/trade-columns';
 
-type PanelPlacement = { mode: 'sheet' } | { mode: 'popover'; left: number; top?: number; bottom?: number; maxHeight: number };
+type PanelPlacement = { mode: 'sheet' } | { mode: 'popover'; width: number; left: number; top?: number; bottom?: number; maxHeight: number };
 
-const panelWidth = 360;
+/** Wider with larger text (文字大小 in the desktop app sets --z), so that a column's name stays on one line. */
+const panelWidth = () => 360 * (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1);
 const sheetBreakpoint = 720;
 
 function placementFor(trigger: HTMLElement): PanelPlacement {
   if (window.innerWidth <= sheetBreakpoint) return { mode: 'sheet' };
   const rect = trigger.getBoundingClientRect();
-  const left = Math.min(Math.max(12, rect.right - panelWidth), window.innerWidth - panelWidth - 12);
+  const width = panelWidth();
+  const left = Math.min(Math.max(12, rect.right - width), window.innerWidth - width - 12);
   const below = window.innerHeight - rect.bottom - 20;
   const above = rect.top - 20;
   return below >= 380 || below >= above
-    ? { mode: 'popover', left, top: rect.bottom + 8, maxHeight: Math.max(220, below) }
-    : { mode: 'popover', left, bottom: window.innerHeight - rect.top + 8, maxHeight: Math.max(220, above) };
+    ? { mode: 'popover', width, left, top: rect.bottom + 8, maxHeight: Math.max(220, below) }
+    : { mode: 'popover', width, left, bottom: window.innerHeight - rect.top + 8, maxHeight: Math.max(220, above) };
 }
 
 /** 「欄位」 button and its popover for choosing the trade details columns. */
@@ -80,7 +82,7 @@ export default function TradeColumnPicker({ columns, onChange }: { columns: Trad
       className="column-picker-panel"
       role="dialog"
       aria-label="選擇交易明細欄位"
-      style={placement.mode === 'popover' ? { left: placement.left, top: placement.top, bottom: placement.bottom, maxHeight: placement.maxHeight, width: panelWidth } : undefined}
+      style={placement.mode === 'popover' ? { left: placement.left, top: placement.top, bottom: placement.bottom, maxHeight: placement.maxHeight, width: placement.width } : undefined}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (next && !event.currentTarget.contains(next) && !triggerRef.current?.contains(next)) setPlacement(null);

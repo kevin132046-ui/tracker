@@ -168,6 +168,9 @@
 :root[data-wafu] .visual-positions, :root[data-wafu] .table-wrap { scrollbar-color: rgb(var(--wa-line-2-rgb) / .4) transparent; }
 
 /* ---------- Dialogs and the settings panel ---------- */
+/* What lies over the page is opaque: a panel's own colour lets a little through, and over text that is the text underneath. */
+:root[data-wafu] :is(.trade-modal, .import-modal, .filing-modal, .roc-breakdown-modal, .digest-modal, .dividend-adjustment-modal, .delete-confirm, .wafu-mq, .column-picker-panel, .date-picker-popover, .symbol-results, .wafu-vfields-panel) { --wa-panel: var(--wa-panel-solid); }
+:root[data-wafu] :is(.wafu-music-panel, .wafu-homebar-menu, .language-picker-menu) { background: linear-gradient(var(--wa-panel-hi) 0 0), var(--wa-panel-solid); }
 :root[data-wafu] .trade-modal, :root[data-wafu] .import-modal, :root[data-wafu] .filing-modal, :root[data-wafu] .roc-breakdown-modal, :root[data-wafu] .confirm-dialog { background: var(--wa-panel-solid); border-color: var(--wa-line-2); border-radius: var(--wa-r-lg); }
 :root[data-wafu] .settings-panel { background: var(--wa-panel-solid); border-color: var(--wa-line-2); }
 :root[data-wafu] .settings-feature-card { background: rgb(255 255 255 / .025); border-color: var(--wa-line); border-radius: var(--wa-r-lg); box-shadow: none; }

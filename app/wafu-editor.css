@@ -50,6 +50,32 @@
 :root[data-wafu] .trade-modal .strategy-shortcuts button.is-buy { border-left: 3px solid var(--wa-up); }
 :root[data-wafu] .trade-modal .strategy-shortcuts button.active { color: var(--wa-accent); background: rgb(var(--wa-accent-rgb) / .08); border-color: var(--wa-accent); box-shadow: none; }
 
+/* 組合策略: a row per leg (方向・種類 | 履約價 | 成交價 | 目前價); the side mark is the one of the quick strategies. */
+:root[data-wafu] .trade-modal .strategy-shortcuts + .strategy-shortcuts { margin-top: -9px; }
+.combo-what { grid-column: span 2; min-width: 0; display: grid; align-content: start; gap: 5px; color: var(--wa-ink-2); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+.combo-what strong { margin-top: 3px; color: var(--wa-ink); font-size: 16px; letter-spacing: .04em; }
+.combo-what small { color: var(--wa-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; line-height: 1.5; }
+.combo-legs { display: grid; gap: 8px; margin-top: 18px; }
+:root[data-wafu] .trade-modal .combo-row { grid-template-columns: 78px repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; }
+.combo-head { color: var(--wa-ink-2); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+.combo-head > span + span { padding-left: 14px; }
+.combo-leg > b { padding: 5px 0 5px 10px; color: var(--wa-ink); border-left: 3px solid var(--wa-line-2); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.combo-leg.is-sell > b { border-left-color: var(--wa-down); }
+.combo-leg.is-buy > b { border-left-color: var(--wa-up); }
+.combo-leg.is-active > b { color: var(--wa-accent); }
+.combo-net { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 0; color: var(--wa-ink-2); font-size: 13px; }
+.combo-net b { font-family: var(--wa-f-mono); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.combo-net b:first-of-type { color: var(--wa-ink); }
+.combo-net i { color: var(--wa-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+.combo-net em { flex-basis: 100%; color: var(--wa-gold); font-style: normal; }
+.strike-chip-label > i { color: var(--wa-muted); font-style: normal; font-weight: 400; }
+@media (max-width: 620px) {
+  :root[data-wafu] .trade-modal .combo-row { grid-template-columns: 64px repeat(3, minmax(0, 1fr)); gap: 7px; }
+  :root[data-wafu] .trade-modal .combo-row input { padding-inline: 8px; }
+  .combo-head > span + span { padding-left: 8px; }
+  .combo-what { grid-column: auto; }
+}
+
 /* ---- Live preview as a 和紙 trade slip ---- */
 :root[data-wafu] .trade-modal .editor-summary { background: color-mix(in srgb, var(--wa-panel-solid) 88%, var(--wa-gold)); border-left: 1px dashed var(--wa-line-2); }
 :root[data-wafu] .trade-modal .editor-summary h3 { margin-bottom: 16px; font-size: 20px; letter-spacing: .1em; }
@@ -70,9 +96,8 @@
 :root[data-wafu] .trade-modal .option-summary .eyebrow { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--wa-line-2); }
 :root[data-wafu] .trade-modal .summary-tip { font-size: 11.5px; }
 
-/* Footer: frosted so the fields behind it stay legible; the notes field scrolls clear of it. */
-:root[data-wafu] .trade-modal .editor-actions { background: rgb(var(--wa-bg-rgb) / .72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--wa-line-2); }
-:root[data-perf='lite'] .trade-modal .editor-actions { background: var(--wa-panel-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Footer: opaque, or the fields behind it show through; the notes field scrolls clear of it. */
+:root[data-wafu] .trade-modal .editor-actions { background: var(--wa-panel-solid); border-top: 1px solid var(--wa-line-2); }
 :root[data-wafu] .trade-modal .editor-actions p { font-size: 12px; }
 :root[data-wafu] .trade-modal .editor-fields { padding-bottom: 28px; }
 

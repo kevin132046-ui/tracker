@@ -33,7 +33,7 @@ const Icon = ({ name }: { name: keyof typeof icons }) => <svg className="desk-ic
 const sidebarKey = 'optionflow-desk-sidebar';
 /** --desk-side in app/desktop.css. */
 const sidebarWidth = 256;
-const dialogs = '.modal-backdrop, .confirm-backdrop, .settings-backdrop, .wafu-assistant-backdrop, [class*="modalBackdrop"]';
+const dialogs = '.modal-backdrop, .confirm-backdrop, .settings-backdrop, .wafu-assistant-backdrop';
 const popover = ':is([aria-haspopup], [role="combobox"])[aria-expanded="true"]';
 /** The window Esc is meant for; none while an open list, calendar or the notices take the key. */
 function topWindow() {
@@ -41,7 +41,7 @@ function topWindow() {
   return document.querySelector(`.desk-toolbar ${popover}`) || top?.querySelector(popover) ? null : top;
 }
 // 設定 and AI 助理 are side windows; the others block the page until they are answered.
-const blocking = () => Boolean(document.querySelector('.modal-backdrop, .confirm-backdrop, [class*="modalBackdrop"], html[data-wafu-intro]'));
+const blocking = () => Boolean(document.querySelector('.modal-backdrop, .confirm-backdrop, html[data-wafu-intro]'));
 const editing = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
 
 /** A stock held (or held only through options): price and today's change, a fraction; null before the first quote. */

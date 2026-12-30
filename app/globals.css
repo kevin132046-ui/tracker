@@ -223,7 +223,7 @@ button, a { touch-action: manipulation; }.shell.has-custom-background:before { t
 .technical-price-svg:focus,.technical-price-svg:focus-visible { outline: none; }
 .technical-price-guide { stroke: var(--wa-accent); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .technical-price-dot { width: 11px; height: 11px; position: absolute; z-index: 3; display: block; box-sizing: border-box; background: var(--wa-panel); border: 3px solid var(--blue); border-radius: 50%; box-shadow: 0 2px 8px rgb(0 0 0 / 0.44); pointer-events: none; transform: translate(-50%,-50%); }
-.technical-price-tooltip { min-width: 122px; position: absolute; z-index: 4; display: grid; gap: 3px; padding: 9px 11px; color: var(--wa-muted); background: rgb(var(--wa-raise-rgb) / 0.078); border: 1px solid var(--wa-accent); border-radius: 10px; box-shadow: 0 10px 24px rgb(0 0 0 / 0.352); font-size: 11px; line-height: 1.25; pointer-events: none; transform: translate(-50%,calc(-100% - 13px)); }
+.technical-price-tooltip { min-width: 122px; position: absolute; z-index: 4; display: grid; gap: 3px; padding: 9px 11px; color: var(--wa-muted); background: var(--wa-panel-solid); border: 1px solid var(--wa-accent); border-radius: 10px; box-shadow: 0 10px 24px rgb(0 0 0 / 0.352); font-size: 11px; line-height: 1.25; pointer-events: none; transform: translate(-50%,calc(-100% - 13px)); }
 .technical-price-tooltip strong { color: var(--wa-accent); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .technical-price-tooltip.align-left { transform: translate(0,calc(-100% - 13px)); }
 .technical-price-tooltip.align-right { transform: translate(-100%,calc(-100% - 13px)); }

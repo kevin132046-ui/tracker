@@ -58,6 +58,14 @@
 /* ---------- Round corners on Windows 10: desktop/round.mjs cuts them and draws the outer side of the edge ---------- */
 :root[data-desk-round] { --desk-edge: color-mix(in srgb, rgb(var(--wa-line-2-rgb)) 30%, var(--wa-bg)); }
 :root[data-desk-round]::after { content: ''; position: fixed; z-index: 2147483647; inset: 0; border: calc(1px / var(--desk-zoom, 1)) solid var(--desk-edge); border-radius: calc(10px / var(--desk-zoom, 1)); box-shadow: 0 0 0 10px var(--desk-edge); pointer-events: none; }
+.desk-grips { display: none; }
+:root[data-desk-round] .desk-grips { display: contents; }
+.desk-grips i { position: fixed; z-index: 2147483647; touch-action: none; -webkit-app-region: no-drag; }
+.desk-grips [data-edge='left'] { inset: 0 auto 0 0; width: 5px; cursor: ew-resize; }
+.desk-grips [data-edge='right'] { inset: 0 0 0 auto; width: 5px; cursor: ew-resize; }
+.desk-grips [data-edge='bottom'] { inset: auto 0 0; height: 5px; cursor: ns-resize; }
+.desk-grips [data-edge='bottom left'] { inset: auto auto 0 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.desk-grips [data-edge='bottom right'] { inset: auto 0 0 auto; width: 14px; height: 14px; cursor: nwse-resize; }
 
 /* ---------- Sidebar ---------- */
 .desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 256px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: var(--wa-panel-solid); border-right: 1px solid var(--wa-line); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }

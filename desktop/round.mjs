@@ -1,105 +1,102 @@
 // Round corners on Windows 10, which leaves every window square (Windows 11 and macOS round them by themselves).
-// The window stays an ordinary one, so resizing, snapping to a side and the maximise animation keep working: only
-// its shape leaves out the corners. A second window around it, which the mouse passes through, draws the smooth
-// edge and the shadow. Square again while maximised, full screen or snapped.
-import { BaseWindow, View, ipcMain } from 'electron';
+// The window stays an ordinary one, so dragging, snapping and the maximise animation keep working: only its shape
+// leaves out the corners. Five narrow windows along its edge, which the mouse passes through, draw the smooth line
+// and the shadow. Square again while maximised or full screen.
+import { BaseWindow, ImageView, ipcMain, nativeImage, screen } from 'electron';
 import os from 'node:os';
-import { aroundRound, insideRound } from './corners.mjs';
-
-const radius = 10; // the same in app/desktop.css
-const reach = 24; // of the shadow on every side
-const drop = 4; // the shadow lies a little lower than the window
-const steps = 12;
+import { edgeParts, paintPart, stretch, windowShape } from './corners.mjs';
 
 export const squareWindows = process.platform === 'win32' && Number(os.release().split('.')[2]) < 22000;
 
 export function roundCorners(window) {
-  const rim = new BaseWindow({
-    parent: window, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
-    focusable: false, skipTaskbar: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-  });
-  rim.setIgnoreMouseEvents(true);
-  const layer = (color) => {
-    const view = new View();
-    view.setBackgroundColor(color);
-    rim.contentView.addChildView(view);
-    return view;
-  };
-  // Layer upon layer, each smaller and darker, so that the shadow is soft.
-  const shadow = Array.from({ length: steps }, (_, step) => layer(`rgba(0, 0, 0, ${((step + 1) * 0.0045).toFixed(4)})`));
-  const edge = layer('#34373f');
-  let resizing = false;
-  let settling = null;
+  let strips = [];
+  let color = [52, 55, 63];
+  let painted = '';
+  let told = null;
   let showing = null;
-  // The page sits a little inside the window: Windows keeps room there to grab the edges.
-  let inset = { left: 0, top: 0, right: 0, bottom: 0 };
+  let grabbed = null;
 
-  const isRound = () => !(window.isMaximized() || window.isFullScreen() || window.isSnapped());
-  const pageBounds = () => {
+  // The page's size in pixels, exactly: getBounds() rounds to whole points.
+  let pixels = screen.dipToScreenRect(window, window.getBounds());
+  window.hookWindowMessage(5, (state, size) => { pixels = { width: size.readUInt16LE(0), height: size.readUInt16LE(2) }; }); // WM_SIZE
+
+  const isRound = () => !window.isMaximized() && !window.isFullScreen();
+  const scaleNow = () => screen.getDisplayMatching(window.getBounds()).scaleFactor;
+
+  const makeStrip = () => {
+    const strip = new BaseWindow({
+      parent: window, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+      focusable: false, skipTaskbar: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    });
+    strip.setIgnoreMouseEvents(true);
+    const view = new ImageView();
+    strip.contentView.addChildView(view);
+    return { strip, view };
+  };
+  const place = () => {
     const { x, y, width, height } = window.getBounds();
-    return { x: x + inset.left, y: y + inset.top, width: width - inset.left - inset.right, height: height - inset.top - inset.bottom };
+    edgeParts({ width, height }).forEach((part, index) => strips[index]?.strip.setBounds({ ...part, x: x + part.x, y: y + part.y }));
+  };
+  // Drawn longer than needed, so that a window which grows only shows more of the same picture.
+  const paint = () => {
+    const { width, height } = window.getBounds(), scale = scaleNow();
+    const long = Math.ceil(Math.max(width, height) / 1000) * 1000, wanted = [scale, long, ...color].join();
+    if (wanted === painted) return;
+    painted = wanted;
+    edgeParts({ width: long, height: long }).forEach((part, index) => {
+      const { data, ...size } = paintPart(part, { width: long, height: long }, scale, color);
+      strips[index].view.setImage(nativeImage.createFromBitmap(data, { ...size, scaleFactor: scale }));
+      strips[index].view.setBounds({ x: 0, y: 0, width: part.width, height: part.height });
+    });
   };
   const hide = () => {
     clearTimeout(showing);
-    rim.hide();
+    showing = null;
+    strips.forEach(({ strip }) => strip.hide());
   };
-  const place = () => {
-    const { x, y } = pageBounds();
-    rim.setPosition(x - reach, y - reach);
-  };
-  const draw = () => {
-    const round = isRound();
-    window.webContents.send('desktop:round', round);
-    const { x, y, width, height } = pageBounds();
-    window.setShape(round ? insideRound({ x: inset.left, y: inset.top, width, height }, radius) : []);
-    if (!round || resizing || !window.isVisible() || window.isMinimized()) {
-      hide();
-      return;
-    }
-    // One pixel over the window's own edge, so that no gap shows between the two at any display scale.
-    const area = { width: width + 2 * reach, height: height + 2 * reach };
-    rim.setBounds({ x: x - reach, y: y - reach, ...area });
-    rim.setShape(aroundRound({ x: reach + 1, y: reach + 1, width: width - 2, height: height - 2 }, radius - 1, area));
-    shadow.forEach((view, step) => {
-      const away = Math.round((reach - drop) * (1 - step / steps));
-      view.setBounds({ x: reach - away, y: reach - away + drop, width: width + 2 * away, height: height + 2 * away });
-      view.setBorderRadius(radius + away);
-    });
-    edge.setBounds({ x: reach, y: reach, width, height });
-    edge.setBorderRadius(radius);
-    if (rim.isVisible()) return;
-    // Once Windows has played its own animation of the window.
-    clearTimeout(showing);
-    showing = setTimeout(() => rim.showInactive(), 250);
-  };
-  // The page is laid out after 'resize' has been sent, so where it sits is measured a moment later.
-  const settle = () => {
-    if (window.isDestroyed() || !isRound()) return;
-    const outer = window.getBounds(), page = window.getContentBounds();
-    const now = { left: page.x - outer.x, top: page.y - outer.y, right: outer.x + outer.width - page.x - page.width, bottom: outer.y + outer.height - page.y - page.height };
-    if (Object.keys(now).every((side) => now[side] === inset[side])) return;
-    inset = now;
-    draw();
-  };
-  const shape = () => {
-    draw();
-    clearImmediate(settling);
-    settling = setImmediate(settle);
+  const show = () => {
+    showing = null;
+    if (!strips.length) strips = edgeParts({ width: 0, height: 0 }).map(makeStrip);
+    paint();
+    place();
+    strips.forEach(({ strip }) => strip.showInactive());
   };
 
-  for (const event of ['resize', 'moved', 'show', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) window.on(event, shape);
+  const draw = () => {
+    const round = isRound();
+    if (round !== told) window.webContents.send('desktop:round', round);
+    told = round;
+    // The frame Windows keeps around a window is seen once the window has a shape, so that is cut off as well.
+    window.setShape(round ? windowShape(pixels, scaleNow()) : []);
+    if (!round || !window.isVisible() || window.isMinimized()) hide();
+    else if (strips.length && strips[0].strip.isVisible()) { paint(); place(); }
+    // Once Windows has played its own animation of the window.
+    else showing ??= setTimeout(show, 250);
+  };
+
+  for (const event of ['resize', 'moved', 'show', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) window.on(event, draw);
   window.on('move', place);
   for (const event of ['hide', 'minimize']) window.on(event, hide);
-  // While an edge is dragged the shadow would trail behind it.
-  window.on('will-resize', () => { resizing = true; });
-  window.on('resized', () => { resizing = false; shape(); });
+  screen.on('display-metrics-changed', draw);
   window.on('closed', () => {
     clearTimeout(showing);
-    if (!rim.isDestroyed()) rim.destroy();
+    screen.off('display-metrics-changed', draw);
+    strips.forEach(({ strip }) => { if (!strip.isDestroyed()) strip.destroy(); });
   });
-  // The page draws the inner side of the edge and says which colour its theme gives it (preload.cjs).
-  window.webContents.on('did-finish-load', shape);
-  ipcMain.on('desktop:edge', (event, color) => {
-    if (event.sender === window.webContents && /^#[0-9a-f]{6}$/.test(color)) edge.setBackgroundColor(color);
+
+  // The page draws the inner side of the line, says which colour it has in its theme, and has the edges to grab
+  // instead of the frame that was cut off (preload.cjs).
+  window.webContents.on('did-finish-load', () => { told = null; draw(); });
+  ipcMain.on('desktop:edge', (event, wanted) => {
+    if (event.sender !== window.webContents || !/^#[0-9a-f]{6}$/.test(wanted)) return;
+    color = [1, 3, 5].map((at) => parseInt(wanted.slice(at, at + 2), 16));
+    if (strips.length) paint();
+  });
+  ipcMain.on('desktop:pull', (event, edge) => {
+    if (event.sender !== window.webContents) return;
+    const at = screen.getCursorScreenPoint();
+    if (typeof edge === 'string') grabbed = { edge, at, bounds: window.getBounds() };
+    else if (edge === false) grabbed = null;
+    else if (grabbed && isRound()) window.setBounds(stretch(grabbed.bounds, grabbed.edge, at.x - grabbed.at.x, at.y - grabbed.at.y, window.getMinimumSize()));
   });
 }

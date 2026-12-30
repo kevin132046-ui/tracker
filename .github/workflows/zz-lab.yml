@@ -1,4 +1,4 @@
-# Temporary: how the window looks and behaves on Windows 10's generation (Server 2022) and macOS 15.
+# Temporary: how the window looks and behaves on Windows 10's generation (Server 2022).
 name: Lab
 
 on:
@@ -10,9 +10,25 @@ permissions:
   contents: read
 
 jobs:
-  rims:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y pnpm@10 install --frozen-lockfile
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: dist/
+          retention-days: 1
+
+  look:
+    needs: site
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: desktop
@@ -21,8 +37,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-dist
+          path: dist/
       - run: npm ci
       - shell: powershell
         run: ../zz-lab/act.ps1 size 1920 1080
-      - shell: bash
-        run: for kind in plain shape shapelate overlay strips hole; do echo "KIND $kind"; timeout 60 npx electron ../zz-lab/rims.mjs $kind || echo "EXIT $?"; done
+      - run: npx electron ../zz-lab/app.mjs
+        timeout-minutes: 6

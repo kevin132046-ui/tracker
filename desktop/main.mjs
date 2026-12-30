@@ -133,9 +133,7 @@ function tile(zone) {
   if (!untiled) untiled = window.getNormalBounds();
   if (window.isFullScreen()) window.setFullScreen(false);
   if (window.isMaximized()) window.unmaximize();
-  // On Windows a window reaches a little further than the page in it: room to grab its edges, which nobody sees.
-  const outer = window.getBounds(), page = window.getContentBounds();
-  window.setBounds({ x: bounds.x - page.x + outer.x, y: bounds.y - page.y + outer.y, width: bounds.width + outer.width - page.width, height: bounds.height + outer.height - page.height });
+  window.setBounds(bounds);
 }
 
 function untile() {

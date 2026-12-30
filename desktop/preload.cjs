@@ -20,8 +20,24 @@ const matchEdge = () => {
   if (color !== told) ipcRenderer.send('desktop:edge', color);
   told = color;
 };
+// And it has the edges to grab, as the round window has no frame of its own: the top one alone is Electron's.
+const addGrips = () => {
+  const grips = document.createElement('div');
+  grips.className = 'desk-grips';
+  for (const edge of ['left', 'right', 'bottom', 'bottom left', 'bottom right']) grips.appendChild(document.createElement('i')).dataset.edge = edge;
+  grips.addEventListener('mousedown', (event) => event.preventDefault());
+  grips.addEventListener('pointerdown', ({ button, target, pointerId }) => {
+    if (button !== 0) return;
+    target.setPointerCapture(pointerId);
+    ipcRenderer.send('desktop:pull', target.dataset.edge);
+  });
+  grips.addEventListener('pointermove', ({ target, pointerId }) => { if (target.hasPointerCapture(pointerId)) ipcRenderer.send('desktop:pull'); });
+  grips.addEventListener('lostpointercapture', () => ipcRenderer.send('desktop:pull', false));
+  document.documentElement.append(grips);
+};
 ipcRenderer.once('desktop:round', () => {
   new MutationObserver(matchEdge).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wafu', 'data-tone', 'data-desk-round'] });
   window.addEventListener('resize', matchEdge);
+  addGrips();
 });
 ipcRenderer.on('desktop:round', (event, round) => { document.documentElement.toggleAttribute('data-desk-round', round); });

@@ -37,6 +37,25 @@ switch ($do) {
     }
     Start-Sleep -Milliseconds 120; [U]::mouse_event(4, 0, 0, 0, $z)
   }
+  # Pictures of one part of the screen from the moment the file "shown" is there, for a second and a half, on one sheet.
+  'burst' {
+    $w = [int]$c; $h = [int]$d; $clock = [Diagnostics.Stopwatch]::StartNew(); $from = -1; $frames = @()
+    while ($clock.ElapsedMilliseconds -lt 60000) {
+      $now = $clock.ElapsedMilliseconds
+      if ($from -lt 0 -and (Test-Path "$e.shown")) { $from = $now }
+      $m = New-Object System.Drawing.Bitmap $w, $h; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen([int]$a, [int]$b, 0, 0, $m.Size); $g.Dispose()
+      if ($from -lt 0) { $before = $m; Start-Sleep -Milliseconds 15; continue }
+      $frames += ,@($now, $m)
+      if ($now - $from -gt 1500) { break }
+      Start-Sleep -Milliseconds 5
+    }
+    "$($frames.Count) frames"
+    $step = [Math]::Max(1, [Math]::Ceiling($frames.Count / 40)); $frames = @(for ($i = 0; $i -lt $frames.Count; $i += $step) { ,$frames[$i] })
+    $sheet = New-Object System.Drawing.Bitmap (8 * ($w / 2 + 4)), ([Math]::Ceiling($frames.Count / 8) * ($h / 2 + 18)); $g = [System.Drawing.Graphics]::FromImage($sheet); $g.Clear([System.Drawing.Color]::Magenta)
+    $font = New-Object System.Drawing.Font 'Arial', 9
+    for ($i = 0; $i -lt $frames.Count; $i++) { $x = ($i % 8) * ($w / 2 + 4); $y = [Math]::Floor($i / 8) * ($h / 2 + 18); $g.DrawImage($frames[$i][1], [int]$x, [int]($y + 16), [int]($w / 2), [int]($h / 2)); $g.DrawString("$($frames[$i][0] - $from) ms", $font, [System.Drawing.Brushes]::White, [single]$x, [single]$y) }
+    $sheet.Save($e, [System.Drawing.Imaging.ImageFormat]::Png)
+  }
   'dbl' {
     [void][U]::SetCursorPos([int]$a, [int]$b); Start-Sleep -Milliseconds 200
     for ($i = 0; $i -lt 2; $i++) { [U]::mouse_event(2, 0, 0, 0, $z); [U]::mouse_event(4, 0, 0, 0, $z); Start-Sleep -Milliseconds 80 }
@@ -45,6 +64,7 @@ switch ($do) {
   'dpi' { [U]::SystemParametersInfo(0x009F, [int]$a, [IntPtr]::Zero, 1) }
   'metrics' { foreach ($dpi in 96, 120, 144, 168, 192, 240) { "$dpi dpi: frame $([U]::GetSystemMetricsForDpi(32, $dpi)) + padding $([U]::GetSystemMetricsForDpi(92, $dpi))" } }
   'window' { $h = [U]::FindWindowW([NullString]::Value, $a); $r = New-Object U+R; [void][U]::GetWindowRect($h, [ref]$r); "{0}: style {1:x8} ex {2:x8} rect {3},{4},{5},{6}" -f $a, [U]::GetWindowLong($h, -16), [U]::GetWindowLong($h, -20), $r.l, $r.t, $r.r, $r.b }
+  'full' { [U]::SystemParametersInfo(0x0025, 1, [IntPtr]::Zero, 2) }
   'size' { Set-DisplayResolution -Width ([int]$a) -Height ([int]$b) -Force }
 }
 [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.ToString()

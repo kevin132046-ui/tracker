@@ -42,7 +42,7 @@ export default function Backdrop({ theme, paused, hidePhoto = false }: {
     return () => { delete root.dataset.wafuBackdrop; };
   }, [shown]);
   // The picture is also offered to the page (--wafu-photo): the NASA 色調 shows it in a framed window over the
-  // title instead of behind the whole page.
+  // title, 清水 in an opening in the title's wall, instead of behind the whole page.
   useEffect(() => {
     if (!shown || !photo) return;
     const root = document.documentElement;

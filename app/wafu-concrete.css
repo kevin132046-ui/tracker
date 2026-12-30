@@ -1,0 +1,215 @@
+/*
+ * 色調 → 清水 (lib/wafu/tone.ts): the page as a wall of fair-faced concrete (清水模) in daylight. Every block is a
+ * slab standing a little off the wall, with formwork seams and tie holes in its corners. There is one sun, at the
+ * upper left, so every shadow is hard and falls to the lower right, and what is chosen is what stands in its light.
+ * The backdrop picture is seen through an opening in the wall, above a strip of still water that gives it back
+ * (清水 is clear water, too). On the grey only the theme's own flower has a colour; gains are moss, losses rust,
+ * BOXX oak. Nothing moves, nothing is blurred.
+ * Layout and behaviour are unchanged. Everything is scoped to <html data-tone='concrete'>.
+ */
+:root[data-wafu][data-tone='concrete'] {
+  color-scheme: light;
+  --cc-wall: #c9c8c3; --cc-slab: #dddbd6; --cc-lit: #efede8; --cc-seam: #aeaca6; --cc-ink: #202224;
+  /* A 640 px seamless tile (clouds, faint upright stains, grain), drawn once; its mean is --cc-slab. */
+  --cc-image: url('./concrete/slab.webp'); --cc-hole: url('./concrete/hole.svg');
+  --cc-tint: linear-gradient(rgb(44 48 46 / .1), rgb(44 48 46 / .1));
+  --cc-shadow: rgb(30 32 34 / .17);
+  --cc-holes: var(--cc-hole) 8px 8px / 10px 10px no-repeat, var(--cc-hole) calc(100% - 8px) 8px / 10px 10px no-repeat, var(--cc-hole) 8px calc(100% - 8px) / 10px 10px no-repeat, var(--cc-hole) calc(100% - 8px) calc(100% - 8px) / 10px 10px no-repeat;
+  --cc-face: var(--cc-holes), var(--cc-image) var(--cc-at, 0 0) / 640px, var(--cc-slab);
+  --cc-ground: var(--cc-tint), var(--cc-image) 0 0 / 640px, var(--cc-wall);
+  --cc-edge: inset 0 0 0 1px var(--cc-seam), inset 1px 1px 0 1px rgb(255 255 255 / .55);
+  --cc-stand: var(--cc-edge), 6px 6px 0 var(--cc-shadow);
+
+  --wa-bg: #c9c8c3; --wa-bg-rgb: 201 200 195;
+  --wa-panel: #dddbd6; --wa-panel-solid: #dddbd6; --wa-panel-hi: #e8e6e1;
+  --wa-raise: rgb(30 32 34 / .05); --wa-raise-rgb: 30 32 34;
+  --wa-line: rgb(30 32 34 / .17); --wa-line-2: rgb(30 32 34 / .32); --wa-line-2-rgb: 30 32 34;
+  --wa-ink: #202224; --wa-ink-rgb: 32 34 36; --wa-ink-2: #3a3c3d; --wa-ink-2-rgb: 58 60 61;
+  --wa-muted: #4c4e4b; --wa-muted-rgb: 76 78 75;
+  --wa-gold: #634721; --wa-gold-rgb: 99 71 33; --wa-gold-soft: rgb(99 71 33 / .12);
+  --wa-up: #365630; --wa-up-rgb: 54 86 48; --wa-up-soft: rgb(54 86 48 / .1);
+  --wa-down: #863622; --wa-down-rgb: 134 54 34; --wa-down-soft: rgb(134 54 34 / .1);
+  --wa-seal: #863622;
+  --wa-accent: var(--cc-flower); --wa-accent-soft: rgb(30 32 34 / .06); --wa-on-accent: #f6f5f2;
+  --wa-r: 1px; --wa-r-lg: 1px;
+  --wa-f-display: 'Jost', 'Noto Sans TC', 'Hiragino Sans', sans-serif;
+  --wa-f-title: 'Noto Sans TC', 'Hiragino Sans', sans-serif;
+  --wa-shell-bg: var(--cc-ground);
+  --sw-red: var(--wa-ink-2); --sw-blue: var(--wa-ink-2); --sw-yellow: var(--wa-ink-2); --sw-green: var(--wa-ink-2); --sw-orange: var(--wa-ink-2); --sw-violet: var(--wa-ink-2); --sw-ink: var(--wa-ink-2); --sw-on: var(--wa-ink); --sw-on-light: var(--wa-ink);
+}
+:root[data-wafu='kikyo'][data-tone='concrete'] {
+  --cc-flower: #43488f; --wa-accent-rgb: 67 72 143; --wa-accent-strong: #333877;
+  --wa-accent-2: #653f82; --wa-accent-2-rgb: 101 63 130; --wa-accent-2-soft: rgb(101 63 130 / .1);
+}
+:root[data-wafu='shigure'][data-tone='concrete'] {
+  --cc-flower: #18565d; --wa-accent-rgb: 24 86 93; --wa-accent-strong: #104249;
+  --wa-accent-2: #574580; --wa-accent-2-rgb: 87 69 128; --wa-accent-2-soft: rgb(87 69 128 / .1);
+}
+
+/* The opening's ink paintings are drawn for the dark themes: they keep their night. */
+:root[data-wafu='kikyo'][data-tone='concrete'] #wafu-opening { --wa-bg: #0c0d11; }
+:root[data-wafu='shigure'][data-tone='concrete'] #wafu-opening { --wa-bg: #07141a; }
+:root[data-wafu='kikyo'][data-tone='concrete'][data-wafu-intro] body::after { background: #0c0d11; }
+:root[data-wafu='shigure'][data-tone='concrete'][data-wafu-intro] body::after { background: #07141a; }
+
+/* ---------- Type: thin geometric figures, wide quiet headings ---------- */
+:root[data-wafu][data-tone='concrete'] :is(.metric-card strong, .return-summary > strong, .wafu-perf-big strong, .donut-center strong, .summary-result strong) { font-weight: 400; letter-spacing: -.005em; }
+:root[data-wafu][data-tone='concrete'] :is(.panel h2, .trade-modal h2, .settings-panel h2, .settings-feature-heading h3) { font-family: var(--wa-f-body); font-weight: 500; letter-spacing: .14em; }
+:root[data-wafu][data-tone='concrete'] .eyebrow { color: var(--wa-muted); font: 400 11px/1.3 var(--wa-f-display); letter-spacing: .2em; }
+
+/* ---------- The wall and its slabs ---------- */
+/* The wall moves with what stands on it: one layer, nothing fixed behind the text. */
+:root[data-wafu][data-tone='concrete'] .wafu-bd { display: none; }
+:root[data-wafu][data-tone='concrete'] .shell { background: var(--cc-ground); background-attachment: scroll; }
+:root[data-wafu][data-tone='concrete'] .shell.has-custom-background::before { display: none; }
+:root[data-wafu][data-tone='concrete'] :is(.panel, .metric-card, .metric-grid > .metric-card, .metric-grid > .metric-card:not(:hover)) {
+  background: var(--cc-face); border: 0; border-radius: 1px; box-shadow: var(--cc-stand); outline: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* In a stock's own page there is no second frame. */
+:root[data-wafu][data-tone='concrete'] .wafu-research .stock-analysis-panel.is-embedded, :root[data-tone='concrete'] .is-embedded :is(.technical-header, .technical-grid) { background: none; box-shadow: none; }
+/* No two slabs show the same part of the tile. */
+:root[data-wafu][data-tone='concrete'] :is(.metric-card, .panel):nth-child(2n) { --cc-at: -230px -150px; }
+:root[data-wafu][data-tone='concrete'] :is(.metric-card, .panel):nth-child(3n) { --cc-at: -410px -330px; }
+:root[data-wafu][data-tone='concrete'] :is(.metric-card, .panel):nth-child(4n) { --cc-at: -90px -480px; }
+:root[data-wafu][data-tone='concrete'] .metric-card::after, :root[data-wafu][data-tone='concrete'] .metric-card-link::before { display: none; }
+:root[data-wafu][data-tone='concrete'] .metric-grid > .metric-card :is(p, strong, span, small) { text-shadow: none !important; }
+:root[data-wafu][data-tone='concrete'] .metric-card > span.metric-return { font-family: var(--wa-f-display); font-weight: 500; }
+
+/* ---------- Title: an opening in the wall, water below, the name cast into the last board ---------- */
+:root[data-wafu][data-tone='concrete'] .hero {
+  --cc-water: 58px;
+  --cc-view: var(--wafu-photo, var(--custom-background, linear-gradient(180deg, #a7b6ba 0%, #d3dad8 49.6%, #7f908f 50%, #a9b5b1 100%)));
+  position: relative; align-items: flex-end; gap: 0; padding: 26px 28px calc(var(--cc-water) + 26px) 26px; box-shadow: var(--cc-stand);
+  background:
+    url('./concrete/water.svg') 0 100% / 100% var(--cc-water) no-repeat,
+    linear-gradient(180deg, rgb(38 62 70 / .6), rgb(62 88 94 / .42)) 0 100% / 100% var(--cc-water) no-repeat,
+    url('./concrete/light.svg') 0 0 / 100% calc(100% - var(--cc-water)) no-repeat,
+    url('./concrete/form.svg') 0 0 / 25% auto repeat-y, url('./concrete/form.svg') 33.333% 0 / 25% auto repeat-y, url('./concrete/form.svg') 66.667% 0 / 25% auto repeat-y,
+    url('./concrete/board.svg') 100% 0 / 25% auto repeat-y,
+    var(--cc-image) -120px -60px / 640px, var(--cc-slab);
+}
+/* The opening: a thick wall, its upper and left reveals in the shade, the lower and right ones in the sun. It shows
+   the theme's backdrop or the page's own uploaded picture; without either, sky and sea. The water gives back its lowest part (Firefox: none). */
+:root[data-wafu][data-tone='concrete'] .hero::before {
+  content: ''; order: 1; flex: 0 1 calc(41.667% - 4px); margin-right: auto; align-self: stretch; min-height: 210px;
+  border: 13px solid; border-color: #8b8983 #d6d4ce #f1efea #a19f99;
+  background: linear-gradient(rgb(20 24 26 / .36), rgb(20 24 26 / .36)) 0 0 / 100% 16px no-repeat, linear-gradient(rgb(20 24 26 / .36), rgb(20 24 26 / .36)) 0 16px / 18px 100% no-repeat, var(--cc-view) 40% 30% / cover no-repeat;
+  -webkit-box-reflect: below 26px linear-gradient(transparent calc(100% - var(--cc-water) + 26px), rgb(0 0 0 / .36) 0);
+}
+:root[data-wafu][data-tone='concrete'] .hero h1 { color: #5a5b55; font-weight: 400; text-shadow: 1px 1px 0 rgb(255 255 255 / .8), -.7px -.7px 0 rgb(20 22 24 / .5); }
+:root[data-wafu][data-tone='concrete'] .hero .hero-title-accent { color: var(--wa-accent); }
+:root[data-wafu][data-tone='concrete'] :is(.hero-sub, .wafu-hero-sub) { color: var(--wa-ink-2); font-weight: 400; text-shadow: none; }
+:root[data-wafu][data-tone='concrete'] .hero-title-edit-icon { background: var(--cc-lit); border-color: var(--cc-seam); }
+/* The clock on a small slab of its own. */
+:root[data-wafu][data-tone='concrete'] .hero .as-of { flex: none; margin: 0 26px 0 22px; padding: 12px 14px 14px; color: var(--wa-ink-2); background: var(--cc-image) -300px -90px / 640px, var(--cc-slab); border: 0; border-radius: 1px; box-shadow: var(--cc-stand); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-wafu][data-tone='concrete'] :is(.hero .as-of p, .clock-stack-heading > span) { color: var(--wa-ink-2); }
+:root[data-wafu][data-tone='concrete'] .stacked-clock-card { background: var(--cc-lit); border: 0; border-radius: 1px; outline: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-wafu][data-tone='concrete'] .stacked-clock-card strong { font-family: var(--wa-f-display); font-weight: 400; letter-spacing: .04em; }
+:root[data-wafu][data-tone='concrete'] .stacked-clock-card > b { border-radius: 0; }
+
+/* Narrow: the opening beside the name, the clock under both. (In the desktop app: by the room the page has.) */
+@media (max-width: 860px) {
+  :root[data-wafu][data-tone='concrete'] .hero {
+    flex-wrap: wrap; gap: 20px 18px; padding: 20px 20px calc(var(--cc-water) + 22px);
+    background-size: 100% var(--cc-water), 100% var(--cc-water), 100% calc(100% - var(--cc-water)), 50% auto, 0 0, 0 0, 50% auto, 640px, auto;
+  }
+  :root[data-wafu][data-tone='concrete'] .hero::before { flex: 1 1 40%; margin: 0; min-height: 180px; border-width: 11px; -webkit-box-reflect: unset; }
+  :root[data-wafu][data-tone='concrete'] .hero .as-of { order: 2; flex: 1 1 100%; margin: 0; }
+  :root[data-wafu][data-tone='concrete'] .stacked-clock-deck { width: 100%; }
+}
+@container desk (max-width: 780px) {
+  :root[data-wafu][data-tone='concrete'] .hero {
+    flex-wrap: wrap; gap: 20px 18px; padding: 20px 20px calc(var(--cc-water) + 22px);
+    background-size: 100% var(--cc-water), 100% var(--cc-water), 100% calc(100% - var(--cc-water)), 50% auto, 0 0, 0 0, 50% auto, 640px, auto;
+  }
+  :root[data-wafu][data-tone='concrete'] .hero::before { flex: 1 1 40%; margin: 0; min-height: 180px; border-width: 11px; -webkit-box-reflect: unset; }
+  :root[data-wafu][data-tone='concrete'] .hero .as-of { order: 2; flex: 1 1 100%; margin: 0; }
+  :root[data-wafu][data-tone='concrete'] .stacked-clock-deck { width: 100%; }
+}
+
+/* ---------- Top bar: the lintel ---------- */
+:root[data-wafu][data-tone='concrete'] .topbar { background: var(--cc-image) -40px -200px / 640px, var(--cc-slab); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--cc-seam), 0 5px 0 var(--cc-shadow); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-wafu][data-tone='concrete'] .brand > span { font-weight: 400; letter-spacing: .3em; }
+:root[data-wafu][data-tone='concrete'] .brand-crest { background: var(--cc-lit); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam), inset 2px 2px 0 rgb(30 32 34 / .14); }
+:root[data-wafu][data-tone='concrete'] :is(.brand-crest svg, .halo-ico) { filter: none; }
+:root[data-tone='concrete'] .crest-mark { --cm-fill: rgb(var(--wa-accent-rgb) / .22); --cm-line: var(--wa-accent); --cm-gold: var(--wa-gold); }
+
+:root[data-wafu][data-tone='concrete'] .topbar-notice .wafu-notify-toggle, :root[data-wafu][data-tone='concrete'] .topbar-notice .wafu-notify-toggle:has(.wafu-notify-roll) { background: rgb(30 32 34 / .06); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] :is(.language-picker-toggle, .wafu-music-toggle, .topbar .market-pill) { color: var(--wa-ink); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+
+/* ---------- Side navigation: one upright slab ---------- */
+:root[data-wafu][data-tone='concrete'] .side-nav { background: var(--cc-image), var(--cc-slab); border: 0; border-radius: 1px; box-shadow: var(--cc-stand); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (min-width: 1181px) { :root[data-wafu][data-tone='concrete'] .side-nav { padding: 24px 6px; background: var(--cc-face); } }
+:root[data-wafu][data-tone='concrete'] .side-nav > :is(a, .settings-nav-button), :root[data-wafu][data-tone='concrete'] .side-nav .background-trigger { border-radius: 1px; }
+:root[data-wafu][data-tone='concrete'] .side-nav :is(a.active, .settings-nav-button.active), :root[data-wafu][data-tone='concrete'] .side-nav :is(a.active, .settings-nav-button.active):hover { --sw: var(--wa-accent); color: var(--wa-accent); background: var(--cc-lit); box-shadow: 2px 2px 0 var(--cc-shadow); }
+
+/* ---------- Controls ---------- */
+:root[data-wafu][data-tone='concrete'] :is(.topbar, .dashboard, .settings-panel, .modal-backdrop > *, .confirm-backdrop > *, .column-picker-layer, .wafu-assistant, .wafu-notify-panel, .wafu-music-panel)
+  :is(button, input, select, textarea, label, div, section, article, dl, p, em, a, td, .wafu-perf-legend-item, .market-pill, .metric-card-action > span, .wafu-regime-tile, .wafu-regime-chip, .wafu-regime-tag, .exposure-summary > span, .exposure-level, .exposure-tag, .count-badge,
+  .editor-title-row > span, .editor-section-heading > span, .trade-type-picker i, .summary-symbol > span, .allocation-bar-track, .allocation-bar-track > i, .exposure-stress-track, .exposure-stress-track > span, .ntc-tk, .ntc-mk, .ntc-n):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, .wafu-swatch) { border-radius: 1px; }
+:root[data-tone='concrete']:not([data-desktop]) :is(.modal-backdrop, .confirm-backdrop) > * { border-radius: 1px; }
+:root[data-wafu][data-tone='concrete'] :is(.panel h2, .import-modal, .import-modal h2) { color: var(--wa-ink); }
+:root[data-wafu][data-tone='concrete'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch, .import-mode-tabs, .ntc-seg) { gap: 0; padding: 3px; background: rgb(30 32 34 / .05); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch, .import-mode-tabs, .ntc-seg) button { color: var(--wa-ink-2); background: transparent; border: 0; box-shadow: none; }
+:root[data-wafu][data-tone='concrete'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch, .import-mode-tabs, .ntc-seg) button::after { display: none; }
+:root[data-wafu][data-tone='concrete'] :is(.segmented button.selected, .view-switch button.active, .allocation-chart-switch button.active, .clock-zone-switch button.active, .import-mode-tabs button.active, .ntc-seg button.on) { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .secondary-button { color: var(--wa-ink); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .secondary-button:hover { background: #f7f5f1; box-shadow: inset 0 0 0 1px var(--wa-ink-2), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] :is(.primary-button, .topbar .primary-button) { box-shadow: 2px 2px 0 var(--cc-shadow); letter-spacing: .06em; font-weight: 500; }
+:root[data-wafu][data-tone='concrete'] :is(input, select, textarea) { color-scheme: light; }
+:root[data-wafu][data-tone='concrete'] .panel .eyebrow::before { background: var(--wa-accent); box-shadow: none; }
+
+/* ---------- What lies inside a slab is a shallow recess ---------- */
+:root[data-wafu][data-tone='concrete'] :is(.macro-market-card, .allocation-history-controls, .exposure-summary > span, .exposure-card, .exposure-legend-item, .wafu-kpi, .count-badge, .wafu-regime-chip, .option-risk-strip, .wafu-gains-wrap, .cf-summary article, .cf-kind, .ntc-ana, .ntc-metrics > div) { background: rgb(30 32 34 / .035); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] .allocation-history-controls button.active { color: var(--wa-ink); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .donut-svg-label { text-shadow: none; }
+:root[data-wafu][data-tone='concrete'] .donut-center { background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam); }
+
+/* ---------- The one colour is for what is chosen, the main action and 我的組合; everything else is grey and ink ---------- */
+:root[data-wafu][data-tone='concrete'] :is(.table-wrap td:not(.positive, .negative) > strong:not(.positive, .negative), .trade-modal h3, .option-risk-strip :is(h3, strong:not(.positive, .negative)), .technical-card-heading :is(h3, strong), .technical-title strong:not(.positive, .negative)) { color: var(--wa-ink); font-weight: 600; }
+:root[data-wafu][data-tone='concrete'] .symbol-cell > strong { color: var(--wa-ink); }
+:root[data-wafu][data-tone='concrete'] th { color: var(--wa-ink-2); background: #cfcdc7; }
+/* 月曆: paler pigments, so that the ink on the strongest month still reads. */
+:root[data-wafu][data-tone='concrete'] .wafu-heat th { background: none; }
+:root[data-tone='concrete'] .wafu-heat td[style] { --wa-up: #6f9163; --wa-down: #b9674f; }
+:root[data-tone='concrete'] :is(.ntc-n, .ntc-mk) { background: rgb(30 32 34 / .08); }
+:root[data-tone='concrete'] .ntc-mk.is-us { color: #2c4a72; }
+:root[data-tone='concrete'] .ntc-mk.is-jp { color: var(--wa-down); }
+:root[data-wafu][data-tone='concrete'] :is(.toolbar-io-button, .macro-refresh-button, .column-picker-trigger, .recon-banner button, .row-action-button, .wafu-kpis-head > button, .metric-card-action > span) { color: var(--wa-ink); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] :is(.toolbar-io-button, .macro-refresh-button, .column-picker-trigger, .recon-banner button, .row-action-button, .wafu-kpis-head > button, .metric-card-action > span):hover { background: #f7f5f1; box-shadow: inset 0 0 0 1px var(--wa-ink-2), 2px 2px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] :is(.wafu-intro-choices button.active, .wafu-research-tabs button.on, .filter-row > button.active, .filter-sub > button.active, .exposure-switch button.active) { color: var(--wa-accent); background: var(--cc-lit); border: 0; box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); font-weight: 600; }
+
+/* Symbols on small plates: concrete for shares, oak for options, water for cash. */
+:root[data-wafu][data-tone='concrete'] .hanko { background: var(--cc-lit); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam), 1.5px 1.5px 0 var(--cc-shadow); }
+:root[data-wafu][data-tone='concrete'] .hanko.is-option { background: #e4d8c3; }
+:root[data-wafu][data-tone='concrete'] .hanko.is-cash { background: #cfdadb; }
+:root[data-wafu][data-tone='concrete'] img.hanko, :root[data-wafu][data-tone='concrete'] .visual-asset img { filter: none; }
+
+/* ---------- Settings and sheets ---------- */
+:root[data-tone='concrete']:not([data-desktop]) .wafu-research, :root[data-wafu][data-tone='concrete'] :is(.wafu-assistant, .modal-backdrop > *, .confirm-backdrop > *) { background: var(--cc-image) -200px -40px / 640px, var(--cc-slab); }
+:root[data-wafu][data-tone='concrete'] .settings-backdrop { background: rgb(30 32 34 / .34); }
+:root[data-wafu][data-tone='concrete'] .settings-panel { background: var(--cc-ground); border-radius: 1px; }
+:root[data-wafu][data-tone='concrete'] .settings-panel > header { background: none; border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-wafu][data-tone='concrete'] :is(.settings-feature-card, .settings-feature-card.is-enabled) { background: var(--cc-face); border: 0; box-shadow: var(--cc-stand); }
+:root[data-wafu][data-tone='concrete'] .settings-feature-icon { color: var(--wa-accent); background: var(--cc-lit); border: 0; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] .settings-feature-heading p { color: var(--wa-muted); font-family: var(--wa-f-display); font-weight: 400; letter-spacing: .16em; }
+:root[data-wafu][data-tone='concrete'] :is(.settings-feature-status, .settings-feature-card.is-enabled .settings-feature-status) { color: var(--wa-ink-2); background: none; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+/* The switch: a small slab that slides in a slot. */
+:root[data-wafu][data-tone='concrete'] .settings-toggle { background: rgb(30 32 34 / .12); box-shadow: inset 2px 2px 0 rgb(30 32 34 / .1); }
+:root[data-wafu][data-tone='concrete'] .settings-toggle.is-on { background: var(--wa-accent); }
+:root[data-wafu][data-tone='concrete'] .settings-toggle i { background: var(--cc-lit); border-radius: 1px; box-shadow: 2px 2px 0 rgb(20 22 24 / .22); }
+:root[data-wafu][data-tone='concrete'] :is(.settings-disclaimer, .settings-disclaimer i, .settings-tabs button:not(.on)) { color: var(--wa-ink-2); }
+:root[data-wafu='shigure'][data-tone='concrete']:not([data-desktop]) .settings-tabs { background: rgb(30 32 34 / .05); border-color: var(--cc-seam); }
+:root[data-wafu][data-tone='concrete'] .trade-modal .editor-summary { background: rgb(30 32 34 / .05); }
+:root[data-wafu][data-tone='concrete'] .trade-modal .editor-actions { background: var(--cc-slab); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ---------- The desktop app (app/desktop.css): the sidebar is the nearest slab, its current row stands in the light ---------- */
+:root[data-desktop][data-wafu][data-tone='concrete'] .page-frame { background: var(--cc-ground); background-attachment: local; }
+:root[data-tone='concrete'] .desk-sidebar { background: var(--cc-image) -180px -60px / 640px, var(--cc-slab); border-right: 0; box-shadow: inset -1px 0 0 var(--cc-seam), 5px 0 0 var(--cc-shadow); }
+:root[data-tone='concrete'] .desk-toolbar { background: var(--cc-image) -420px -300px / 640px, var(--cc-slab); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--cc-seam), 0 5px 0 var(--cc-shadow); }
+:root[data-tone='concrete'] :is(.desk-sidebar nav button, .desk-tool, .desk-search) { border-radius: 1px; }
+:root[data-desktop][data-tone='concrete']:not([data-desk-blur]) :is(.desk-sidebar nav [aria-current='page'], .settings-tabs button.on) { box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-desktop][data-tone='concrete'] :is(.desk-sidebar nav [aria-current='page'], .settings-tabs button.on) { --wa-accent: var(--cc-lit); --wa-on-accent: var(--cc-flower); }
+:root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .positions-toolbar .view-switch) { padding: 3px; background: rgb(30 32 34 / .05); border-radius: 1px; box-shadow: inset 0 0 0 1px var(--cc-seam); }
+:root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button { border-radius: 1px; }
+:root[data-desktop][data-wafu][data-tone='concrete'] :is(.wafu-research-tabs button.on, .positions-toolbar .view-switch button.active) { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }

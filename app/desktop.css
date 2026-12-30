@@ -188,7 +188,8 @@
 :root[data-desktop][data-wafu] .settings-panel > header { position: static; grid-area: 1 / 2; align-items: center; padding: 14px 16px 10px 22px; background: none; border: 0; backdrop-filter: none; }
 :root[data-desktop] .settings-panel > header .eyebrow { display: none; }
 :root[data-desktop][data-wafu] .settings-panel > header h2 { margin: 0; font: 600 15px/1.4 var(--desk-font); letter-spacing: 0; }
-:root[data-desktop][data-wafu] .settings-close { position: relative; width: 13px; height: 13px; margin-right: 2px; padding: 0; color: transparent; font: 700 11px/13px var(--desk-font); background: #ff5f57; border: 0; border-radius: 50%; }
+/* A window button: round also in the tones that square every other button. */
+:root[data-desktop][data-wafu] .settings-close { position: relative; width: 13px; height: 13px; margin-right: 2px; padding: 0; color: transparent; font: 700 11px/13px var(--desk-font); background: #ff5f57; border: 0; border-radius: 50% !important; }
 :root[data-desktop] .settings-close:hover { color: rgb(0 0 0 / .62); }
 :root[data-desktop] .settings-close::before { content: ''; position: absolute; inset: -8px; }
 :root[data-desktop][data-wafu] .settings-tabs { grid-area: 1 / 1 / span 2; flex-direction: column; gap: 2px; margin: 0; padding: 16px 10px; background: rgb(var(--wa-raise-rgb) / .05); border: 0; border-right: 1px solid var(--wa-line); border-radius: 0; }
@@ -206,7 +207,7 @@
 :root[data-desktop] .settings-body .settings-feature-icon { font-size: 20px !important; }
 :root[data-desktop][data-wafu] .settings-body :is(input, select, textarea, .free-quota-line) { font-weight: 400; }
 /* In the light tones the browser's own parts, such as an empty tick box or the calendar button, are light too. */
-:root[data-desktop]:is([data-tone='washi'], [data-tone='nasa']) :is(input, select, textarea) { color-scheme: light; }
+:root[data-desktop]:is([data-tone='washi'], [data-tone='nasa'], [data-tone='concrete']) :is(input, select, textarea) { color-scheme: light; }
 /* Rows with a switch: the same space above and below, and the note uses the width there is. */
 :root[data-desktop] .settings-body .settings-feature-actions { padding: 12px 0; }
 :root[data-desktop] .settings-body .settings-feature-actions:last-child { padding-bottom: 0; }

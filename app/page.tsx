@@ -293,6 +293,12 @@ const tonePalettes: Record<Tone, Record<WafuTheme, AllocationPalette>> = {
     kikyo: { colors: ['#1b1b1b', '#4c5a68', '#7a7f4e', '#d2a85e', '#a8432f'], other: '#8f887a' },
     shigure: { colors: ['#1b1b1b', '#4c5a68', '#7a7f4e', '#d2a85e', '#a8432f'], other: '#8f887a' },
   },
+  // 清水: the theme's flower, then what a concrete wall keeps company with: water, oak, rust, moss (桔梗); oak, rust,
+  // plum, moss (時雨). ≥ 3:1 on the slab; neighbours ΔE ≥ 15, and ≥ 7.5 for all three kinds of colour blindness.
+  concrete: {
+    kikyo: { colors: ['#43488f', '#2a7f88', '#987431', '#7f3d1f', '#657b3d'], other: '#b3b1ab' },
+    shigure: { colors: ['#18565d', '#97751a', '#7f3d1f', '#955a89', '#657b3d'], other: '#b3b1ab' },
+  },
 };
 const darkLabelInk = '#14110d';
 const lightLabelInk = '#fbf6ec';
@@ -4205,7 +4211,7 @@ export default function Home() {
             </section>
             <section className={`settings-feature-card ${toneSetting !== 'off' ? 'is-enabled' : ''}`}>
               <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">燈</span><div><p>Tone</p><h3>色調</h3></div><span className="settings-feature-status">{toneChoices.find(([value]) => value === toneSetting)?.[1] ?? '現行'}</span></div>
-              <p>在桔梗與時雨之上換顏色與質感：燈籠是暖色夜晚，和紙是白天的紙本帳簿，NASA 是 70 年代航太設備的白色外殼（面板、接縫、小標籤，紅色只留給新增交易）。暖色自動會在 06:00–18:00 用和紙、其餘時間用燈籠。版面與功能不變。</p>
+              <p>在桔梗與時雨之上換顏色與質感：燈籠是暖色夜晚，和紙是白天的紙本帳簿，NASA 是 70 年代航太設備的白色外殼（面板、接縫、小標籤，紅色只留給新增交易），清水是日光下的清水模牆（模板縫、螺栓孔、牆上的開口與一池靜水）。暖色自動會在 06:00–18:00 用和紙、其餘時間用燈籠。版面與功能不變。</p>
               <div className="wafu-intro-row">
                 <span id="tone-label">色調</span>
                 <div className="wafu-intro-choices" role="radiogroup" aria-labelledby="tone-label">

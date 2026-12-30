@@ -2,6 +2,7 @@
 
 import type { FormEvent } from 'react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/desktop';
 import type { EarningsReminder } from '@/lib/earnings';
 import type { CustomEvent, ExposureInput, GroupMode } from '@/lib/exposure';
 import {
@@ -52,7 +53,10 @@ function writeValue(key: string, value: string | null) {
 function ExposurePanel({ inputs, earnings, cashLike, unrealized, todayKey, colors, loading }: Props) {
   const panelId = useId();
   const rootRef = useRef<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
+  // Folded on the website; the desktop app gives it a view of its own, so it starts open there.
+  const desktop = useDesktop();
+  const [opened, setOpen] = useState<boolean | null>(null);
+  const open = opened ?? desktop;
   const [themes, setThemes] = useState<Record<string, string>>({});
   const [customEvents, setCustomEvents] = useState<CustomEvent[]>([]);
   const [modeChoice, setModeChoice] = useState<GroupMode | null>(null);
@@ -74,7 +78,7 @@ function ExposurePanel({ inputs, earnings, cashLike, unrealized, todayKey, color
       setCustomEvents(sanitizeCustomEvents(readJson(exposureEventsKey), todayKey));
     };
     const timer = window.setTimeout(() => {
-      try { setOpen(window.localStorage.getItem(exposureOpenKey) === '1'); } catch { /* storage refused */ }
+      try { const saved = window.localStorage.getItem(exposureOpenKey); if (saved !== null) setOpen(saved === '1'); } catch { /* storage refused */ }
       loadShared();
     }, 0);
     window.addEventListener(exposurePrefsChanged, loadShared);

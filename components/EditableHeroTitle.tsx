@@ -47,7 +47,7 @@ function writeCache(state: HeroTitleState) {
 /** One box per character, so the vertical title stacks evenly whatever font the device falls back to. */
 const verticalChars = (text: string) => [...text].map((char, index) => <i key={index} className="wafu-title-ch">{char}</i>);
 
-export default function EditableHeroTitle({ onNotify, theme = 'kikyo' }: { onNotify: (message: string) => void; theme?: 'kikyo' | 'shigure' }) {
+export default function EditableHeroTitle({ onNotify, theme = 'kikyo' }: { onNotify: (message: string, kind?: 'done' | 'problem') => void; theme?: 'kikyo' | 'shigure' }) {
   const [title, setTitle] = useState(defaultTitle);
   const [draft, setDraft] = useState(defaultTitle);
   const [revision, setRevision] = useState(0);
@@ -74,7 +74,7 @@ export default function EditableHeroTitle({ onNotify, theme = 'kikyo' }: { onNot
         writeCache(payload);
       })
       .catch((error) => {
-        if (!(error instanceof DOMException && error.name === 'AbortError') && !cached) onNotify('網頁標題暫時無法同步');
+        if (!(error instanceof DOMException && error.name === 'AbortError') && !cached) onNotify('網頁標題暫時無法同步', 'problem');
       });
     return () => {
       controller.abort();
@@ -116,7 +116,7 @@ export default function EditableHeroTitle({ onNotify, theme = 'kikyo' }: { onNot
       setEditing(false);
       onNotify('網頁標題已永久保存');
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : '網頁標題無法保存');
+      onNotify(error instanceof Error ? error.message : '網頁標題無法保存', 'problem');
     } finally {
       setSaving(false);
     }

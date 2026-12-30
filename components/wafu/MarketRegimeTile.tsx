@@ -2,6 +2,7 @@
 
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { revealSection } from '@/lib/desktop';
 import type { MarketRegimePayload, RegimeId } from '@/lib/market-regime';
 import { classifyRegime, eventRatio } from '@/lib/market-regime';
 
@@ -81,10 +82,9 @@ export const fmtRatio = (value: number) => value.toFixed(3);
 export const shortDate = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
 function goToPanel(event: ReactMouseEvent<HTMLAnchorElement>) {
-  const panel = document.getElementById('market-regime');
-  if (!panel) return;
+  if (!document.getElementById('market-regime')) return;
   event.preventDefault();
-  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  revealSection('market-regime', 'smooth');
 }
 
 /** The entry tile: today's reading in one line, linking to the 市場定調 panel below. */

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useDesktop } from '@/lib/desktop';
 
 export type ResearchTab = 'technical' | 'fundamentals' | 'dcf' | 'lots';
 /** A holding in the chip row: stocks show their P&L %; cash and option-only positions cannot be opened. */
@@ -28,13 +29,16 @@ export default function ResearchDrawer({ symbol, company, summary, tab, onTab, o
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, []);
+  // In the desktop app this is a page of the window, not a drawer over one.
+  const desktop = useDesktop();
+  useEffect(() => { if (!desktop) closeRef.current?.focus({ preventScroll: true }); }, [desktop]);
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [tab, symbol]);
   useEffect(() => {
+    if (desktop) return;
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) onClose(); };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [onClose]);
+  }, [desktop, onClose]);
   // The page behind stays put while the drawer scrolls.
   useEffect(() => {
     const root = document.documentElement;
@@ -43,7 +47,7 @@ export default function ResearchDrawer({ symbol, company, summary, tab, onTab, o
   }, []);
 
   return <div className="wafu-research-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <aside className="wafu-research" role="dialog" aria-modal="true" aria-labelledby="wafu-research-title">
+    <aside className="wafu-research" role={desktop ? 'region' : 'dialog'} aria-modal={desktop ? undefined : true} aria-labelledby="wafu-research-title">
       <header className="wafu-research-head">
         <div>
           <h2 id="wafu-research-title"><span className="wafu-research-kicker">個股研究</span><span className="wafu-research-symbol">{symbol}</span></h2>

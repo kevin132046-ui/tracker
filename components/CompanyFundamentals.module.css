@@ -57,9 +57,9 @@
 .overlayPoint { fill: var(--wa-panel-solid); stroke-width: 2.4; }
 .chartPoint { fill: var(--wa-panel-solid); stroke-width: 3; vector-effect: non-scaling-stroke; transition: r .14s ease; }
 .guideLine { stroke: var(--wa-line-2); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
-.tooltipBox { fill: var(--wa-panel-hi); stroke: rgba(255,255,255,.3); stroke-width: 1; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .4)); }
+.tooltipBox { fill: var(--wa-panel-solid); stroke: var(--wa-line-2); stroke-width: 1; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .4)); }
 .tooltipDate { fill: var(--wa-accent); font-size: 10px; font-weight: 500; }
-.tooltipValue { fill: var(--wa-panel-solid); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tooltipValue { fill: var(--wa-ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tooltipSecondary { fill: var(--wa-accent); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chartHitZone,.chartHitZone:focus,.chartHitZone:focus-visible { outline: none; }
 .chartEmpty { min-height: 265px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--wa-muted); }
@@ -114,3 +114,11 @@
 .aiSources a { color: var(--wa-accent); text-decoration: underline; text-underline-offset: 2px; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aiBanner button { margin-left: auto; min-height: 30px; padding: 0 10px; color: var(--wa-ink-2); background: none; border: 1px solid var(--wa-line); border-radius: 8px; font-size: 11px; cursor: pointer; }
 @media (max-width: 720px) { .aiBanner { margin: 0 16px 14px; } .aiBanner button { margin-left: 0; } }
+
+/* 色調 → 清水 (app/wafu-concrete.css): square, and shadows as hard as everywhere else. */
+:global([data-tone='concrete']) :is(.header p, .historyHeader p) { color: var(--wa-muted); }
+:global([data-tone='concrete']) .segmented button[aria-pressed="true"] { color: var(--wa-accent); background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:global([data-tone='concrete']) .chartViewport { scrollbar-color: rgb(30 32 34 / .34) transparent; }
+:global([data-tone='concrete']) .chartBar { rx: 1px; }
+:global([data-tone='concrete']) :is(.chartBarActive, .tooltipBox) { filter: none; }
+:global([data-tone='concrete']) .tooltipBox { stroke: var(--wa-ink-2); rx: 1px; }

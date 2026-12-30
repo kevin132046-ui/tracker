@@ -11,6 +11,8 @@ import './wafu-tone.css';
 import './wafu-editor.css';
 import './wafu-nav-icons.css';
 import './wafu-nasa.css';
+import './wafu-concrete.css';
+import './desktop.css';
 import { wafuBootScript, wafuFontsHref } from '@/lib/wafu/theme';
 import StaticOpening from '@/components/wafu/opening/StaticOpening';
 

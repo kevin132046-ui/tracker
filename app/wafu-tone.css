@@ -65,7 +65,16 @@
 /* Dark-tinted wells read as smudges on paper: lighten them. */
 :root[data-tone='washi'] .macro-market-card, :root[data-tone='washi'] .wafu-gains-wrap, :root[data-tone='washi'] .wafu-perf-tip { background: rgb(255 252 246 / .7); }
 :root[data-tone='washi'] .wafu-perf-tip { background: var(--wa-panel-solid); box-shadow: 0 10px 24px -14px rgb(70 50 20 / .45); }
+:root[data-tone='washi'] :is(.ntc-seg, .ntc-ana) { background: rgb(90 60 30 / .05); }
+:root[data-wafu='shigure'][data-tone='washi'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch) { background: rgb(90 60 30 / .05); }
+:root[data-tone='washi'] .ntc-n { background: rgb(90 60 30 / .08); }
 :root[data-tone='washi'] img.hanko, :root[data-tone='washi'] .visual-asset img { filter: none; }
+
+/* 美股 and 日股 in the notices: indigo and vermilion ink, where the night's pale blue and pink all but vanish on paper. */
+:root[data-tone='washi'] .ntc-mk { background: rgb(90 60 30 / .07); }
+:root[data-tone='washi'] .ntc-mk.is-us { color: #35568a; }
+:root[data-tone='washi'] .ntc-mk.is-jp { color: #a03f2b; }
+:root[data-tone='washi'] .ntc-pop li.soon small { color: var(--wa-ink-2); }
 
 /* The notice pill's dark well becomes a paper well in 和紙. */
 :root[data-tone='washi'] .topbar-notice .wafu-notify-toggle:has(.wafu-notify-roll) { background: rgb(255 252 246 / .75); }

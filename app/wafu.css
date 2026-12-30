@@ -279,7 +279,9 @@
 
 /* CrestMark: the themes' small mark (settings title, AI button, the wreath over the current item and the
    assistant). Strokes keep a fixed screen width at every size (non-scaling-stroke). */
-.crest-mark { overflow: visible; }
+.crest-mark { position: relative; flex: none; display: inline-block; }
+.crest-mark > * { position: absolute; inset: 0; }
+.crest-mark span { display: block; } .crest-mark svg { display: block; overflow: visible; }
 .crest-kikyo { --cm-fill: #a98be6; --cm-line: #f3eadb; --cm-gold: #e2bf6a; }
 .crest-shigure { --cm-fill: rgb(98 212 210 / .22); --cm-line: #dffbf9; --cm-gold: #9fe3e0; }
 .crest-mark path, .crest-mark circle { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
@@ -291,7 +293,7 @@
 .crest-mark.is-wreath .cm-ring { stroke-width: 1.4px; }
 /* At icon size the ring's small crests read as gold beads. */
 .crest-kikyo:not(.is-wreath) .cm-bead { fill: var(--cm-gold); stroke: none; }
-.crest-mark .cm-turn { transform-box: view-box; transform-origin: 50% 50%; animation: cm-turn 24s linear infinite; }
-@keyframes cm-turn { to { rotate: 360deg; } }
+.crest-mark .cm-turn { animation: cm-turn 24s linear infinite; }
+@keyframes cm-turn { to { transform: rotate(360deg); } }
 :root[data-perf='lite'] .crest-mark .cm-turn { animation: none; }
 @media (prefers-reduced-motion: reduce) { .crest-mark .cm-turn { animation: none; } }

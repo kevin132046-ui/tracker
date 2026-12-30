@@ -116,7 +116,8 @@ export default function TradeColumnPicker({ columns, onChange }: { columns: Trad
         if (open || !trigger) return close(false);
         // Bring the table up so the popover opens below the button, next to the columns it changes.
         const rect = trigger.getBoundingClientRect();
-        if (window.innerWidth > sheetBreakpoint && window.innerHeight - rect.bottom < 560) window.scrollBy({ top: rect.top - 120, behavior: 'auto' });
+        const scroller = document.querySelector('[data-desktop] .page-frame') ?? window; // the desktop app scrolls its page, not the window
+        if (window.innerWidth > sheetBreakpoint && window.innerHeight - rect.bottom < 560) scroller.scrollBy({ top: rect.top - 120, behavior: 'auto' });
         setPlacement(placementFor(trigger));
       }}
     >欄位<span>{activePreset === 'default' ? '預設' : activePreset ? tradeColumnPresets.find((preset) => preset.id === activePreset)?.label : `自訂 ${optionalCount}`}</span></button>

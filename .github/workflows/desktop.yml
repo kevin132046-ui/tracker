@@ -1,4 +1,4 @@
-# Desktop app (desktop/): builds the site once, then packages and smoke-tests it on Linux and Windows.
+# Desktop app (desktop/): builds the site once, then packages and smoke-tests it on Linux, Windows and macOS.
 # Pull requests that touch the desktop app get the installers as workflow artifacts. A desktop-v* tag
 # publishes them as a GitHub Release: push the tag, or publish a release with a new desktop-v* tag on
 # GitHub's Releases page (the installers are then added to that release).
@@ -43,16 +43,26 @@ jobs:
           retention-days: 3
 
   package:
-    name: Package (${{ matrix.os }})
+    name: Package (${{ matrix.name }})
     needs: site
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            target: --linux AppImage deb --x64
-          - os: windows-latest
-            target: --win nsis zip --x64
+          - name: Linux
+            os: ubuntu-latest
+            script: dist:linux
+          # Of Windows 10's generation, so the smoke test covers the round corners the app draws itself (round.mjs).
+          - name: Windows
+            os: windows-2022
+            script: dist:win
+          # One for each kind of Mac: npm installs only the machine's own server binary (workerd).
+          - name: Mac-Apple-chip
+            os: macos-15
+            script: dist:mac
+          - name: Mac-Intel
+            os: macos-15-intel
+            script: dist:mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -78,7 +88,10 @@ jobs:
       - name: Test the local server
         run: npm test
       - name: Package
-        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          # The Mac app is only signed ad hoc, which needs no certificate, so nothing secret is at risk in a pull request.
+          CSC_FOR_PULL_REQUEST: 'true'
+        run: npm run ${{ matrix.script }} -- --publish never
 
       - name: Smoke test (Linux)
         if: runner.os == 'Linux'
@@ -100,14 +113,27 @@ jobs:
           if ($app.ExitCode -ne 0) { Write-Error "Smoke test failed with exit code $($app.ExitCode)"; exit 1 }
           if (-not (Test-Path $shot)) { Write-Error 'No screenshot was written'; exit 1 }
 
+      - name: Install from the disk image and smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # As a user does it: open the .dmg, copy the app to the Applications folder, start it there.
+          hdiutil attach release/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/OptionFlow.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          codesign --verify --deep --strict --verbose=2 /Applications/OptionFlow.app
+          test "$(plutil -extract LSMinimumSystemVersion raw /Applications/OptionFlow.app/Contents/Info.plist)" = 15.0
+          mkdir -p "$RUNNER_TEMP/目錄 測試"
+          TMPDIR="$RUNNER_TEMP/目錄 測試" /Applications/OptionFlow.app/Contents/MacOS/OptionFlow --smoke-test="$PWD/release/smoke-macos.png"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: optionflow-${{ runner.os }}
+          name: optionflow-${{ matrix.name }}
           path: |
             desktop/release/*.AppImage
             desktop/release/*.deb
             desktop/release/*.exe
             desktop/release/*.zip
+            desktop/release/*.dmg
             desktop/release/smoke-*.png
           if-no-files-found: error
           retention-days: 14
@@ -133,6 +159,7 @@ jobs:
           OptionFlow 桌面版：和網站同一份程式，資料存在你自己的電腦。
 
           - **Windows**（Windows 10／11，x64）：下載 `OptionFlow-Setup-*.exe` 安裝；或下載 `OptionFlow-*-x64.zip`，解壓縮後直接執行 `OptionFlow.exe`。安裝檔沒有程式碼簽章，第一次開啟時如果出現 SmartScreen，按「其他資訊 → 仍要執行」。
+          - **Mac**（macOS 15 以上）：Apple 晶片（M1 之後）下載 `OptionFlow-*-mac-arm64.dmg`，Intel 下載 `OptionFlow-*-mac-x64.dmg`；打開後把 OptionFlow 拖到「應用程式」。沒有 Apple 的開發者簽章，第一次打開會被擋下：先按「完成」，再到「系統設定 → 隱私權與安全性」往下捲，按「仍要打開」。之後就能直接開。
           - **Linux**（x64，Ubuntu 22.04／Debian 12 以上，需要 glibc 2.35）：Ubuntu／Debian 建議安裝 `*.deb`。也可以用 `*.AppImage`：執行 `chmod +x` 之後開啟；Ubuntu 22.04 以上要先安裝 `libfuse2`（24.04 是 `libfuse2t64`），Ubuntu 24.04 的 AppArmor 可能擋下 AppImage 的沙箱，這時請改用 `.deb`。
           - 要從網站版搬資料過來：在網站的「設定 → 資料 → 匯出完整備份」匯出，再到桌面版選「從備份還原」。
           - 資料只存在這台電腦。App 內的伺服器只在 127.0.0.1 上聽，並且只接受 App 視窗自己發出的請求；同一台電腦上的其他程式或使用者連進來也讀不到資料。
@@ -141,7 +168,7 @@ jobs:
           # A release published on GitHub's Releases page already exists: fill it in instead of creating it.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md
-            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber out/*.AppImage out/*.deb out/*.exe out/*.zip
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber out/*.AppImage out/*.deb out/*.exe out/*.zip out/*.dmg
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md out/*.AppImage out/*.deb out/*.exe out/*.zip
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md out/*.AppImage out/*.deb out/*.exe out/*.zip out/*.dmg
           fi

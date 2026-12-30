@@ -2,7 +2,7 @@
   "name": "optionflow-desktop",
   "productName": "OptionFlow",
   "desktopName": "optionflow.desktop",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "OptionFlow options and stock tracker as a desktop app: the same site, run on your own computer.",
   "author": "kevin132046-ui",
   "license": "MIT",
@@ -19,7 +19,8 @@
     "test": "node --test test/*.test.mjs",
     "smoke": "electron . --smoke-test",
     "dist:linux": "electron-builder --linux AppImage deb --x64",
-    "dist:win": "electron-builder --win nsis zip --x64"
+    "dist:win": "electron-builder --win nsis zip --x64",
+    "dist:mac": "electron-builder --mac dmg -c.electronFuses.enableCookieEncryption=false"
   },
   "dependencies": {
     "miniflare": "4.20260730.0"
@@ -44,7 +45,11 @@
     },
     "files": [
       "main.mjs",
+      "corners.mjs",
+      "round.mjs",
       "server.mjs",
+      "tiles.mjs",
+      "preload.cjs",
       "package.json",
       "resources/icon.png",
       "!node_modules/sharp/**",
@@ -110,6 +115,21 @@
       "artifactName": "OptionFlow-Setup-${version}.${ext}",
       "shortcutName": "OptionFlow",
       "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "resources/icon-mac.png",
+      "category": "public.app-category.finance",
+      "minimumSystemVersion": "15.0",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "OptionFlow-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "OptionFlow ${version}",
+      "writeUpdateInfo": false
     },
     "publish": null
   }

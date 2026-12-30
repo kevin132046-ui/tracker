@@ -171,7 +171,6 @@ export default function PerfChart({ mode, labels, series, visible, colors, names
         {visible.boxx && <path d={line('boxx')} fill="none" stroke={colors.boxx} strokeWidth={1.4} strokeDasharray="2 4" strokeLinecap="round" />}
         {visible.mine && <path d={line('mine')} fill="none" stroke={colors.mine} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />}
         {visible.mine && <g transform={`translate(${x(last)} ${y(shownSeries.mine[last])})`} style={{ color: colors.mine }}>
-          <circle r={9} fill="none" stroke="currentColor" strokeWidth={1} strokeDasharray="10 2.5" className="wafu-perf-end" />
           <circle r={3.6} fill="currentColor" />
         </g>}
       </>}
@@ -197,6 +196,7 @@ export default function PerfChart({ mode, labels, series, visible, colors, names
       </g>}
       <rect x={pad.l} y={pad.t} width={Math.max(0, iw)} height={Math.max(0, ih)} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} style={{ cursor: 'crosshair' }} />
     </svg>
+    {mode === 'cum' && visible.mine && <span className="wafu-perf-end" style={{ left: x(last), top: y(shownSeries.mine[last]), color: colors.mine }}><svg viewBox="-10 -10 20 20" width={20} height={20} aria-hidden="true"><circle r={9} fill="none" stroke="currentColor" strokeWidth={1} strokeDasharray="10 2.5" /></svg></span>}
     {hover !== null && <div className="wafu-perf-tip" style={{ left: tipLeft }}>
       <b>{shownLabels[hover]}</b>
       {shown.slice().reverse().map((key) => <span key={key}><i style={{ background: lineColor(key) }} />{names[key]}<em className={shownSeries[key][hover] >= 0 ? 'positive' : 'negative'}>{fmtP(shownSeries[key][hover], 2)}</em></span>)}

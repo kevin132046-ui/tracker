@@ -58,7 +58,8 @@ const holidayName = (name: string) => name.replace(/[^\s（）()・·]+/g, (part
 const readRemind = () => { try { return window.localStorage.getItem(remindKey) ?? '7,1'; } catch { return '7,1'; } };
 
 function BellIcon() {
-  return <svg className="wafu-notify-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>;
+  // The box sways, not the drawing: the GPU can turn a box at any display scale without painting it again.
+  return <span className="wafu-notify-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg></span>;
 }
 
 /** 桔梗: a strategist's 軍配 fan. 時雨: a 風鈴 wind chime. (Kept for the quick sheet.) */

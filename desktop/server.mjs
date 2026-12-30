@@ -4,6 +4,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -45,13 +46,24 @@ export async function pickPort(preferred = defaultPort) {
   throw new Error(`${preferred} 起的 40 個連接埠都被占用了。`);
 }
 
+/** Notes and errors in a file. Offline, every price the page asks for is an error, so a full file makes room: this one and the one before. */
 class FileLog extends Log {
-  constructor(file) {
+  constructor(file, full = 1_000_000) {
     super(LogLevel.INFO);
     this.file = file;
+    this.full = full;
+    try { this.size = fs.statSync(file).size; } catch { this.size = 0; }
   }
   log(message) {
-    try { fs.appendFileSync(this.file, `${new Date().toISOString()} ${message}\n`); } catch { /* logging is best effort */ }
+    const line = `${new Date().toISOString()} ${message}\n`;
+    try {
+      if (this.size > this.full) {
+        fs.renameSync(this.file, `${this.file}.old`);
+        this.size = 0;
+      }
+      fs.appendFileSync(this.file, line);
+      this.size += Buffer.byteLength(line);
+    } catch { /* logging is best effort */ }
   }
 }
 
@@ -107,19 +119,55 @@ async function noteOwnWorkerd(dataDir, port) {
 }
 
 // ---------- Only the app's own window ----------
-// The server listens on 127.0.0.1, which every program and every user on this computer can reach.
-// A small gate worker in front of the site answers only requests carrying this launch's random key;
-// the app adds it to its own window's requests (main.mjs). The key never leaves the app.
-const gateScript = `export default {
-  async fetch(request, env) {
-    if (request.headers.get('${keyHeader.toLowerCase()}') !== env.KEY) {
+// What listens on 127.0.0.1 can be reached by every program and user on this computer, and by any web page
+// open in a browser. Miniflare is a developer's tool and trusts them all. Its entry worker passes a request to
+// whichever worker an MF-Route-Override header names, and gives out stored files under /cdn-cgi/. Its second
+// server, on a random port, writes any file into any folder for whoever asks. So both are closed as they start:
+// - Before the entry worker comes a check for this launch's random key. The app adds the key to its own window's
+//   requests (main.mjs), and it never leaves the app.
+// - The second server hangs up on everyone. Only developers' features use it: error pages, a log of requests.
+const key = randomBytes(32).toString('hex');
+const entryFile = path.join('workers', 'core', 'entry.worker.js');
+const entryExport = 'entry_worker_default as default';
+const guardedEntry = `
+const guarded_entry = {
+  fetch(request, env, ctx) {
+    if (request.headers.get('${keyHeader}') !== '${key}') {
       return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     }
     const headers = new Headers(request.headers);
-    headers.delete('${keyHeader.toLowerCase()}');
-    return env.SITE.fetch(new Request(request, { headers }));
+    headers.delete('${keyHeader}');
+    return entry_worker_default.fetch(new Request(request, { headers }), env, ctx);
   },
-};`;
+};
+`;
+let entryGuarded = false; // Miniflare reads the file once and keeps it, for every later start as well.
+
+async function startClosed(options) {
+  const { readFileSync } = fs;
+  const { createServer } = http;
+  let helperClosed = false;
+  fs.readFileSync = (file, ...rest) => {
+    const text = readFileSync(file, ...rest);
+    if (!String(file).endsWith(entryFile) || !text.includes(entryExport)) return text;
+    entryGuarded = true;
+    return text.replace(entryExport, 'guarded_entry as default') + guardedEntry;
+  };
+  http.createServer = (...rest) => {
+    helperClosed = true;
+    return createServer(...rest).on('connection', (socket) => socket.destroy());
+  };
+  try {
+    const mf = new Miniflare(options);
+    await mf.ready;
+    if (entryGuarded && helperClosed) return mf;
+    await mf.dispose();
+    throw new Error('本機伺服器沒辦法只開放給 App 自己，所以沒有啟動（Miniflare 的內部改了）。');
+  } finally {
+    fs.readFileSync = readFileSync;
+    http.createServer = createServer;
+  }
+}
 
 /**
  * Starts the site. siteDir holds server/ and client/ (the repo's dist folder); dataDir keeps the database
@@ -132,36 +180,42 @@ export async function startServer({ siteDir, dataDir, port = defaultPort, logFil
   fs.mkdirSync(dataDir, { recursive: true });
   await stopLeftover(dataDir);
   const chosen = await pickPort(port);
-  const key = randomBytes(32).toString('hex');
-  const compatibility = { compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags ?? [] };
+  const log = logFile ? new FileLog(logFile) : new Log(LogLevel.WARN);
 
-  const mf = new Miniflare({
+  const mf = await startClosed({
     host,
     port: chosen,
     defaultPersistRoot: path.join(dataDir, 'state'),
-    log: logFile ? new FileLog(logFile) : new Log(LogLevel.WARN),
-    workers: [
-      { name: 'gate', modules: true, script: gateScript, bindings: { KEY: key }, serviceBindings: { SITE: 'site' }, ...compatibility },
-      {
-        name: 'site',
-        rootPath: serverDir,
-        modulesRoot: serverDir,
-        modules: workerModules(serverDir),
-        ...compatibility,
-        // Static files first, the Worker for everything else (as on Cloudflare).
-        assets: { directory: clientDir, routerConfig: { has_user_worker: true } },
-        d1Databases: { DB: 'optionflow' },
-        r2Buckets: { BACKGROUND_IMAGES: 'optionflow-files' },
-      },
-    ],
+    log,
+    // The log gets what the site prints (its errors), not a line for every request.
+    handleRuntimeStdio: logFile ? (...streams) => {
+      for (const stream of streams) {
+        stream.setEncoding('utf8').on('data', (text) => {
+          const said = text.replace(/^stack: .*\n?/gm, '').trimEnd();
+          if (said) log.log(said);
+        });
+      }
+    } : undefined,
+    logRequests: false,
+    cf: false, // or it asks Cloudflare where this computer is, and keeps the answer in a file
+    name: 'site',
+    rootPath: serverDir,
+    modulesRoot: serverDir,
+    modules: workerModules(serverDir),
+    compatibilityDate: config.compatibility_date,
+    compatibilityFlags: config.compatibility_flags ?? [],
+    // Static files first, the Worker for everything else (as on Cloudflare).
+    assets: { directory: clientDir, routerConfig: { has_user_worker: true } },
+    d1Databases: { DB: 'optionflow' },
+    r2Buckets: { BACKGROUND_IMAGES: 'optionflow-files' },
   });
-  const url = await mf.ready;
+  const url = `http://${host}:${chosen}`;
   void noteOwnWorkerd(dataDir, chosen);
   const withKey = (init = {}) => ({ ...init, headers: { ...Object.fromEntries(new Headers(init.headers ?? {})), [keyHeader]: key } });
   return {
     mf,
     port: chosen,
-    url: `http://${host}:${chosen}`,
+    url,
     key,
     /** A request to the site as the app's window makes it (with the key). */
     fetch: (pathname, init) => mf.dispatchFetch(new URL(pathname, url), withKey(init)),

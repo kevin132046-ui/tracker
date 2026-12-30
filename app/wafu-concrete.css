@@ -225,6 +225,7 @@
 /* What floats above the wall throws the same shadow, only further. */
 :root[data-wafu][data-tone='concrete']:not([data-desktop]) :is(.wafu-notify-panel, .wafu-music-panel, .language-picker-menu, .column-picker-panel, .modal-backdrop > *, .confirm-backdrop > *) { border: 0; box-shadow: var(--cc-edge), 10px 10px 0 rgb(16 18 20 / .3); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-wafu][data-tone='concrete']:not([data-desktop]) :is(.settings-panel, .wafu-research, .wafu-assistant) { box-shadow: inset 1px 0 0 var(--cc-seam); }
+:root[data-wafu][data-tone='concrete']:not([data-desktop]) .toast { border-radius: 1px; box-shadow: 6px 6px 0 rgb(16 18 20 / .3); }
 
 /* ---------- The desktop app (app/desktop.css): the sidebar is the nearest slab, its current row stands in the light ---------- */
 :root[data-desktop][data-wafu][data-tone='concrete'] .page-frame { background: var(--cc-ground); background-attachment: local; }

@@ -12,7 +12,7 @@ type Props = {
   usdJpyRate: number;
   usdJpyEstimated: boolean;
   usdJpyUpdatedAt: string | null;
-  onNotify: (message: string) => void;
+  onNotify: (message: string, kind?: 'done' | 'problem') => void;
 };
 
 type AssetBreakdown = {
@@ -116,7 +116,7 @@ export default function BrokerHub({ initialWorkspace, usdJpyRate, usdJpyEstimate
         setPositionDraft((draft) => ({ ...draft, brokerId: draft.brokerId || payload.workspace?.accounts[0]?.id || '' }));
       })
       .catch((error) => {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) onNotify(error instanceof Error ? error.message : '跨券商資料無法讀取');
+        if (!(error instanceof DOMException && error.name === 'AbortError')) onNotify(error instanceof Error ? error.message : '跨券商資料無法讀取', 'problem');
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -172,7 +172,7 @@ export default function BrokerHub({ initialWorkspace, usdJpyRate, usdJpyEstimate
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError') && revision === saveRevisionRef.current) {
           setSaveState('error');
-          onNotify(error instanceof Error ? error.message : '跨券商資料無法保存');
+          onNotify(error instanceof Error ? error.message : '跨券商資料無法保存', 'problem');
         }
       }
     }, 650);
@@ -415,9 +415,9 @@ export default function BrokerHub({ initialWorkspace, usdJpyRate, usdJpyEstimate
   };
 
   const generatePlan = () => {
-    if (!calculations.targetsValid) return onNotify('目標比例合計必須為 100% 才能產生清單');
-    if (!calculations.fxReady) return onNotify('日圓匯率目前為估算值，取得有效匯率後才能產生清單');
-    if (!simulatedActions.length) return onNotify('目前沒有可執行的買入建議，請提高投入金額或調整目標比例');
+    if (!calculations.targetsValid) return onNotify('目標比例合計必須為 100% 才能產生清單', 'problem');
+    if (!calculations.fxReady) return onNotify('日圓匯率目前為估算值，取得有效匯率後才能產生清單', 'problem');
+    if (!simulatedActions.length) return onNotify('目前沒有可執行的買入建議，請提高投入金額或調整目標比例', 'problem');
     const timestamp = Date.now();
     setWorkspace((current) => current && ({
       ...current,
@@ -430,10 +430,10 @@ export default function BrokerHub({ initialWorkspace, usdJpyRate, usdJpyEstimate
     if (!pendingAction) return;
     if (!planIsCurrent || pendingAction.contextKey !== planContext) {
       setPendingAction(null);
-      return onNotify('配置條件已變更，請重新生成跨券商清單');
+      return onNotify('配置條件已變更，請重新生成跨券商清單', 'problem');
     }
     const price = Number(actualPrice);
-    if (!Number.isFinite(price) || price <= 0) return onNotify('請輸入有效成交價');
+    if (!Number.isFinite(price) || price <= 0) return onNotify('請輸入有效成交價', 'problem');
     const appliedPositionId = `rebalance-${pendingAction.id}`;
     const reference = workspace.positions.find((position) => position.ticker === pendingAction.ticker);
     const position: BrokerPosition = {

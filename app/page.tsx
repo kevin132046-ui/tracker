@@ -2,6 +2,7 @@
 
 import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
 import { FormEvent, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type { BrokerWorkspace } from '@/lib/broker-workspace';
 import {
   buildAnnualRocSummary,
@@ -1283,6 +1284,7 @@ export default function Home() {
   const [priceEditId, setPriceEditId] = useState<number | null>(null);
   const [priceInput, setPriceInput] = useState('');
   const [toast, setToast] = useState('');
+  const [toastProblem, setToastProblem] = useState(false);
   // Desktop app (components/desktop): list selection, sorting, quick look, menus and one step of undo.
   const desktop = useDesktop();
   const [toastUndo, setToastUndo] = useState(false);
@@ -1358,9 +1360,10 @@ export default function Home() {
   const toastTimerRef = useRef<number | null>(null);
   const importTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const notify = useCallback((message: string) => {
+  const notify = useCallback((message: string, kind: 'done' | 'problem' = 'done') => {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     setToast(message);
+    setToastProblem(kind === 'problem');
     setToastUndo(false);
     toastTimerRef.current = window.setTimeout(() => {
       setToast('');
@@ -1392,7 +1395,7 @@ export default function Home() {
     } catch (error) {
       const message = error instanceof Error ? error.message : '股息現金目前無法更新';
       setDividendError(message);
-      if (announce) notify(message);
+      if (announce) notify(message, 'problem');
     } finally {
       setDividendLoading(false);
     }
@@ -1409,7 +1412,7 @@ export default function Home() {
       notify(payload.settings.enabled ? '股息自動入帳設定已保存' : '股息自動入帳已關閉');
       await refreshDividendCash(false);
     } catch (error) {
-      notify(error instanceof Error ? error.message : '股息設定無法保存');
+      notify(error instanceof Error ? error.message : '股息設定無法保存', 'problem');
     } finally {
       setDividendSaving(false);
     }
@@ -1429,7 +1432,7 @@ export default function Home() {
       await refreshDividendCash(false);
       notify(payDate ? '發放日已更新' : '發放日已改回自動判斷');
     } catch (error) {
-      notify(error instanceof Error ? error.message : '發放日無法保存');
+      notify(error instanceof Error ? error.message : '發放日無法保存', 'problem');
     } finally {
       setDividendSaving(false);
     }
@@ -1449,7 +1452,7 @@ export default function Home() {
       await refreshDividendCash(false);
       notify('全部股息調整與刪除紀錄已還原');
     } catch (error) {
-      notify(error instanceof Error ? error.message : '股息調整無法還原');
+      notify(error instanceof Error ? error.message : '股息調整無法還原', 'problem');
     } finally {
       setDividendSaving(false);
     }
@@ -1844,7 +1847,7 @@ export default function Home() {
       notify(nextEnabled ? '跨券商資產追蹤已開啟' : '跨券商資產追蹤已關閉；已保存的資料不會刪除');
       if (nextEnabled) revealSection('broker-hub');
     } catch (error) {
-      notify(error instanceof Error ? error.message : '功能狀態無法保存');
+      notify(error instanceof Error ? error.message : '功能狀態無法保存', 'problem');
     } finally {
       setBrokerHubToggleSaving(false);
     }
@@ -1854,9 +1857,9 @@ export default function Home() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (backgroundOperationRef.current || backgroundModeSyncRef.current) return notify('背景正在保存，完成後再換圖片');
-    if (!file.type.startsWith('image/')) return notify('請選擇圖片檔案');
-    if (file.size > 20 * 1024 * 1024) return notify('原始圖片不可超過 20 MB');
+    if (backgroundOperationRef.current || backgroundModeSyncRef.current) return notify('背景正在保存，完成後再換圖片', 'problem');
+    if (!file.type.startsWith('image/')) return notify('請選擇圖片檔案', 'problem');
+    if (file.size > 20 * 1024 * 1024) return notify('原始圖片不可超過 20 MB', 'problem');
     backgroundOperationRef.current = true;
     backgroundGenerationRef.current += 1;
     setBackgroundSaving(true);
@@ -1869,7 +1872,7 @@ export default function Home() {
       const source = typeof reader.result === 'string' ? reader.result : '';
       if (!source) {
         finish();
-        return notify('無法讀取這張圖片');
+        return notify('無法讀取這張圖片', 'problem');
       }
       const preview = new window.Image();
       preview.onload = async () => {
@@ -1940,26 +1943,26 @@ export default function Home() {
               // Keep the in-memory preview even if neither persistent store is available.
             }
           }
-          notify(error instanceof Error ? error.message : '背景圖片目前無法保存');
+          notify(error instanceof Error ? error.message : '背景圖片目前無法保存', 'problem');
         } finally {
           finish();
         }
       };
       preview.onerror = () => {
         finish();
-        notify('無法解析這張圖片');
+        notify('無法解析這張圖片', 'problem');
       };
       preview.src = source;
     };
     reader.onerror = () => {
       finish();
-      notify('無法讀取這張圖片');
+      notify('無法讀取這張圖片', 'problem');
     };
     reader.readAsDataURL(file);
   }, [notify]);
 
   const switchBackgroundMode = useCallback(async (mode: BackgroundMode) => {
-    if (backgroundOperationRef.current) return notify('背景圖片保存中，完成後再切換');
+    if (backgroundOperationRef.current) return notify('背景圖片保存中，完成後再切換', 'problem');
     if (mode === backgroundMode) return;
     if (mode === 'image' && !backgroundImage) {
       backgroundInputRef.current?.click();
@@ -2012,7 +2015,7 @@ export default function Home() {
       } catch {
         // The in-memory rollback remains correct for this session.
       }
-      return notify(failure);
+      return notify(failure, 'problem');
     }
     try {
       window.localStorage.removeItem(backgroundPendingModeKey);
@@ -2033,7 +2036,7 @@ export default function Home() {
   // CSV of the stored trades (derived dividend cash excluded), downloaded through an object URL.
   const exportTradesCsv = useCallback(() => {
     const exportable = trades.filter((trade) => !trade.derived);
-    if (!exportable.length) return notify('目前沒有可匯出的交易');
+    if (!exportable.length) return notify('目前沒有可匯出的交易', 'problem');
     const url = URL.createObjectURL(new Blob([tradesToCsv(exportable)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -2066,7 +2069,7 @@ export default function Home() {
   }, []);
   const handleImported = useCallback((count: number, updated = 0, deleted = 0, flows = 0) => {
     if (count || updated || deleted) {
-      void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料'));
+      void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料', 'problem'));
       window.setTimeout(() => void refreshDividendCash(false), 0);
     }
     if (flows) void loadCashFlows();
@@ -2098,7 +2101,7 @@ export default function Home() {
   const recordCutoff = useMemo(() => latestRecordDate(trades), [trades]);
   const handleReconciled = useCallback((message: string) => {
     setReconcileOpen(false);
-    void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料'));
+    void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料', 'problem'));
     notify(message);
   }, [fetchTrades, notify]);
 
@@ -2120,7 +2123,7 @@ export default function Home() {
   // 清除所有交易資料: reload the (now empty) list; optionally go straight on to importing.
   const handleCleared = useCallback((message: string, reimport: boolean) => {
     setClearOpen(false);
-    void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料'));
+    void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料', 'problem'));
     notify(message);
     if (reimport) { void loadTradeImportDialog(); setImportOpen(true); }
   }, [fetchTrades, notify]);
@@ -2147,9 +2150,9 @@ export default function Home() {
           return quote && trade.currentPrice !== quote.price ? { ...trade, currentPrice: quote.price } : trade;
         }));
       }
-      if (announce) notify(`已更新 ${quotes.length} 個股票報價${payload.failed ? `，${payload.failed} 個暫時無法取得` : ''}`);
+      if (announce) notify(`已更新 ${quotes.length} 個股票報價${payload.failed ? `，${payload.failed} 個暫時無法取得` : ''}`, payload.failed && !quotes.length ? 'problem' : 'done');
     } catch (error) {
-      if (announce) notify(error instanceof Error ? error.message : '報價更新失敗');
+      if (announce) notify(error instanceof Error ? error.message : '報價更新失敗', 'problem');
     } finally {
       quoteRefreshInFlightRef.current = false;
       if (announce) setRefreshing(false);
@@ -2158,7 +2161,7 @@ export default function Home() {
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
-      void fetchTrades().catch((error) => { setLoading(false); notify(error.message); });
+      void fetchTrades().catch((error) => { setLoading(false); notify(error.message, 'problem'); });
     }, 0);
     const quoteWarmup = window.setTimeout(() => {
       if (document.visibilityState === 'visible') void refreshQuotes(false);
@@ -2578,7 +2581,7 @@ export default function Home() {
       .catch((error) => {
         if (!(error instanceof DOMException && error.name === 'AbortError')) {
           setAllocationHistory(null);
-          notify(error instanceof Error ? error.message : '無法載入歷史持倉');
+          notify(error instanceof Error ? error.message : '無法載入歷史持倉', 'problem');
         }
       })
       .finally(() => { if (!controller.signal.aborted) setAllocationLoading(false); });
@@ -3362,14 +3365,14 @@ export default function Home() {
 
   async function undoLast() {
     const undo = undoRef.current;
-    if (!undo) return notify('沒有可以還原的動作');
+    if (!undo) return notify('沒有可以還原的動作', 'problem');
     undoRef.current = null;
     try {
       await undo();
       notify('已還原');
     } catch (error) {
       undoRef.current = undo;
-      notify(error instanceof Error ? error.message : '無法還原');
+      notify(error instanceof Error ? error.message : '無法還原', 'problem');
     }
   }
 
@@ -3382,7 +3385,7 @@ export default function Home() {
       setDeskDeletes(null);
       notifyUndo(`已刪除 ${removed.length} 筆交易`, () => changeTrades({ creates: removed }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : '刪除失敗');
+      notify(error instanceof Error ? error.message : '刪除失敗', 'problem');
       void fetchTrades().catch(() => undefined);
     } finally {
       setDeleting(false);
@@ -3400,19 +3403,19 @@ export default function Home() {
     if (chosen.length === 1) return setDeleteCandidate(chosen[0]);
     // Dividend rows are worked out, not stored; they are removed one at a time.
     const stored = chosen.filter((trade) => !trade.derived);
-    if (!stored.length) return notify('股息紀錄請一筆一筆刪除');
+    if (!stored.length) return notify('股息紀錄請一筆一筆刪除', 'problem');
     setDeskDeletes(stored);
   };
   const copySymbols = (ids: number[]) => {
     const text = [...new Set(ids.map((id) => tradeById(id)?.ticker).filter(Boolean))].join(', ');
-    if (text) void navigator.clipboard.writeText(text).then(() => notify(`已拷貝 ${text}`), () => notify('無法拷貝'));
+    if (text) void navigator.clipboard.writeText(text).then(() => notify(`已拷貝 ${text}`), () => notify('無法拷貝', 'problem'));
   };
   const openStockTab = (symbol: string, tab: ResearchTab) => { openTickerDetails(symbol); setResearchTab(tab); };
   const stockMenu = (symbol: string): DeskMenuItem[] => [
     ...([['technical', '技術面'], ['fundamentals', '基本面'], ['dcf', 'DCF 估值'], ['lots', '購買紀錄']] as const).map(([tab, label]) => ({ label, run: () => openStockTab(symbol, tab) })),
     { kind: 'line' },
     { label: '新增這檔的交易…', run: () => setEditor({ ...blankTrade(), type: 'SDI', ticker: symbol, event: 'STOCK', quoteMode: 'auto', market: isJapaneseTicker(symbol) ? 'JP' : 'US' }) },
-    { label: '拷貝代號', run: () => void navigator.clipboard.writeText(symbol).then(() => notify(`已拷貝 ${symbol}`), () => notify('無法拷貝')) },
+    { label: '拷貝代號', run: () => void navigator.clipboard.writeText(symbol).then(() => notify(`已拷貝 ${symbol}`), () => notify('無法拷貝', 'problem')) },
   ];
   const openTradeMenu = (ids: number[], x: number, y: number) => {
     const trade = tradeById(ids[0]);
@@ -3491,14 +3494,14 @@ export default function Home() {
     event.preventDefault();
     if (!editor) return;
     if (editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && editorQuoteLoading) {
-      return notify('正在取得最新報價，請稍候再儲存');
+      return notify('正在取得最新報價，請稍候再儲存', 'problem');
     }
     if (editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && (!editor.currentPrice || editor.currentPrice <= 0)) {
-      return notify(editorQuoteError || '請先取得有效的股票報價');
+      return notify(editorQuoteError || '請先取得有效的股票報價', 'problem');
     }
-    if (editor.status === 'closed' && !editor.closeDate) return notify('請填寫平倉日');
-    if (editor.closeDate && editor.closeDate < editor.openDate) return notify('平倉日不得早於開倉日');
-    if (!(editor.quantity > 0)) return notify(editor.type === 'CASH' ? '請輸入大於 0 的現金餘額' : '請輸入大於 0 的持倉數量');
+    if (editor.status === 'closed' && !editor.closeDate) return notify('請填寫平倉日', 'problem');
+    if (editor.closeDate && editor.closeDate < editor.openDate) return notify('平倉日不得早於開倉日', 'problem');
+    if (!(editor.quantity > 0)) return notify(editor.type === 'CASH' ? '請輸入大於 0 的現金餘額' : '請輸入大於 0 的持倉數量', 'problem');
     setSaving(true);
     try {
       const cash = editor.type === 'CASH';
@@ -3521,7 +3524,7 @@ export default function Home() {
       setEditor(null);
       notifyUndo('交易已安全儲存', async () => { if (before) await persistTrade(before, 'PUT'); else await changeTrades({ deletes: [saved.id] }); });
     } catch (error) {
-      notify(error instanceof Error ? error.message : '儲存失敗');
+      notify(error instanceof Error ? error.message : '儲存失敗', 'problem');
     } finally {
       setSaving(false);
     }
@@ -3529,13 +3532,13 @@ export default function Home() {
 
   async function saveInlinePrice(trade: Trade) {
     const price = Number(priceInput);
-    if (!Number.isFinite(price) || price < 0) return notify('請輸入有效價格');
+    if (!Number.isFinite(price) || price < 0) return notify('請輸入有效價格', 'problem');
     try {
       await persistTrade({ ...trade, currentPrice: price, quoteMode: 'manual' }, 'PUT');
       setPriceEditId(null);
       notify(`${trade.ticker ?? '持倉'} 價格已儲存，並切換為手動報價`);
     } catch (error) {
-      notify(error instanceof Error ? error.message : '價格儲存失敗');
+      notify(error instanceof Error ? error.message : '價格儲存失敗', 'problem');
     }
   }
 
@@ -3568,20 +3571,20 @@ export default function Home() {
       if (!trade) continue;
       try { await persistTrade({ ...trade, currentPrice: change.price, quoteMode: 'manual' }, 'PUT'); saved += 1; } catch { /* reported below */ }
     }
-    notify(saved === changes.length ? `已更新 ${saved} 筆手動報價` : `已更新 ${saved} 筆，${changes.length - saved} 筆儲存失敗`);
+    notify(saved === changes.length ? `已更新 ${saved} 筆手動報價` : `已更新 ${saved} 筆，${changes.length - saved} 筆儲存失敗`, saved === changes.length ? 'done' : 'problem');
     if (saved !== changes.length) throw new Error('partial');
     return saved;
   }
 
   async function saveStockLot(trade: Trade, openDate: string, entryPrice: number) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(openDate)) return notify('請選擇有效的買入日期');
-    if (!Number.isFinite(entryPrice) || entryPrice < 0) return notify('請輸入有效的買入均價');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(openDate)) return notify('請選擇有效的買入日期', 'problem');
+    if (!Number.isFinite(entryPrice) || entryPrice < 0) return notify('請輸入有效的買入均價', 'problem');
     setLotSavingId(trade.id);
     try {
       await persistTrade({ ...trade, openDate, entryPrice, strike: trade.event === 'STOCK' ? String(entryPrice) : trade.strike }, 'PUT');
       notify(`${trade.ticker ?? '股票'} 買入資料已更新，平均成本與損益已重新計算`);
     } catch (error) {
-      notify(error instanceof Error ? error.message : '買入資料儲存失敗');
+      notify(error instanceof Error ? error.message : '買入資料儲存失敗', 'problem');
     } finally {
       setLotSavingId(null);
     }
@@ -3601,8 +3604,8 @@ export default function Home() {
     const calculatedNet = dividendAdjustmentCandidate.dividendCalculatedNet ?? dividendAdjustmentCandidate.quantity;
     const currencyDecimals = dividendAdjustmentCandidate.ticker === 'JPY' ? 0 : 2;
     const roundingTolerance = 0.5 / (10 ** currencyDecimals);
-    if (!Number.isFinite(requestedNet) || requestedNet < 0) return notify('請輸入有效的股息入帳金額');
-    if (requestedNet > calculatedNet + roundingTolerance) return notify(`調整後金額不可高於原始稅後股息 ${nativeMoney(dividendAdjustmentCandidate.ticker, calculatedNet)}`);
+    if (!Number.isFinite(requestedNet) || requestedNet < 0) return notify('請輸入有效的股息入帳金額', 'problem');
+    if (requestedNet > calculatedNet + roundingTolerance) return notify(`調整後金額不可高於原始稅後股息 ${nativeMoney(dividendAdjustmentCandidate.ticker, calculatedNet)}`, 'problem');
     const adjustedNet = Math.min(requestedNet, calculatedNet);
     const action = calculatedNet - adjustedNet <= roundingTolerance ? 'clear' : 'adjust';
     setDividendAdjusting(true);
@@ -3619,7 +3622,7 @@ export default function Home() {
       await refreshDividendCash(false);
       notify(`${sourceTicker} 股息已調整為 ${nativeMoney(dividendAdjustmentCandidate.ticker, adjustedNet)}`);
     } catch (error) {
-      notify(error instanceof Error ? error.message : '股息入帳金額無法保存');
+      notify(error instanceof Error ? error.message : '股息入帳金額無法保存', 'problem');
     } finally {
       setDividendAdjusting(false);
     }
@@ -3657,7 +3660,7 @@ export default function Home() {
       setDeleteCandidate(null);
       notifyUndo(`${deleteCandidate.ticker ?? '交易'} 紀錄已刪除，圖表與持倉已重新計算`, () => changeTrades({ creates: [deleteCandidate] }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : '刪除失敗');
+      notify(error instanceof Error ? error.message : '刪除失敗', 'problem');
     } finally {
       setDeleting(false);
     }
@@ -3700,7 +3703,7 @@ export default function Home() {
 
   function applyTechnicalCustomRange(from: string, to: string) {
     if (!from || !to || from >= to) {
-      notify('請選擇有效的自訂開始與結束日期');
+      notify('請選擇有效的自訂開始與結束日期', 'problem');
       return;
     }
     setTechnicalCustomFrom(from);
@@ -4113,7 +4116,7 @@ export default function Home() {
           {positionView !== 'gains' && positionView !== 'cashflows' && <div className="filter-row">{([['open', '未平倉', tradeTabCounts.open], ['cash', '現金', tradeTabCounts.cash]] as const).map(([mode, label, count]) => <button key={mode} className={filter === mode ? 'active' : ''} aria-pressed={filter === mode} onClick={() => { setFilter(mode); setKindFilter('all'); }}>{label}<span>{count}</span></button>)}<i className="filter-sep" aria-hidden="true" /><button className={filter === 'closed' || filter === 'all' ? 'active' : ''} aria-pressed={filter === 'closed' || filter === 'all'} aria-expanded={filter === 'closed' || filter === 'all'} onClick={() => { setFilter('closed'); setKindFilter('all'); }}>歷史紀錄<span>{tradeTabCounts.closed}</span></button>{positionView === 'details' && <TradeColumnPicker columns={tradeColumnSet} onChange={updateTradeColumns} />}{positionView === 'visual' && <VisualFieldPicker fields={visualFieldSet} onChange={updateVisualFields} />}</div>}
           {positionView !== 'gains' && positionView !== 'cashflows' && filter !== 'cash' && <div className="filter-sub" role="group" aria-label="類別">{([['all', filter === 'open' ? '全部' : filter === 'all' ? '全部交易' : '全部已平倉'], ['stock', '股票'], ['options', '選擇權']] as const).map(([kind, label]) => <button key={kind} type="button" className={kindFilter === kind ? 'active' : ''} aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kind)}>{label}</button>)}{(filter === 'closed' || filter === 'all') && <button type="button" className="filter-sub-link" aria-pressed={filter === 'all'} onClick={() => setFilter(filter === 'all' ? 'closed' : 'all')}>{filter === 'all' ? '只看已平倉' : '所有交易（含未平倉）'}</button>}</div>}
           {optionRisk && positionView !== 'gains' && positionView !== 'cashflows' && <OptionRiskStrip risk={optionRisk} premium={yearPremium} />}
-          {positionView === 'cashflows' ? <Suspense fallback={<div className="visual-empty">正在讀取存提款紀錄…</div>}><CashFlowLedger flows={cashFlows} error={cashFlowError} trades={trades} usdJpyRate={usdJpyRate} accountValue={accountValue} onFlowsChanged={loadCashFlows} onTradesChanged={() => void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料'))} notify={notify} /></Suspense> : positionView === 'gains' ? <Suspense fallback={<div className="visual-empty">正在整理益損…</div>}><GainsLedger key={gainsStart.n} initialTab={gainsStart.tab} trades={portfolioTrades} usdJpyRate={usdJpyRate} today={todayKey} query={query} /></Suspense> : positionView === 'visual' ? <div className="visual-positions">
+          {positionView === 'cashflows' ? <Suspense fallback={<div className="visual-empty">正在讀取存提款紀錄…</div>}><CashFlowLedger flows={cashFlows} error={cashFlowError} trades={trades} usdJpyRate={usdJpyRate} accountValue={accountValue} onFlowsChanged={loadCashFlows} onTradesChanged={() => void fetchTrades().catch((error) => notify(error instanceof Error ? error.message : '無法載入交易資料', 'problem'))} notify={notify} /></Suspense> : positionView === 'gains' ? <Suspense fallback={<div className="visual-empty">正在整理益損…</div>}><GainsLedger key={gainsStart.n} initialTab={gainsStart.tab} trades={portfolioTrades} usdJpyRate={usdJpyRate} today={todayKey} query={query} /></Suspense> : positionView === 'visual' ? <div className="visual-positions">
             <div className="visual-head"><span>#</span><span>標的／公司</span><span>持倉市值</span><span>成本均價／現價</span><span>標的價格波動／今日漲跌</span><span>損益／報酬率</span><span>組合占比</span></div>
             {!loading && !visualPositions.length && <div className="visual-empty">沒有符合目前篩選條件的持倉。</div>}
             {loading && <div className="visual-empty">正在整理圖形化持倉…</div>}
@@ -4646,7 +4649,8 @@ export default function Home() {
         facts: [['開倉日', dateLabel(looked.trade.openDate)], ['數量', String(looked.trade.quantity)], ...(isCashTrade(looked.trade) ? [] : [['成本', nativeMoney(looked.trade.ticker, looked.trade.entryPrice)], ['現價', looked.trade.currentPrice === null ? '—' : nativeMoney(looked.trade.ticker, looked.trade.currentPrice)]] as Array<[string, string]>), ...(looked.trade.expiryDate ? [['到期日', dateLabel(looked.trade.expiryDate)]] as Array<[string, string]> : [])],
         notes: looked.trade.notes,
       }} />}
-      {toast && <div className="toast" role="status"><span>✓</span>{toast}{toastUndo && <button type="button" className="toast-undo" onClick={() => void undoLast()}>還原</button>}</div>}
+      {/* On the body, so it lies over every dialog; the opening is not interrupted. */}
+      {toast && !intro && createPortal(<div className={toastProblem ? 'toast is-problem' : 'toast'} role={toastProblem ? 'alert' : 'status'}><span>{toastProblem ? '!' : '✓'}</span>{toast}{toastUndo && <button type="button" className="toast-undo" onClick={() => void undoLast()}>還原</button>}</div>, document.body)}
       <WafuBackdrop theme={wafuTheme} paused={Boolean(intro)} hidePhoto={imageBackgroundActive} />
       {!desktop && bottomNav === 'guide' && <ActiveSection>{(activeSection) => <GuideBar
         theme={wafuTheme}

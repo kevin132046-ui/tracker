@@ -203,6 +203,7 @@
 
 /* ---------- Hard edges: controls and boxes lose their rounding (dots, rings and the patch stay round) ---------- */
 :root[data-wafu][data-tone='nasa'] :is(.topbar, .dashboard, .settings-panel, .trade-modal) :is(button, input, select, textarea, label, div, section, article, dl, p, span.wafu-perf-legend-item):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, [class*='healthRing']) { border-radius: 0; }
+:root[data-wafu][data-tone='nasa']:not([data-desktop]) .toast { border-radius: 0; box-shadow: 0 0 0 3px var(--nasa-white), 0 0 0 4px var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] :is(.primary-button, .secondary-button, .toolbar-io-button) { white-space: nowrap; }
 :root[data-wafu][data-tone='nasa'] .topbar-notice .wafu-notify-toggle { color: var(--wa-ink); background: var(--nasa-hull); border: 1px solid var(--nasa-seam); }
 /* 美股 and 日股 in the notices: the stripe's blue and the falling red, where the night's pale blue and pink all but vanish on white. */

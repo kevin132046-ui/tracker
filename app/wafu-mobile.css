@@ -24,6 +24,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   :root[data-home-bar] .side-nav { display: none; }
   :root[data-home-bar] body { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
   :root[data-home-bar] .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  /* A sheet's buttons are at the foot of the screen: the message stays above them. */
+  :is(.shell:has(> .modal-backdrop, > .import-backdrop), .import-backdrop) ~ .toast { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   :root[data-home-bar] .wafu-homebar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
     display: flex; align-items: stretch; justify-content: space-around;

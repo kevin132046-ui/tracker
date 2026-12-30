@@ -228,7 +228,6 @@
 :root[data-desktop][data-wafu] .desk-list tr[aria-selected='true'] > td :is(.price-button, .symbol-cell-button, .symbol-cell-button *, [class*='seal'], [class*='seal'] *) { color: inherit !important; background: none; border-color: currentColor; box-shadow: none; }
 :root[data-desktop][data-wafu] .delete-confirm { background: var(--wa-panel-solid); }
 :root[data-desktop] .delete-confirm > p { margin-bottom: 22px; }
-:root[data-desktop][data-wafu] .toast { color: var(--wa-on-accent); font-size: 13px; }
 :root[data-desktop][data-wafu] .toast .toast-undo { color: inherit; }
 /* Rows that a phone swipes or squeezes go on to a second line in a narrow window. */
 :root[data-desktop] :is(.filter-row, .technical-card-heading) { flex-wrap: wrap; row-gap: 8px; }

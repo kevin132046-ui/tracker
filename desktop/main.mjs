@@ -190,11 +190,14 @@ function keepLinksOutside(contents, origin) {
     if (!isLocal(url)) openOutside(url);
     return { action: 'deny' };
   });
-  contents.on('will-navigate', (event, url) => {
-    if (isLocal(url)) return;
-    event.preventDefault();
-    openOutside(url);
-  });
+  // A link, and an address of the site that would send the window on to another one.
+  for (const name of ['will-navigate', 'will-redirect']) {
+    contents.on(name, (event) => {
+      if (isLocal(event.url)) return;
+      event.preventDefault();
+      openOutside(event.url);
+    });
+  }
 }
 
 function lockDownSession(origin, key) {

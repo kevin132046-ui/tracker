@@ -4,6 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -18,6 +19,15 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'optionflow 測試-'));
 const port = 48620;
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
+/** What a port on this computer says to a caller that is not the app: the HTTP status, or that it hangs up. */
+const knock = (to, { path: where = '/', method = 'GET', headers = {}, body } = {}) => new Promise((resolve) => {
+  const request = http.request({ host: '127.0.0.1', port: to, path: where, method, headers }, (response) => {
+    response.resume().on('end', () => resolve(response.statusCode));
+  });
+  request.on('error', (error) => resolve(error.code === 'ECONNREFUSED' ? 'nobody there' : 'hangs up'));
+  request.end(body);
+});
+
 test('the site, its data routes and the bundled background work, and the data survives a restart', async () => {
   let server = await startServer({ siteDir, dataDir, port });
   try {
@@ -27,6 +37,7 @@ test('the site, its data routes and the bundled background work, and the data su
     assert.match(await page.text(), /OptionFlow/);
     const logo = await server.fetch('/optionflow-logo.png');
     assert.equal(logo.status, 200, 'static files are served');
+    await logo.arrayBuffer(); // An answer left half read keeps the server from stopping for up to a minute.
 
     const { trades } = await (await server.fetch('/api/trades')).json();
     assert.ok(trades.length > 0, 'a new install shows the sample trades');
@@ -52,6 +63,7 @@ test('the site, its data routes and the bundled background work, and the data su
     assert.equal(background.exists, true);
     const image = await server.fetch(background.imageUrl);
     assert.equal(image.headers.get('content-type'), 'image/jpeg');
+    assert.ok(Buffer.from(await image.arrayBuffer()).equals(fs.readFileSync(backgroundJpeg)), 'the picture itself');
   } finally {
     await server.dispose();
   }
@@ -65,6 +77,19 @@ test('only the app (with its launch key) is answered; other programs and sites a
       assert.equal((await fetch(`${server.url}${pathname}`)).status, 403, pathname);
     }
     assert.equal((await fetch(`${server.url}/api/trades`, { headers: { [keyHeader]: 'guess' } })).status, 403, 'a wrong key');
+    // Nor by the ways Miniflare offers a developer: a header that names the worker to ask, and its own addresses.
+    const named = { 'MF-Route-Override': 'site' };
+    const json = { 'Content-Type': 'application/json' };
+    for (const [what, request] of [
+      ['reading', { path: '/api/trades', headers: named }],
+      ['reading from a web page whose name points at this computer', { path: '/api/trades', headers: { ...named, Host: 'evil.example', 'MF-Original-URL': `${server.url}/api/trades` } }],
+      ['writing', { path: '/api/cash-flows', method: 'POST', headers: { ...named, ...json }, body: JSON.stringify({ date: '2026-10-02', kind: 'deposit', amount: 5 }) }],
+      ['stored files', { path: '/cdn-cgi/local/r2/public/optionflow-files/x' }],
+      ['the explorer', { path: '/cdn-cgi/explorer/api/d1/database' }],
+      ['a scheduled run', { path: '/cdn-cgi/handler/scheduled' }],
+    ]) assert.equal(await knock(server.port, request), 403, what);
+    const { flows } = await (await server.fetch('/api/cash-flows')).json();
+    assert.equal(flows.length, 1, 'nothing was written');
     // With the key, the site's own checks still hold: a page that points its name at 127.0.0.1
     // (DNS rebinding) arrives with its own Host, and another site's write is refused.
     assert.equal((await server.fetch('http://evil.example/api/trades')).status, 503);
@@ -72,6 +97,32 @@ test('only the app (with its launch key) is answered; other programs and sites a
     assert.equal(crossSite.status, 403);
   } finally {
     await server.dispose();
+  }
+});
+
+test('the second server Miniflare opens in the app hangs up on everyone', async () => {
+  // Every server this process opens, whatever it is for.
+  const { listen } = net.Server.prototype;
+  const opened = [];
+  net.Server.prototype.listen = function (...rest) { opened.push(this); return listen.apply(this, rest); };
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'optionflow-planted-'));
+  let server;
+  try {
+    server = await startServer({ siteDir, dataDir, port });
+    const ports = opened.filter((one) => one.listening).map((one) => one.address().port);
+    assert.ok(ports.length > 0, 'the test sees the server');
+    // What any web page can send: a plain form post. It used to write a file of any kind into any folder.
+    const where = path.relative(path.join(os.tmpdir(), 'miniflare-x', 'files'), folder);
+    const post = { path: `/core/store-temp-file?prefix=${encodeURIComponent(where)}&extension=bat`, method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'text/plain' }, body: 'planted' };
+    for (const one of ports) {
+      assert.equal(await knock(one, post), 'hangs up');
+      assert.equal(await knock(one, { path: '/core/public-url' }), 'hangs up');
+    }
+    assert.deepEqual(fs.readdirSync(folder), []);
+  } finally {
+    net.Server.prototype.listen = listen;
+    await server?.dispose();
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 });
 

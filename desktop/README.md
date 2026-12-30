@@ -7,7 +7,7 @@
   - Mac：`~/Library/Application Support/OptionFlow/data`
   - Linux：`~/.config/OptionFlow/data`
   - 右上角「⋯」選單的「開啟資料資料夾」可以直接打開。
-- **伺服器**只在 `127.0.0.1` 上聽（預設連接埠 47820，被占用時往後找），關掉 App 就停。前面有一層小 Worker，只接受帶著這次啟動隨機金鑰的請求，金鑰只有 App 視窗知道，所以同一台電腦上的其他程式、瀏覽器或使用者連進來都會得到 403。
+- **伺服器**只在 `127.0.0.1` 上聽（預設連接埠 47820，被占用時往後找），關掉 App 就停。每個請求都要帶著這次啟動的隨機金鑰，金鑰只有 App 視窗知道，所以同一台電腦上的其他程式、瀏覽器或使用者連進來都會得到 403。Miniflare 是開發工具，自己另外開了幾條不檢查的路（用標頭指定 Worker、`/cdn-cgi/`、隨機連接埠上的輔助伺服器），`server.mjs` 的 `startClosed` 在啟動時把它們一起關上；Miniflare 改版後要是關不上，App 會拒絕啟動。換版本時要跑 `npm test`。
 - **App 當掉時**：workerd 不會跟著停。App 會在資料夾裡記下 `server.json`，下次啟動時把上次留下的 workerd 停掉，取回原本的連接埠。
 - **Electron 安全開關（fuses）**：不能用 `ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS` 或除錯參數改變 App 的行為，只從 `app.asar` 載入並驗證它的完整性，cookie 加密存放（Mac 版除外：沒有開發者簽章的 App 每次更新都會跳出鑰匙圈的詢問，而這個 App 不靠 cookie）。視窗開啟沙箱與 contextIsolation，不能開 `<webview>`。
 - **沒有 Cloudflare Access**：資料端點只接受 `127.0.0.1`／`localhost` 來的請求，別的網站送來的寫入一律拒絕（和網站版同一套檢查）。AI 功能用你在「設定 → AI」貼的金鑰。

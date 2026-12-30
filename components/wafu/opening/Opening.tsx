@@ -1,7 +1,7 @@
 'use client';
 
 import { visitPick } from '@/lib/wafu/asset-slots';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { IntroLanguage, IntroStyle } from '@/lib/wafu/intro';
 import { introLanguage, markIntroSeen, markIntroStyle } from '@/lib/wafu/intro';
 import { useWafuAssets } from '@/lib/wafu/assets';
@@ -41,6 +41,19 @@ const stepSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo
 const stampSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo: 'stamp', shigure: 'pop' }, scene: { kikyo: 'stamp', shigure: 'open' } };
 const openingSound: Record<IntroStyle, Record<WafuTheme, SfxName>> = { ink: { kikyo: 'slide', shigure: 'swish' }, scene: { kikyo: 'swish', shigure: 'wave' } };
 
+/** The address once its picture has really loaded, so a missing file never leaves a hole in the opening. */
+function useLoaded(url: string | null) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    const image = new Image();
+    image.onload = () => setLoaded(url);
+    image.src = url;
+    return () => { image.onload = null; };
+  }, [url]);
+  return url && loaded === url ? url : null;
+}
+
 /**
  * Controller of the 和風 opening. The opening itself is static markup that ships with the page
  * (StaticOpening, in the layout) and animates on the compositor from the first frame; this only
@@ -61,8 +74,8 @@ export default function Opening({ theme, style, reduced, ready, onDone, onReveal
   const prefs = useMediaPrefs();
   // The character inside the ink: the same backdrop picture the page will show (one pick per visit).
   const photo = prefs.photo ? visitPick(assets, 'bg', theme)?.url ?? null : null;
-  const silhouette = visitPick(assets, 'sil', theme)?.url ?? null;
-  const icon = visitPick(assets, 'icon', theme)?.url ?? null;
+  const silhouette = useLoaded(visitPick(assets, 'sil', theme)?.url ?? null);
+  const icon = useLoaded(visitPick(assets, 'icon', theme)?.url ?? null);
   const callbacks = useRef({ onDone, onReveal });
   const readyRef = useRef(ready);
   const readyWaiters = useRef<Array<() => void>>([]);

@@ -43,10 +43,10 @@ function Cat() {
     </svg>
     <div className="mv-cat-ear"><svg viewBox="0 0 320 300"><path d="M147 134C138 108 135 80 141 60C160 67 180 84 189 104Z" /></svg></div>
     <div className="mv-cat-head"><svg viewBox="0 0 320 300">
-      <defs><linearGradient id="op-hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b3468" /><stop offset=".55" stopColor="#171b38" /><stop offset="1" stopColor="#10132a" /></linearGradient></defs>
+      <defs><linearGradient id="op-hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b3468" /><stop offset=".55" stopColor="#171b38" /><stop offset="1" stopColor="#10132a" /></linearGradient><linearGradient id="op-shine"><stop offset="0" stopColor="#8ea6f2" stopOpacity="0" /><stop offset=".3" stopColor="#8ea6f2" /><stop offset=".62" stopColor="#8ea6f2" /><stop offset="1" stopColor="#8ea6f2" stopOpacity="0" /></linearGradient></defs>
       <path d="M245 134C254 108 257 80 251 60C232 67 212 84 203 104Z" />
       <path fill="url(#op-hair)" d="M196 90C234 90 258 114 260 154C261 176 264 194 268 206C256 212 248 210 242 206C240 212 234 216 226 218C222 214 219 212 216 210C210 216 202 219 192 219C186 217 182 214 179 210C174 215 166 218 158 217C153 214 151 210 150 206C143 211 134 211 124 206C128 194 131 176 132 154C134 114 158 90 196 90Z" />
-      <path className="shine" d="M150 146C168 128 224 128 242 146L237 152 229 143 221 151 211 141 203 150 194 140 185 150 177 141 167 151 160 143 155 152Z" />
+      <path className="shine" d="M148 152C164 129 228 129 244 152C227 140 165 140 148 152ZM166 153C180 146 212 146 226 153C211 151 181 151 166 153Z" />
       <path className="strand" d="M196 96V122M179 210C176 196 175 184 176 172M216 210C218 196 219 184 218 172M150 206C150 194 151 184 153 174M242 206C242 194 241 184 239 174" />
     </svg></div>
   </div>;

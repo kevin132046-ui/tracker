@@ -87,7 +87,7 @@
 :root:is([data-op='stamp'], [data-op='opening'], [data-op='fading']) .mv-tail { transform: rotate(-15deg) scale(1.08); }
 .mv-cat-ear path, .mv-cat-head path { stroke: #6078cc; stroke-width: 2.6; stroke-linejoin: round; }
 .mv-cat-ear path, .mv-cat-head path:not([fill]) { fill: #1c2146; }
-.mv-cat-head path.shine { fill: #7089dc; stroke: none; opacity: .8; }
+.mv-cat-head path.shine { fill: url(#op-shine); stroke: none; opacity: .75; }
 .mv-cat-head .strand { fill: none; stroke: #3d4c92; stroke-width: 2; stroke-linecap: round; }
 .mv-cat-head, .mv-cat-ear { transform-origin: 61.25% 68%; transition: transform .38s cubic-bezier(.2, .9, .3, 1); }
 .mv-cat-ear svg { transform-origin: 51% 42%; animation: mv-twitch 3.1s ease-in-out .9s infinite; }
@@ -133,11 +133,11 @@
 :root[data-op-step~='2'] .cup-lights { opacity: .7; }
 :root[data-op-step~='3'] .cup-lights { opacity: 1; }
 /* The bath: everything in it goes up with the water, a step at a time. */
-.cup-bath { --rise: 46vh; position: absolute; left: 0; right: 0; top: var(--cup-top); height: 125vh; transform: translateY(var(--rise)); will-change: transform; transition: transform 1.05s cubic-bezier(.25, .7, .3, 1); }
-:root[data-op-step~='1'] .cup-bath { --rise: 34vh; }
-:root[data-op-step~='2'] .cup-bath { --rise: 25vh; }
-:root[data-op-step~='3'] .cup-bath { --rise: 16vh; }
-:root[data-op-step~='4'] .cup-bath { --rise: 8vh; }
+.cup-bath { --rise: 34vh; position: absolute; left: 0; right: 0; top: var(--cup-top); height: 125vh; transform: translateY(var(--rise)); will-change: transform; transition: transform 1.05s cubic-bezier(.25, .7, .3, 1); }
+:root[data-op-step~='1'] .cup-bath { --rise: 28vh; }
+:root[data-op-step~='2'] .cup-bath { --rise: 21vh; }
+:root[data-op-step~='3'] .cup-bath { --rise: 14vh; }
+:root[data-op-step~='4'] .cup-bath { --rise: 7vh; }
 :root[data-op-step~='5'] .cup-bath { --rise: 0vh; }
 .cup-deep, .cup-water { position: absolute; left: 0; right: 0; top: 17px; bottom: 0; }
 .cup-deep { background: linear-gradient(#3a9db4 0, #1f7189 16vh, #0f4a60 42vh, #0b3a4e 100%); }
@@ -187,3 +187,17 @@
 :root[data-wafu='shigure'][data-op-style='scene']:is([data-op='opening'], [data-op='fading']) .op-bg { opacity: 0; transition: opacity 0s .42s; }
 :root[data-wafu='shigure'][data-op-style='scene'][data-wafu-intro]:is([data-op='opening'], [data-op='fading']) body::after { opacity: 0; transition: opacity 0s .42s; }
 :root[data-wafu='kikyo'][data-op-style='scene']:is([data-op='opening'], [data-op='fading']) .op-bg, :root[data-wafu='kikyo'][data-op-style='scene'][data-wafu-intro]:is([data-op='opening'], [data-op='fading']) body::after { opacity: 0; transition: none; }
+
+/* An uploaded emblem: in the heart of the flower, or on the face of the moon inside her halo. */
+:root[data-op-icon] .op-move .mv-eye { display: none; }
+:root[data-op-icon] .op-move .ink-icon { left: 50%; right: auto; top: 50%; width: calc(var(--g) * 1.7); margin: calc(var(--g) * -.85) 0 0 calc(var(--g) * -.85); z-index: auto; }
+:root[data-op-icon] .op-cup .ink-icon { display: block; position: absolute; inset: 14%; background: var(--op-icon) center / contain no-repeat; opacity: 0; transition: opacity .5s ease; }
+:root[data-op-icon][data-op-step~='4'] .op-cup .ink-icon { opacity: 1; }
+
+/* 效能模式: what only decorates stands still; the opening itself still plays. */
+:root[data-perf='lite'] .op-scene :is(.mv-tail, .mv-tail svg, .mv-cat-ear svg, .cup-snow, .cup-steam i, .cup-shimmer) { animation: none !important; }
+:root[data-perf='lite'] .op-scene .cup-snow-near { display: none; }
+/* Reduced motion: the finished picture fades (the controller runs a short timeline). */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-op-style='scene']:is([data-op='opening'], [data-op='fading']) :is(.cup-night, .cup-steam) { visibility: visible; }
+}

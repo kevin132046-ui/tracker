@@ -10,11 +10,13 @@
      --op-icon / data-op-icon     the uploaded emblem, in place of the seal (桔梗) or the crest in the ensō (時雨) */
 .op { display: none; position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; font-family: var(--wa-f-body); contain: strict; }
 :root[data-wafu-intro] .op { display: block; }
-.op-theme { position: absolute; inset: 0; isolation: isolate; transition: opacity .9s ease .25s; }
+.op-theme { position: absolute; inset: 0; isolation: isolate; }
 :root[data-wafu='kikyo'] .op-shigure, :root[data-wafu='shigure'] .op-kikyo { display: none; }
-.op-bg { position: absolute; inset: 0; background: var(--wa-bg); transition: opacity .9s ease; }
-/* Leaving: the ink floods the screen and lifts away over the page, which is already there underneath. */
-:root:is([data-op='opening'], [data-op='fading']) .op-bg, :root:is([data-op='opening'], [data-op='fading']) .op-theme { opacity: 0; }
+.op-bg { position: absolute; inset: 0; background: var(--wa-bg); }
+/* Leaving: the ink floods the screen and lifts away over the page, which is already there underneath. The ground and the
+   veil go at once behind the flood, so only one thing fades. */
+:root:is([data-op='opening'], [data-op='fading']) .op-bg { opacity: 0; transition: opacity 0s .4s; }
+:root:is([data-op='opening'], [data-op='fading']) .op-ink { opacity: 0; transition: opacity .5s cubic-bezier(.4, 0, .6, 1) .45s; }
 :root[data-op='fading'] .op { opacity: 0; transition: opacity .28s ease; pointer-events: none; }
 
 /* ---- What shows through the ink: the picture, else the silhouette, else the ink alone. It never moves. ---- */
@@ -23,6 +25,9 @@
 .ink-ground { background: var(--ink-ground); }
 .ink-photo { background: var(--op-photo, none) var(--photo-pos, 40% 28%) / cover no-repeat; filter: var(--ink-filter); opacity: 0; transition: opacity .8s ease; }
 :root[data-op-photo] .ink-photo { opacity: 1; }
+.ink-art { position: absolute; display: block; overflow: visible; }
+/* The picture covers the drawing once it has loaded; until then, or if it never does, the drawing is what shows. */
+:root[data-op-sil]:not([data-op-photo]) .ink-art { visibility: hidden; }
 .ink-sil { visibility: hidden; }
 :root[data-op-sil]:not([data-op-photo]) .ink-base > .ink-sil {
   visibility: visible; inset: 18% 12% 0 12%; background: var(--sil-ink);
@@ -37,38 +42,44 @@
 .op-kikyo .ink-sheet { background: #fff; mix-blend-mode: screen; }
 .ink-tint { position: absolute; inset: 0; background-color: #ebe2cf; background-size: 220px 220px; mix-blend-mode: multiply; }
 .ink-tint::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 42%, transparent 55%, rgb(120 96 60 / .2)); }
-.ink-drop { position: absolute; left: 36vw; top: 40vh; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #1a1612; opacity: 0; animation: ink-drop .55s cubic-bezier(.5, 0, .9, .6) .05s both; }
+.ink-drop { position: absolute; left: 36vw; top: 40vh; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #1a1612; opacity: 0; animation: ink-drop .32s cubic-bezier(.5, 0, .9, .6) both; }
 @keyframes ink-drop { 0% { transform: translateY(-40vh) scale(.6, 1.4); opacity: 0; } 12% { opacity: 1; } 90% { transform: translateY(0) scale(.8, 1.2); opacity: 1; } 100% { transform: translateY(0) scale(1.7, .4); opacity: 0; } }
 /* A blot is a point at (--cx, --cy); its bitmap scales about that point to --s. */
 .ink-blot { --s: .02; position: absolute; left: var(--cx); top: var(--cy); width: 0; height: 0; }
-.ink-spot { position: absolute; left: -85vmax; top: -85vmax; width: 170vmax; height: 170vmax; display: block; background: center / 100% 100% no-repeat; transform: scale(var(--s)); will-change: transform; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
-.ink-blot-a .ink-spot { background-image: url('./ink/blot-2.webp'); }
-.ink-blot-b .ink-spot { background-image: url('./ink/blot-5.webp'); }
-.ink-blot-c .ink-spot { background-image: url('./ink/blot-8.webp'); }
+.ink-spot { position: absolute; left: -42.5vmax; top: -42.5vmax; width: 85vmax; height: 85vmax; display: block; background: center / 100% 100% no-repeat; transform: scale(calc(var(--s) * 2)) rotate(var(--turn, 0deg)); will-change: transform; transition: transform .95s cubic-bezier(.2, .7, .2, 1); }
+.ink-blot-a .ink-spot { background-image: url('./ink/blot-a.webp'); }
+.ink-blot-b .ink-spot { background-image: url('./ink/blot-b.webp'); }
+.ink-blot-c .ink-spot { --turn: 140deg; background-image: url('./ink/blot-b.webp'); }
 /* The first blot opens where the drop lands, before the first step is done. */
-.ink-blot-a { --s: .2; animation: ink-bloom 1.3s cubic-bezier(.2, .7, .2, 1) .5s backwards; }
+.ink-blot-a { --s: .17; animation: ink-bloom .9s cubic-bezier(.2, .7, .2, 1) .28s backwards; }
 @keyframes ink-bloom { from { transform: scale(.08); opacity: 0; } 6% { opacity: 1; } }
-.ink-blot-b, .ink-blot-c { opacity: 0; transition: opacity .5s ease; }
-:root[data-op-step~='1'] .ink-blot-a { --s: .26; }
-:root[data-op-step~='2'] .ink-blot-a { --s: .3; }
-:root[data-op-step~='2'] .ink-blot-b { --s: .11; opacity: 1; }
-:root[data-op-step~='3'] .ink-blot-a { --s: .34; }
-:root[data-op-step~='3'] .ink-blot-b { --s: .15; }
+.ink-blot-b, .ink-blot-c { opacity: 0; transition: opacity .3s ease; }
+:root[data-op-step~='1'] .ink-blot-a { --s: .27; }
+:root[data-op-step~='2'] .ink-blot-a { --s: .33; }
+:root[data-op-step~='2'] .ink-blot-b { --s: .12; opacity: 1; }
+:root[data-op-step~='3'] .ink-blot-a { --s: .38; }
+:root[data-op-step~='3'] .ink-blot-b { --s: .18; }
 :root[data-op-step~='3'] .ink-blot-c { --s: .1; opacity: 1; }
-:root[data-op-step~='4'] .ink-blot-a { --s: .38; }
-:root[data-op-step~='4'] .ink-blot-b { --s: .19; }
-:root[data-op-step~='4'] .ink-blot-c { --s: .14; }
-:root[data-op-step~='5'] .ink-blot-a { --s: .42; }
-:root[data-op-step~='5'] .ink-blot-b { --s: .22; }
-:root[data-op-step~='5'] .ink-blot-c { --s: .17; }
-:root:is([data-op='form'], [data-op='stamp']) .ink-blot-a { --s: .52; }
-:root:is([data-op='form'], [data-op='stamp']) .ink-blot-b { --s: .28; }
-:root:is([data-op='form'], [data-op='stamp']) .ink-blot-c { --s: .24; }
-:root:is([data-op='opening'], [data-op='fading']) .ink-blot { --s: 1.3; opacity: 1; }
-:root:is([data-op='opening'], [data-op='fading']) .ink-spot { transition-duration: 1.1s; }
+:root[data-op-step~='4'] .ink-blot-a { --s: .43; }
+:root[data-op-step~='4'] .ink-blot-b { --s: .23; }
+:root[data-op-step~='4'] .ink-blot-c { --s: .15; }
+:root[data-op-step~='5'] .ink-blot-a { --s: .47; }
+:root[data-op-step~='5'] .ink-blot-b { --s: .27; }
+:root[data-op-step~='5'] .ink-blot-c { --s: .18; }
+:root:is([data-op='form'], [data-op='stamp']) .ink-blot-a { --s: .5; }
+:root:is([data-op='form'], [data-op='stamp']) .ink-blot-b { --s: .3; }
+:root:is([data-op='form'], [data-op='stamp']) .ink-blot-c { --s: .2; }
+:root:is([data-op='opening'], [data-op='fading']) .ink-blot { --s: 1.5; opacity: 1; }
+:root:is([data-op='opening'], [data-op='fading']) .ink-spot { transition: transform .75s cubic-bezier(.5, .05, .4, 1); }
+/* No picture: bellflowers in the ink. */
+.ink-flowers { --w: 64vmax; left: calc(38vw - var(--w) / 2); top: calc(49vh - var(--w) * .417); width: var(--w); height: calc(var(--w) * .834); }
+/* The cat's steps: ink on paper, one for every step that is done. */
+.ink-paw { --size: clamp(36px, 6vmin, 66px); position: absolute; z-index: 2; width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); fill: #1f1914; opacity: 0; transform: rotate(var(--r)) scale(1.35); }
+.ink-paw-1 { left: 65vw; top: 91vh; --r: 14deg; } .ink-paw-2 { left: 72vw; top: 82vh; --r: 34deg; } .ink-paw-3 { left: 76vw; top: 70vh; --r: 20deg; } .ink-paw-4 { left: 83vw; top: 62vh; --r: 36deg; } .ink-paw-5 { left: 87vw; top: 50vh; --r: 18deg; }
+:root[data-op-step~='1'] .ink-paw-1, :root[data-op-step~='2'] .ink-paw-2, :root[data-op-step~='3'] .ink-paw-3, :root[data-op-step~='4'] .ink-paw-4, :root[data-op-step~='5'] .ink-paw-5 { opacity: .9; transform: rotate(var(--r)); transition: transform .16s cubic-bezier(.2, .8, .3, 1), opacity .06s linear; }
 
 /* The theme's name and its seal, down the right side. */
-.ink-title { position: absolute; z-index: 3; writing-mode: vertical-rl; font-family: var(--wa-f-title); line-height: 1; letter-spacing: .2em; opacity: 0; transform: translateY(-12px); transition: opacity 1s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
+.ink-title { position: absolute; z-index: 3; writing-mode: vertical-rl; font-family: var(--wa-f-title); line-height: 1; letter-spacing: .2em; opacity: 0; transform: translateY(-12px); transition: opacity .5s ease, transform .8s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
 .op-kikyo .ink-title { right: calc(3.5vw + 64px + env(safe-area-inset-right, 0px)); top: 14vh; color: #2b241c; font-weight: 700; font-size: clamp(30px, 4.2vw, 54px); }
 :root[data-op-step~='1'] .ink-title { opacity: .92; transform: none; }
 .ink-seal { position: absolute; z-index: 3; display: grid; place-items: center; width: clamp(38px, 4vw, 52px); aspect-ratio: 1; border-radius: 5px; opacity: 0; transform: scale(1.5); pointer-events: none; }
@@ -90,18 +101,29 @@
 /* A white stroke on black, multiplied over the picture; then the night screened over everything, so outside
    the stroke it is plain night and inside it the picture, lifted to the night's colour. */
 .op-shigure .ink-sheet { background: #000; mix-blend-mode: multiply; }
-.ink-stroke { position: absolute; inset: 0; display: block; background: url('./ink/stroke.webp') 0 0 / 100% 100% no-repeat; transform-origin: 50% 56%; will-change: transform; transition: transform 1.1s cubic-bezier(.6, .05, .25, 1); }
-:root:is([data-op='opening'], [data-op='fading']) .ink-stroke { transform: scale(5); }
+.ink-stroke { position: absolute; inset: 0; display: block; background: url('./ink/stroke.webp') 0 0 / 100% 100% no-repeat; transform-origin: 46% 62%; will-change: transform; }
+:root:is([data-op='opening'], [data-op='fading']) .ink-stroke { transform: scale(7); transition: transform .8s cubic-bezier(.6, .05, .35, 1); }
 .ink-night { position: absolute; inset: 0; background: #0b181d; mix-blend-mode: screen; }
-/* The stroke is drawn by a night-coloured sheet sliding off it along the stroke, a step at a time. */
-.stroke-cover { --wipe: 40vw; position: absolute; left: -50vw; top: -50vh; width: 200vw; height: 200vh; background: linear-gradient(90deg, rgb(11 24 29 / 0) 0, #0b181d 9vw); transform: rotate(-24deg) translateX(var(--wipe)); will-change: transform; transition: transform 1.2s cubic-bezier(.3, .6, .3, 1); }
-:root[data-op-step~='1'] .stroke-cover { --wipe: 62vw; }
-:root[data-op-step~='2'] .stroke-cover { --wipe: 80vw; }
-:root[data-op-step~='3'] .stroke-cover { --wipe: 98vw; }
-:root[data-op-step~='4'] .stroke-cover { --wipe: 116vw; }
-:root[data-op-step~='5'] .stroke-cover { --wipe: 132vw; }
-:root:is([data-op='form'], [data-op='stamp'], [data-op='opening'], [data-op='fading']) .stroke-cover { --wipe: 160vw; }
-.ink-lantern { position: absolute; right: -12vmax; bottom: -18vmax; width: 62vmax; height: 62vmax; border-radius: 50%; background: radial-gradient(circle, rgb(240 194 75 / .15), rgb(240 194 75 / 0) 62%); pointer-events: none; }
+.ink-slope { inset: 0; width: 100%; height: 100%; }
+/* The stroke is drawn by a night-coloured sheet that slides off it, a step at a time, and the stoat that runs along the
+   sheet's edge: both go to the same --x, with the same easing. --y is where the stroke is at --x. */
+.op-shigure { --x: 4vw; --y: 81vh; --lean: -10deg; }
+.stroke-cover { position: absolute; left: 0; top: -45vh; width: 112vw; height: 190vh; transform: translateX(var(--x)) skewY(-15deg); transform-origin: 0 50%; will-change: transform; transition: transform .62s cubic-bezier(.35, .3, .6, .9); }
+/* Its edge is a row of hairs, so the stroke ends the way a brush leaves it. */
+.stroke-cover::before { content: ""; position: absolute; left: 0; top: 0; width: 7.200vw; height: 100%; background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%230b181d' d='M100 0.0C70 0.0 81 1.2 73 1.9S70 3.4 100 3.4ZM100 3.4C70 3.4 99 4.8 91 5.6S70 7.3 100 7.3ZM100 7.3C70 7.3 97 8.7 89 9.4S70 11.1 100 11.1ZM100 11.1C70 11.1 57 11.6 49 11.9S70 12.6 100 12.6ZM100 12.6C70 12.6 73 14.1 65 15.0S70 17.0 100 17.0ZM100 17.0C70 17.0 26 18.5 18 19.4S70 21.3 100 21.3ZM100 21.3C70 21.3 38 22.3 30 22.9S70 24.2 100 24.2ZM100 24.2C70 24.2 67 25.3 59 25.9S70 27.3 100 27.3ZM100 27.3C70 27.3 35 27.8 27 28.1S70 28.8 100 28.8ZM100 28.8C70 28.8 97 29.6 89 30.0S70 31.1 100 31.1ZM100 31.1C70 31.1 30 32.4 22 33.2S70 34.9 100 34.9ZM100 34.9C70 34.9 28 36.3 20 37.1S70 38.9 100 38.9ZM100 38.9C70 38.9 27 40.1 19 40.7S70 42.3 100 42.3ZM100 42.3C70 42.3 93 42.7 85 43.0S70 43.7 100 43.7ZM100 43.7C70 43.7 35 44.4 27 44.8S70 45.7 100 45.7ZM100 45.7C70 45.7 93 47.3 85 48.2S70 50.3 100 50.3ZM100 50.3C70 50.3 101 51.1 93 51.6S70 52.6 100 52.6ZM100 52.6C70 52.6 76 53.7 68 54.3S70 55.7 100 55.7ZM100 55.7C70 55.7 99 56.4 91 56.9S70 57.8 100 57.8ZM100 57.8C70 57.8 101 59.0 93 59.8S70 61.4 100 61.4ZM100 61.4C70 61.4 42 62.9 34 63.7S70 65.7 100 65.7ZM100 65.7C70 65.7 31 66.5 23 67.1S70 68.2 100 68.2ZM100 68.2C70 68.2 22 68.9 14 69.2S70 70.1 100 70.1ZM100 70.1C70 70.1 69 70.9 61 71.4S70 72.4 100 72.4ZM100 72.4C70 72.4 76 72.9 68 73.2S70 73.8 100 73.8ZM100 73.8C70 73.8 43 74.7 35 75.2S70 76.3 100 76.3ZM100 76.3C70 76.3 58 77.7 50 78.5S70 80.3 100 80.3ZM100 80.3C70 80.3 58 81.2 50 81.7S70 82.8 100 82.8ZM100 82.8C70 82.8 21 84.0 13 84.8S70 86.4 100 86.4ZM100 86.4C70 86.4 18 88.0 10 88.9S70 90.9 100 90.9ZM100 90.9C70 90.9 90 92.3 82 93.0S70 94.7 100 94.7ZM100 94.7C70 94.7 85 95.2 77 95.5S70 96.2 100 96.2ZM100 96.2C70 96.2 67 97.1 59 97.6S70 98.8 100 98.8ZM100 98.8C70 98.8 20 99.3 12 99.5S70 100.2 100 100.2Z'/%3E%3C/svg%3E") 0 0 / 100% 60vh; }
+.stroke-cover::after { content: ""; position: absolute; left: 7.100vw; right: 0; top: 0; height: 100%; background: #0b181d; }
+.ink-stoat { --size: clamp(150px, 31vmin, 330px); position: absolute; left: calc(var(--size) * -.1); top: calc(var(--size) * -.29); width: var(--size); height: calc(var(--size) * .406); transform: translate(var(--x), var(--y)) rotate(var(--lean)); will-change: transform; transition: transform .62s cubic-bezier(.35, .3, .6, .9); }
+.ink-stoat svg { display: block; width: 100%; height: 100%; overflow: visible; will-change: transform; animation: stoat-hop .34s linear infinite; }
+@keyframes stoat-hop { 0% { transform: translateY(6%) rotate(5deg); } 50% { transform: translateY(-12%) rotate(-5deg); } 100% { transform: translateY(6%) rotate(5deg); } }
+.stoat-a { animation: stoat-a .34s steps(1) infinite; } .stoat-b { animation: stoat-b .34s steps(1) infinite; }
+@keyframes stoat-a { 0% { opacity: 0; } 22% { opacity: 1; } 78% { opacity: 0; } }
+@keyframes stoat-b { 0% { opacity: 1; } 22% { opacity: 0; } 78% { opacity: 1; } }
+:root[data-op-step~='1'] .op-shigure { --x: 20vw; --y: 73vh; --lean: -11deg; }
+:root[data-op-step~='2'] .op-shigure { --x: 38vw; --y: 66.500vh; --lean: -9deg; }
+:root[data-op-step~='3'] .op-shigure { --x: 55vw; --y: 59.500vh; --lean: -13deg; }
+:root[data-op-step~='4'] .op-shigure { --x: 71vw; --y: 50.500vh; --lean: -19deg; }
+:root[data-op-step~='5'] .op-shigure { --x: 84vw; --y: 40vh; --lean: -24deg; }
+:root:is([data-op='form'], [data-op='stamp'], [data-op='opening'], [data-op='fading']) .op-shigure { --x: 112vw; --y: 14vh; --lean: -27deg; }
 .ink-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ink-rain i { position: absolute; top: -10vh; width: 1px; height: 7vh; background: linear-gradient(rgb(207 224 223 / 0), rgb(207 224 223 / .42)); transform: rotate(14deg); animation: ink-rain 1.3s linear infinite; }
 .ink-rain i:nth-child(1) { left: 6%; animation-delay: -.2s; } .ink-rain i:nth-child(2) { left: 13%; animation-delay: -.9s; } .ink-rain i:nth-child(3) { left: 20%; animation-delay: -.5s; }
@@ -111,24 +133,36 @@
 .ink-rain i:nth-child(13) { left: 93%; animation-delay: -1.25s; } .ink-rain i:nth-child(14) { left: 99%; animation-delay: -.15s; }
 @keyframes ink-rain { from { transform: translate(0, 0) rotate(14deg); } to { transform: translate(-28vh, 120vh) rotate(14deg); } }
 .op-shigure .ink-title { left: calc(4vw + env(safe-area-inset-left, 0px)); top: 9vh; color: #cfe0df; font-size: clamp(32px, 4.4vw, 58px); }
-/* An ensō goes all the way round her halo (or the uploaded emblem). */
-.enso { position: absolute; z-index: 3; right: calc(9vw + env(safe-area-inset-right, 0px)); top: 13vh; width: clamp(110px, 15vmin, 170px); aspect-ratio: 1; pointer-events: none; }
-.enso svg { width: 100%; height: 100%; overflow: visible; }
-.enso-ring { fill: none; stroke: #cfe0df; stroke-width: .09; stroke-linecap: round; stroke-dasharray: 1.02; stroke-dashoffset: 1.02; transition: stroke-dashoffset 1.1s cubic-bezier(.5, .1, .3, 1); }
-:root[data-op-step~='4'] .enso-ring { stroke-dashoffset: 0; }
-.enso-crest { opacity: 0; fill: none; stroke: url(#op-halo); stroke-width: .075; stroke-linejoin: round; stroke-linecap: round; transition: opacity .9s ease; }
+/* An ensō goes all the way round her halo (or the uploaded emblem) and closes before the flask is set down. */
+.enso { position: absolute; z-index: 3; right: calc(9vw + env(safe-area-inset-right, 0px)); top: 9vh; width: clamp(110px, 19vmin, 210px); aspect-ratio: 1; pointer-events: none; }
+.enso svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.enso-ring { position: absolute; inset: -6%; transform: rotate(-32deg); }
+.enso-half, .enso-half > div { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; }
+.enso-half > div { left: 0; width: 100%; will-change: transform; transform: rotate(-180deg); }
+.enso-whole, .enso-half i { background: url('./ink/enso.webp') center / 100% 100% no-repeat; }
+.enso-whole { position: absolute; inset: 0; opacity: 0; }
+:root[data-op-step~='4'] .enso-whole { opacity: 1; transition: opacity 0s .82s; }
+.enso-half i { position: absolute; top: 0; width: 200%; height: 100%; display: block; will-change: transform; transform: rotate(180deg); }
+.enso-first { left: 50%; } .enso-first > div { transform-origin: 0 50%; } .enso-first i { left: -100%; }
+.enso-second { left: 0; } .enso-second > div { transform-origin: 100% 50%; } .enso-second i { left: 0; }
+:root[data-op-step~='4'] .enso-half :is(div, i) { transform: none; }
+:root[data-op-step~='4'] .enso-first :is(div, i) { transition: transform .4s cubic-bezier(.42, 0, 1, 1); }
+:root[data-op-step~='4'] .enso-second :is(div, i) { transition: transform .4s cubic-bezier(0, 0, .58, 1) .4s; }
+.enso-crest { opacity: 0; fill: none; stroke: url(#op-halo); stroke-width: .085; stroke-linejoin: round; stroke-linecap: round; transition: opacity .45s ease .2s; }
 :root[data-op-step~='5'] .enso-crest { opacity: 1; }
 :root[data-op-icon] .enso-crest { display: none; }
-:root[data-op-icon] .enso .ink-icon { display: block; position: absolute; inset: 20%; background: var(--op-icon) center / contain no-repeat; opacity: 0; transition: opacity .9s ease; }
+:root[data-op-icon] .enso .ink-icon { display: block; position: absolute; inset: 21%; background: var(--op-icon) center / contain no-repeat; opacity: 0; transition: opacity .9s ease; }
 :root[data-op-icon][data-op-step~='5'] .enso .ink-icon { opacity: 1; }
 /* Her flask, set down under the ring where the seal would be. */
-.ink-flask { --size: clamp(58px, 8.5vmin, 92px); position: absolute; z-index: 3; right: calc(9vw + (clamp(110px, 15vmin, 170px) - var(--size)) / 2 + env(safe-area-inset-right, 0px)); top: calc(13vh + clamp(110px, 15vmin, 170px) + 16px); width: var(--size); aspect-ratio: 1; opacity: 0; transform: translateY(-14px) rotate(-9deg); pointer-events: none; }
+.ink-flask { --size: clamp(64px, 12vmin, 132px); position: absolute; z-index: 3; right: calc(9vw + (clamp(110px, 19vmin, 210px) - var(--size)) / 2 + env(safe-area-inset-right, 0px)); top: calc(9vh + clamp(110px, 19vmin, 210px) + 14px); width: var(--size); aspect-ratio: 1; opacity: 0; transform: translateY(-14px) rotate(-9deg); pointer-events: none; }
 .ink-flask svg { width: 100%; height: 100%; overflow: visible; }
 .ink-flask .em-edge { stroke: #fff; stroke-width: 6.5; }
 :root:is([data-op='stamp'], [data-op='opening'], [data-op='fading']) .ink-flask { opacity: 1; transform: rotate(-9deg); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1), opacity .14s ease; }
+/* The marks go first, so nothing is left hanging over the page. */
+:root:is([data-op='opening'], [data-op='fading']) .op-ink :is(.ink-title, .ink-seal, .ink-icon, .ink-paws, .ink-flask, .enso, .ink-rain) { opacity: 0; transition: opacity .28s ease; }
 
 /* ---- The steps, written down the side; the progress is a hairline beside them ---- */
-.op .opening-caption { position: absolute; z-index: 5; top: 14vh; display: flex; align-items: flex-start; gap: 12px; color: var(--o-ink); transition: opacity .4s ease; pointer-events: none; }
+.op .opening-caption { position: absolute; z-index: 5; top: 14vh; display: flex; align-items: flex-start; gap: 12px; color: var(--o-ink); transition: opacity .25s ease; pointer-events: none; }
 :root[data-wafu='kikyo'] .op .opening-caption { --o-ink: #2b241c; right: calc(3.5vw + env(safe-area-inset-right, 0px)); flex-direction: row-reverse; }
 :root[data-wafu='shigure'] .op .opening-caption { --o-ink: #cfe0df; top: 10vh; left: calc(4vw + clamp(32px, 4.4vw, 58px) + 26px + env(safe-area-inset-left, 0px)); }
 :root:is([data-op='opening'], [data-op='fading']) .op .opening-caption { opacity: 0; }
@@ -137,34 +171,40 @@
 .op .opening-step:empty { display: none; }
 .op .opening-pct { font-family: var(--wa-f-mono); font-size: 11px; letter-spacing: .04em; opacity: .7; }
 .op .opening-bar { position: relative; display: block; width: 1px; height: 11em; margin-top: 2px; font-size: clamp(15px, 1.4vw, 18px); background: color-mix(in srgb, var(--o-ink) 18%, transparent); }
-.op .opening-bar i { position: absolute; inset: 0; display: block; background: var(--o-ink); opacity: .7; transform-origin: 50% 0; transform: scaleY(var(--op-p, .06)); transition: transform 1.3s cubic-bezier(.2, .7, .3, 1); }
+.op .opening-bar i { position: absolute; inset: 0; display: block; background: var(--o-ink); opacity: .7; transform-origin: 50% 0; transform: scaleY(var(--op-p, .06)); transition: transform .9s cubic-bezier(.2, .7, .3, 1); }
 .op .opening-sound { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; color: #2b241c; background: rgb(235 226 207 / .7); border: 1px solid rgb(43 36 28 / .22); border-radius: 999px; font-size: 12px; cursor: pointer; }
 :root[data-wafu='shigure'] .op .opening-sound { color: #cfe0df; background: rgb(11 24 29 / .6); border-color: rgb(207 224 223 / .22); }
 :root[data-wafu='kikyo'] .op .opening-sound { right: auto; left: 14px; }
 .op .opening-sound .on, .op .opening-sound[aria-pressed='true'] .off { display: none; }
 .op .opening-sound[aria-pressed='true'] .on { display: inline; }
 
+/* Tall windows: less ink, so it stays clear of the words. */
+@media (max-aspect-ratio: 4/5) {
+  .ink-spot { left: -29vmax; top: -29vmax; width: 58vmax; height: 58vmax; }
+  .ink-flowers { --w: 45vmax; left: calc(40vw - var(--w) / 2); }
+}
 /* Phones: smaller marks, the caption tucked closer to the edge. */
 @media (max-width: 640px) {
   :root[data-wafu='kikyo'] .op .opening-caption { right: calc(10px + env(safe-area-inset-right, 0px)); top: 12vh; }
   .op-kikyo .ink-title, .op-kikyo .ink-seal { right: calc(54px + env(safe-area-inset-right, 0px)); top: 12vh; }
   .op-kikyo .ink-seal { top: calc(12vh + clamp(30px, 4.2vw, 54px) * 2.6 + 18px); }
-  .enso { right: 16px; top: 9vh; width: 96px; }
-  .ink-flask { --size: 56px; right: 36px; top: calc(9vh + 108px); }
+  .enso { right: 18px; top: 9vh; width: 110px; }
+  .ink-flask { --size: 74px; right: 36px; top: calc(9vh + 122px); }
 }
 
 /* Reduced motion: no motion at all; the controller runs a short timeline and a fade. */
 @media (prefers-reduced-motion: reduce) {
-  .op *, .op *::before, .op *::after { animation: none !important; transition-duration: .01s !important; }
-  .ink-drop, .ink-rain { display: none; }
+  .op *, .op *::before, .op *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+  :root:is([data-op='opening'], [data-op='fading']) .op .op-theme { opacity: 0; transition: opacity .3s ease !important; }
+  .ink-drop, .ink-rain, .ink-stoat { display: none; }
 }
 /* 效能模式: the loops stop (the ink still spreads; it is only scaled). */
 :root[data-perf='lite'] .ink-rain { display: none; }
 
 /* Until the opening mounts, the boot script veils the page (data-wafu-intro) so the dashboard never flashes;
    the veil goes as the ink lifts, so the page is there underneath. */
-:root[data-wafu-intro] body::after { content: ""; position: fixed; inset: 0; z-index: 999; background: var(--wa-bg); transition: opacity .6s ease; }
-:root[data-wafu-intro]:is([data-op='opening'], [data-op='fading']) body::after { opacity: 0; }
+:root[data-wafu-intro] body::after { content: ""; position: fixed; inset: 0; z-index: 999; background: var(--wa-bg); }
+:root[data-wafu-intro]:is([data-op='opening'], [data-op='fading']) body::after { opacity: 0; transition: opacity 0s .4s; }
 /* As the ink lifts, the page rises into place. */
 :root[data-wafu-reveal] .topbar, :root[data-wafu-reveal] .side-nav, :root[data-wafu-reveal] .dashboard > :nth-child(-n+4) { animation: op-rise 0.8s ease backwards; }
 :root[data-wafu-reveal] .side-nav { animation-delay: 0.12s; }

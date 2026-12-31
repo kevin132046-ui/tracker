@@ -240,6 +240,7 @@ jobs:
           - **Linux**（x64，Ubuntu 22.04／Debian 12 以上，需要 glibc 2.35）：`*.AppImage` 要先執行 `chmod +x` 再開啟；Ubuntu 22.04 以上要先安裝 `libfuse2`（24.04 是 `libfuse2t64`），Ubuntu 24.04 的 AppArmor 可能擋下 AppImage 的沙箱，這時請改用 `.deb`。
           - 要從網站版搬資料過來：在網站的「設定 → 資料 → 匯出完整備份」匯出，再到桌面版選「從備份還原」。
           - 資料只存在這台電腦。App 內的伺服器只在 127.0.0.1 上聽，並且只接受 App 視窗自己發出的請求；同一台電腦上的其他程式或使用者連進來也讀不到資料。
+          - **還在用 0.2.2 以前的版本，請更新**：舊版的這道保護有漏洞，同一台電腦上的其他程式或瀏覽器裡開著的網頁有辦法繞過去；0.2.3 起已經堵住。更新後資料會直接沿用。
           EOF
           title="OptionFlow 桌面版 ${GITHUB_REF_NAME#desktop-v}"
           # Each file with the words the release page shows for it.

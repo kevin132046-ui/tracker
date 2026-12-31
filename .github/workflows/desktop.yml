@@ -100,18 +100,30 @@ jobs:
           # A temp folder with Chinese characters and a space, like many user folders.
           mkdir -p "/tmp/目錄 測試"
           xvfb-run -a -s "-screen 0 1440x900x24" env TMPDIR="/tmp/目錄 測試" release/linux-unpacked/optionflow --no-sandbox --smoke-test="$PWD/release/smoke-linux.png"
-      - name: Smoke test (Windows)
+      - name: Install, unpack and smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $shot = Join-Path $PWD 'release\smoke-windows.png'
+          $ErrorActionPreference = 'Stop'
           # A temp folder with Chinese characters and a space, like many Windows user folders.
           $tmp = Join-Path $env:RUNNER_TEMP '目錄 測試'
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
           $env:TEMP = $tmp; $env:TMP = $tmp
-          $app = Start-Process -FilePath 'release\win-unpacked\OptionFlow.exe' -ArgumentList "--smoke-test=$shot" -Wait -PassThru
-          if ($app.ExitCode -ne 0) { Write-Error "Smoke test failed with exit code $($app.ExitCode)"; exit 1 }
-          if (-not (Test-Path $shot)) { Write-Error 'No screenshot was written'; exit 1 }
+          function Test-App($folder, $shot) {
+            $exe = Get-ChildItem $folder -Recurse -Filter OptionFlow.exe | Select-Object -First 1
+            if (-not $exe) { throw "No OptionFlow.exe in $folder" }
+            $app = Start-Process -FilePath $exe.FullName -ArgumentList "--smoke-test=$shot" -Wait -PassThru
+            if ($app.ExitCode -ne 0) { throw "$($exe.FullName) failed the smoke test with exit code $($app.ExitCode)" }
+            if (-not (Test-Path $shot)) { throw "$($exe.FullName) wrote no picture" }
+            Write-Host "Started $($exe.FullName)"
+          }
+          # Both downloads as a user has them: the installer run, then what it installed started ...
+          $setup = Start-Process -FilePath (Get-Item release\OptionFlow-Setup-*.exe).FullName -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "The installer ended with exit code $($setup.ExitCode)" }
+          Test-App (Join-Path $env:LOCALAPPDATA 'Programs') (Join-Path $PWD 'release\smoke-windows-installed.png')
+          # ... and the version without an installer unpacked and started from its folder.
+          Expand-Archive (Get-Item release\OptionFlow-Portable-*.zip).FullName -DestinationPath (Join-Path $tmp 'portable')
+          Test-App (Join-Path $tmp 'portable') (Join-Path $PWD 'release\smoke-windows-portable.png')
 
       - name: Install from the disk image and smoke test (macOS)
         if: runner.os == 'macOS'

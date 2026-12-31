@@ -1,6 +1,6 @@
-.workspace { margin: 14px 0; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 18px; box-shadow: 0 18px 50px rgb(0 0 0 / .35); }
-.header { display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 24px 26px; border-bottom: 1px solid var(--wa-line); }
-.identity { min-width: 0; display: flex; align-items: center; gap: 14px; }.identity img { width: 58px; height: 58px; display: block; padding: 5px; object-fit: contain; object-position: center; image-rendering: auto; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 15px; box-shadow: 0 7px 18px rgb(0 0 0 / .35); }.identity p,.cardHeading p { margin: 0; color: var(--wa-accent); font-size: 11px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }.identity h2 { margin: 4px 0; color: var(--wa-ink); font-size: 25px; letter-spacing: -.03em; }.identity span { color: var(--wa-muted); font-size: 13px; }
+.workspace { container-type: inline-size; margin: 14px 0; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 18px; box-shadow: 0 18px 50px rgb(0 0 0 / .35); }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 22px; padding: 24px 26px; border-bottom: 1px solid var(--wa-line); }
+.identity { min-width: 0; display: flex; align-items: center; gap: 14px; }.identity p,.cardHeading p { margin: 0; color: var(--wa-accent); font-size: 11px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }.identity h2 { margin: 4px 0; color: var(--wa-ink); font-size: 25px; letter-spacing: -.03em; }.identity span { color: var(--wa-muted); font-size: 13px; }
 .tickerControl { display: flex; align-items: end; gap: 9px; }.tickerControl label { display: grid; gap: 6px; color: var(--wa-muted); font-size: 11px; font-weight: 600; }.tickerControl input { width: 132px; min-height: 42px; padding: 9px 12px; color: var(--wa-ink); background: var(--wa-accent-soft); border: 1px solid var(--wa-line); border-radius: 10px; font-size: 16px; font-weight: 600; text-transform: uppercase; }.tickerControl > div { display: flex; padding: 3px; background: var(--wa-accent-soft); border-radius: 10px; }.tickerControl button { min-height: 36px; padding: 0 11px; color: var(--wa-muted); background: transparent; border: 0; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; }.tickerControl button.active { color: var(--wa-accent); background: rgb(255 255 255 / .03); box-shadow: 0 3px 9px rgb(0 0 0 / .35); }
 .summaryGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 18px 26px; background: var(--wa-accent-soft); }.summaryGrid article { min-width: 0; padding: 16px; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 13px; }.summaryGrid span,.summaryGrid small,.summaryGrid strong { display: block; }.summaryGrid span { color: var(--wa-muted); font-size: 11px; font-weight: 600; }.summaryGrid strong { margin: 7px 0 4px; overflow: hidden; color: var(--wa-ink); font-size: clamp(21px,2.1vw,29px); letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }.summaryGrid small { color: var(--wa-muted); font-size: 10px; }.summaryGrid .positive strong { color: var(--wa-up); }.summaryGrid .negative strong { color: var(--wa-down); }
 .mainGrid { display: grid; grid-template-columns: minmax(330px, .78fr) minmax(0, 1.4fr); }.assumptions { padding: 24px 26px; border-right: 1px solid var(--wa-line); }.sectionHeading { margin: 4px 0 15px; }.sectionHeading:not(:first-child) { margin-top: 26px; }.sectionHeading > div { display: flex; align-items: start; gap: 10px; }.sectionHeading b { min-width: 30px; height: 30px; display: grid; place-items: center; color: var(--wa-accent); background: var(--wa-accent-soft); border-radius: 9px; font-size: 10px; }.sectionHeading strong,.sectionHeading small { display: block; }.sectionHeading strong { color: var(--wa-ink); font-size: 16px; }.sectionHeading small { margin-top: 4px; color: var(--wa-muted); font-size: 10.5px; line-height: 1.45; }
@@ -9,13 +9,13 @@
 .projectionChart { height: 230px; display: flex; align-items: end; gap: clamp(8px,2vw,18px); padding: 24px 5px 0; border-bottom: 1px solid var(--wa-line); }.projectionChart > div { min-width: 0; height: 100%; flex: 1; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; gap: 5px; }.projectionChart i { width: min(42px,72%); display: block; background: linear-gradient(180deg, var(--wa-accent), var(--wa-accent-strong)); border-radius: 7px 7px 2px 2px; box-shadow: 0 7px 15px rgb(var(--wa-accent-rgb) / .16); }.projectionChart span { color: var(--wa-muted); font-size: 10px; font-weight: 600; }.projectionChart b { color: var(--wa-ink); font-size: 10px; font-variant-numeric: tabular-nums; }.bridge { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 17px 0 0; }.bridge div { padding: 10px; background: var(--wa-accent-soft); border: 1px solid var(--wa-line); border-radius: 9px; }.bridge dt { color: var(--wa-muted); font-size: 9.5px; }.bridge dd { margin: 5px 0 0; color: var(--wa-ink); font-size: 12px; font-weight: 600; }
 .sensitivity { display: grid; grid-template-columns: 74px repeat(5,minmax(74px,1fr)); gap: 5px; margin-top: 16px; overflow-x: auto; }.sensitivity b,.sensitivity span,.corner { min-height: 43px; display: grid; place-items: center; padding: 7px; border-radius: 8px; font-size: 10px; font-variant-numeric: tabular-nums; }.sensitivity b,.corner { color: var(--wa-ink-2); background: var(--wa-accent-soft); font-weight: 600; }.sensitivity span { color: var(--wa-ink); background: var(--wa-up-soft); border: 1px solid rgb(var(--wa-up-rgb) / .3); font-weight: 600; }.sensitivity span.belowCell { color: var(--wa-down); background: var(--wa-down-soft); border-color: rgb(var(--wa-down-rgb) / .35); }.sensitivity span.baseCell { box-shadow: inset 0 0 0 2px var(--wa-accent); }
 .note { padding: 13px 26px; color: var(--wa-muted); background: rgb(255 255 255 / .03); border-top: 1px solid var(--wa-line); font-size: 10.5px; line-height: 1.55; }
-@media (max-width: 1040px) { .summaryGrid { grid-template-columns: repeat(2,1fr); }.mainGrid { grid-template-columns: 1fr; }.assumptions { border-right: 0; border-bottom: 1px solid var(--wa-line); } }
+@container (max-width: 860px) { .summaryGrid { grid-template-columns: repeat(2,1fr); }.mainGrid { grid-template-columns: minmax(0,1fr); }.assumptions { border-right: 0; border-bottom: 1px solid var(--wa-line); } }
 @media (max-width: 720px) { .header { align-items: stretch; flex-direction: column; padding: 19px; }.tickerControl { align-items: stretch; flex-direction: column; }.tickerControl input { width: 100%; }.tickerControl > div button { flex: 1; }.summaryGrid { grid-template-columns: 1fr 1fr; padding: 12px; }.mainGrid,.results { display: block; }.assumptions,.results { padding: 16px; }.resultCard + .resultCard { margin-top: 12px; }.fieldGrid { grid-template-columns: 1fr; }.bridge { grid-template-columns: repeat(2,1fr); }.projectionChart { height: 200px; }.sensitivity { grid-template-columns: 68px repeat(5,74px); }.identity h2 { font-size: 22px; } }
 
-.headerActions { display: flex; align-items: end; gap: 9px; }
+.headerActions { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .loadButton { min-height: 42px; padding: 0 13px; color: var(--wa-on-accent); white-space: nowrap; background: var(--wa-accent); border: 0; border-radius: 10px; font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: 0 7px 18px rgb(var(--wa-accent-rgb) / .17); }.loadButton:disabled { opacity: .55; cursor: wait; }
 .scenarioBar { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 16px; padding: 12px 26px; background: var(--wa-accent-soft); border-bottom: 1px solid var(--wa-line); }.scenarioBar > div:first-child { display: flex; align-items: end; gap: 7px; }.scenarioBar label { display: grid; gap: 5px; color: var(--wa-muted); font-size: 10px; font-weight: 600; }.scenarioBar input { min-height: 36px; padding: 7px 10px; color: var(--wa-ink); background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; font-weight: 500; }.scenarioBar > div:first-child > button { min-height: 36px; padding: 0 11px; color: var(--wa-accent); background: var(--wa-accent-soft); border: 1px solid var(--wa-line); border-radius: 8px; font-size: 10px; font-weight: 600; cursor: pointer; }
-.savedScenarios { min-width: 0; display: flex; justify-content: flex-end; gap: 6px; overflow-x: auto; }.savedScenarios > span { display: flex; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; }.savedScenarios button { padding: 6px 8px; color: var(--wa-ink-2); background: transparent; border: 0; font-size: 10px; font-weight: 600; cursor: pointer; }.savedScenarios button + button { color: var(--wa-down); border-left: 1px solid var(--wa-line); }.savedScenarios small { display: block; color: var(--wa-muted); font-size: 8px; }.savedScenarios em { color: var(--wa-muted); font-size: 10px; font-style: normal; }
+.savedScenarios { min-width: 0; display: flex; justify-content: flex-end; gap: 6px; overflow-x: auto; }.savedScenarios > span { display: flex; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; }.savedScenarios button { padding: 6px 8px; color: var(--wa-ink-2); background: transparent; border: 0; font-size: 10px; font-weight: 600; cursor: pointer; }.savedScenarios button:not(:first-child) { color: var(--wa-down); border-left: 1px solid var(--wa-line); }.savedScenarios button :global(.ic) { width: 13px; height: 13px; } .savedScenarios small { display: block; color: var(--wa-muted); font-size: 8px; }.savedScenarios em { color: var(--wa-muted); font-size: 10px; font-style: normal; }
 .dataStatus { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 26px; color: var(--wa-ink-2); background: var(--wa-accent-soft); border-bottom: 1px solid var(--wa-line); font-size: 10px; line-height: 1.45; }.dataStatus b { color: var(--wa-accent); }.dataStatus small { margin-left: auto; color: var(--wa-muted); }
 
 .rangeHint { margin: 12px 0 0; color: var(--wa-muted); font-size: 10.5px; font-weight: 700; line-height: 1.55; }
@@ -39,8 +39,8 @@
 .bridge div { padding: 12px; }
 .bridge dt { font-size: 10.5px; }
 .bridge dd { margin-top: 6px; font-size: 13px; }
-.sensitivity { grid-template-columns: 90px repeat(5,minmax(104px,1fr)); gap: 8px; margin-top: 20px; }
-.sensitivity b,.sensitivity span,.corner { min-height: 56px; padding: 10px; border-radius: 10px; font-size: 13px; }
+.sensitivity { grid-template-columns: minmax(56px,.8fr) repeat(5,minmax(70px,1fr)); gap: 6px; margin-top: 20px; }
+.sensitivity b,.sensitivity span,.corner { min-height: 56px; padding: 6px 4px; border-radius: 10px; font-size: 13px; }
 .sensitivity b,.corner { color: var(--wa-ink-2); background: var(--wa-accent-soft); font-weight: 700; }
 .sensitivity span { color: var(--wa-ink); border-color: rgb(var(--wa-up-rgb) / .3); font-weight: 700; }
 
@@ -52,6 +52,14 @@
   .sensitivity b,.sensitivity span,.corner { min-height: 52px; padding: 8px; font-size: 12px; }
 }
 
+/* A narrow card: the matrix keeps to its width instead of scrolling sideways. */
+.resultCard { container-type: inline-size; }
+@container (max-width: 480px) {
+  .sensitivity { grid-template-columns: minmax(38px,.8fr) repeat(5,minmax(0,1fr)); gap: 4px; overflow: visible; }
+  .sensitivity b,.sensitivity span,.corner { padding: 6px 1px; font-size: clamp(9.5px,2.9cqi,13px); }
+  .sensitivity .cellGap { font-size: clamp(9px,2.6cqi,11.5px); }
+}
+
 /* 和風: headings and figures in the display face. */
 .identity h2, .cardHeading h3, .summaryGrid strong { font-family: var(--wa-f-display); letter-spacing: .03em; }
 
@@ -61,8 +69,8 @@
 .aiSources { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
 .aiSources a { max-width: 200px; overflow: hidden; color: var(--wa-accent); text-decoration: underline; text-underline-offset: 2px; text-overflow: ellipsis; white-space: nowrap; }
 .aiActions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.aiActions button { min-height: 26px; padding: 0 10px; color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border: 1px solid var(--wa-accent); border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
-.aiActions button.aiAlt { color: var(--wa-ink-2); background: none; border-color: var(--wa-line); }
+.aiActions button { --ic-dot: currentColor; min-height: 26px; padding: 0 10px; color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border: 1px solid var(--wa-accent); border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.aiActions button.aiAlt { --ic-dot: var(--wa-accent); color: var(--wa-ink-2); background: none; border-color: var(--wa-line); }
 .aiWorking { color: var(--wa-accent); }
 .aiError { color: var(--wa-down); }
 /* AI 預填 of the forecast inputs. */
@@ -77,6 +85,8 @@
 .belowCell .cellGap { color: var(--wa-down); }
 .fieldGrid { align-items: start; }
 .fieldGrid > label { align-content: start; }
+.unit { display: inline-block; font-style: normal; white-space: nowrap; }
+.corner { white-space: nowrap; }
 /* The field badge stays one short line; the reasons live in the block under the table. */
 .aiFieldNote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .aiDiagnosis { margin-top: 14px; padding: 12px 14px; color: var(--wa-ink-2); background: rgb(var(--wa-accent-rgb) / .06); border: 1px dashed rgb(var(--wa-accent-rgb) / .4); border-radius: 10px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -91,8 +101,44 @@
 
 /* 色調 → 清水 (app/wafu-concrete.css): square, plain bars, and shadows as hard as everywhere else. */
 :global([data-tone='concrete']) :is(.identity p, .cardHeading p) { color: var(--wa-muted); }
-:global([data-tone='concrete']) :is(.identity img, .sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 1px; }
+:global([data-tone='concrete']) :is(.sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 1px; }
+:global([data-tone='nasa']) :is(.sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 0; }
 :global([data-tone='concrete']) :is(.workspace, .projectionChart i) { box-shadow: none; }
 :global([data-tone='concrete']) .projectionChart i { background: var(--wa-accent); }
-:global([data-tone='concrete']) :is(.identity img, .loadButton) { box-shadow: 2px 2px 0 var(--cc-shadow); }
+:global([data-tone='concrete']) .loadButton { box-shadow: 2px 2px 0 var(--cc-shadow); }
 :global([data-tone='concrete']) .tickerControl button.active { background: var(--cc-lit); box-shadow: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+
+/* 桌面版 (app/desktop.css): every control is --ctl high. */
+:global(:root[data-desktop]) :is(.tickerControl input, .loadButton, .closeButton, .scenarioBar input, .scenarioBar > div:first-child > button, .inputShell input) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: 13px; }
+:global(:root[data-desktop]) .tickerControl > div { height: var(--ctl); padding: 2px; }
+:global(:root[data-desktop]) .tickerControl button { min-height: 0; font-size: 13px; }
+:global(:root[data-desktop]) :is(.closeButton, .scenarioBar > div:first-child > button, .aiActions button.aiAlt) { color: var(--wa-ink); font-weight: 500; background: var(--btn-bg); border: 0; border-radius: var(--btn-r); box-shadow: var(--btn-edge); }
+:global(:root[data-desktop]) :is(.closeButton, .scenarioBar > div:first-child > button, .aiActions button.aiAlt):hover { background: var(--btn-over); }
+:global(:root[data-desktop]) :is(.loadButton, .aiActions button:not(.aiAlt)) { font-weight: 500; border: 0; border-radius: var(--btn-r); }
+:global(:root[data-desktop]) .aiActions button { min-height: 28px; font-size: 12px; }
+/* The page of a stock is the panel: this one brings no second box, and its blocks start at the edge of the tabs. */
+:global(:root[data-desktop]) .workspace { container-name: dcf; margin: 0; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:global(:root[data-desktop]) .header { padding: 0 0 16px; }
+:global(:root[data-desktop]) .identity h2 { font-size: 22px; }
+:global(:root[data-desktop]) :is(.scenarioBar, .dataStatus, .summaryGrid, .note) { padding-inline: 0; background: none; }
+:global(:root[data-desktop]) .mainGrid { border-top: 1px solid var(--wa-line); }
+:global(:root[data-desktop]) :is(.identity p, .cardHeading p) { display: none; }
+:global(:root[data-desktop]) .assumptions { padding: 20px 0 22px; }
+:global(:root[data-desktop]) .results { padding: 20px 0 22px; background: none; }
+/* The chart is as high as the assumptions beside it, and the table has the whole width under both. */
+@container dcf (width > 860px) {
+  :global(:root[data-desktop]) .mainGrid { gap: 22px; padding: 20px 0 22px; }
+  :global(:root[data-desktop]) .assumptions { padding: 0; border: 0; }
+  :global(:root[data-desktop]) .results { display: contents; }
+  :global(:root[data-desktop]) .resultCard:first-child { display: flex; flex-direction: column; }
+  :global(:root[data-desktop]) .resultCard:first-child .projectionChart { flex: 1; height: auto; min-height: 270px; }
+  :global(:root[data-desktop]) .resultCard:last-child { grid-column: 1 / -1; }
+}
+/* In one row the names end on one line, the fields and the notes under them start on one. */
+:global(:root[data-desktop]) .fieldGrid { gap: 6px 12px; }
+:global(:root[data-desktop]) .fieldGrid > label { grid-row: span 3; grid-template-rows: subgrid; }
+:global(:root[data-desktop]) .fieldGrid > label > :first-child { align-self: end; }
+:global(:root[data-desktop]) .corner { padding-inline: 2px; font-size: 11px; }
+:global(:root[data-desktop]) .cardHeading { align-items: baseline; }
+:global(:root[data-desktop]) .cardHeading h3 { margin: 0; }
+:global(:root[data-desktop]) .bridge .unit { display: block; margin-top: 1px; color: var(--wa-muted); font-size: 11px; font-weight: 400; }

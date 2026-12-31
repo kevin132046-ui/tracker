@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { WafuTheme } from '@/lib/wafu/theme';
+import Icon from '@/components/Icon';
 import FilingDigest from '@/components/wafu/FilingDigest';
 import type { DigestSource } from '@/components/wafu/FilingDigest';
 
@@ -56,20 +57,6 @@ const jpZh: Record<string, string> = {
 };
 const holidayName = (name: string) => name.replace(/[^\s（）()・·]+/g, (part) => jpZh[part] ?? part);
 const readRemind = () => { try { return window.localStorage.getItem(remindKey) ?? '7,1'; } catch { return '7,1'; } };
-
-function BellIcon() {
-  // The box sways, not the drawing: the GPU can turn a box at any display scale without painting it again.
-  return <span className="wafu-notify-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg></span>;
-}
-
-/** 桔梗: a strategist's 軍配 fan. 時雨: a 風鈴 wind chime. (Kept for the quick sheet.) */
-export function ThemeIcon({ theme }: { theme: WafuTheme }) {
-  return <svg className="wafu-notify-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {theme === 'kikyo'
-      ? <><path d="M12 2.6c5 0 8.4 2.8 8.4 6.5 0 3.3-2.8 5.7-6.7 6.2L12.9 17h-1.8l-.8-1.7C6.4 14.8 3.6 12.4 3.6 9.1c0-3.7 3.4-6.5 8.4-6.5z" /><circle cx="12" cy="9.1" r="2.3" /><path d="M3.9 9.1h5.8M14.3 9.1h5.8" opacity=".6" /><path d="M12 17v4.2" /><path d="M12 21.2l-1.6 1.4M12 21.2l1.6 1.4" /></>
-      : <><circle cx="12" cy="2.9" r=".9" /><path d="M6.8 12.9c0-3.6 2.3-6.3 5.2-6.3s5.2 2.7 5.2 6.3" /><path d="M5.8 12.9h12.4" /><path d="M9.2 10.6c.4-1.3 1.2-2.1 2.2-2.4" opacity=".55" /><path d="M12 12.9v2.6" /><path d="M10.9 15.5h2.7l.9 5.8h-2.7z" /></>}
-  </svg>;
-}
 
 /**
  * Notification center in the top bar: results out, market closures, earnings dates, options about to
@@ -140,7 +127,8 @@ export default function NotifyCenter({ items, openSignal = 0, bar = true, count 
         : nextClosure
           ? <span className="wafu-notify-roll" aria-hidden="true"><i className="wafu-notify-lamp is-calm" /><b>通知</b><em>休市</em><span>下個休市 {md(nextClosure.key)} {nextClosure.label.replace(/休市|提前收盤/, '')} · {holidayName(nextClosure.name)}（{nextClosure.daysAway} 天後）</span></span>
           : <span className="wafu-notify-roll is-empty" aria-hidden="true"><i className="wafu-notify-lamp" /><b>通知</b><span>目前沒有新通知</span></span>)}
-      <BellIcon />
+      {/* The box sways, not the drawing: the GPU can turn a box at any display scale without painting it again. */}
+      <span className="wafu-notify-icon"><Icon name="bell" /></span>
       {count && unread > 0 && <span className="wafu-notify-badge" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
     </button>
     {open && <div className="wafu-notify-panel ntc-pop" role="dialog" aria-label="通知中心">
@@ -183,7 +171,7 @@ export default function NotifyCenter({ items, openSignal = 0, bar = true, count 
                   <span className="wafu-notify-text">{item.text}{item.action && <em>{item.action.label}</em>}</span>
                   <small>{item.when}</small>
                 </button>
-                <button type="button" className="wafu-notify-dismiss" aria-label={`關閉「${item.label} ${item.text}」`} onClick={() => dismiss(item.id)}>×</button>
+                <button type="button" className="wafu-notify-dismiss" aria-label={`關閉「${item.label} ${item.text}」`} onClick={() => dismiss(item.id)}><Icon name="close" /></button>
               </li>;
             })}
           </ul>

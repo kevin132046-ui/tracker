@@ -12,6 +12,9 @@ const never = () => () => {};
 /** True in the desktop app; false on the website and in the server's HTML. */
 export const useDesktop = () => useSyncExternalStore(never, isDesktop, () => false);
 
+const blocks = (which = '*') => document.querySelectorAll<HTMLElement>(`.dashboard > ${which}`);
+const outOfSight = (block: HTMLElement) => !block.offsetHeight;
+
 // Kept outside the page component, like ActiveSection. <html data-desk-view> decides which blocks show
 // (app/desktop.css), so it is set before anything scrolls to a block in the new view.
 let nav = startNav;
@@ -21,7 +24,16 @@ function setNav(next: typeof nav) {
   nav = next;
   const entry = currentEntry(nav);
   document.documentElement.dataset.deskView = symbolOf(entry) ? 'stock' : entry;
-  document.querySelector('.page-frame')?.scrollTo({ top: 0 });
+  // The keyboard does not stay behind in the view that is left.
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused.closest('.dashboard')) focused.blur();
+  blocks('[inert]').forEach((block) => { block.inert = false; });
+  // Just before the new view is drawn: asking for sizes here would lay the page out once now and once more for React's changes.
+  window.requestAnimationFrame(() => {
+    document.querySelector('.page-frame')?.scrollTo({ top: 0 });
+    blocks().forEach((block) => { block.ariaHidden = outOfSight(block) ? 'true' : null; });
+    keepNext();
+  });
   listeners.forEach((listener) => listener());
 }
 export const visitDesk = (entry: string) => setNav(visitEntry(nav, entry));
@@ -37,6 +49,44 @@ export function revealSection(id: string, behavior: ScrollBehavior = 'auto') {
   if (isDesktop() && viewOfSection[id]) visitDesk(viewOfSection[id]);
   window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior, block: 'start' }));
 }
+
+/** Drops the step that is waiting its turn; there is never more than one. */
+let dropStep = () => {};
+const keepLater = (delay: number) => { dropStep(); const id = window.setTimeout(keepNext, delay); dropStep = () => window.clearTimeout(id); };
+/** Marks the blocks data-kept while nothing else is going on: one at a time, each drawn before the next. */
+function keepNext() {
+  dropStep();
+  const id = window.requestIdleCallback(() => {
+    if (document.documentElement.dataset.wafuIntro) return keepLater(500);
+    const [block] = blocks(':not([data-kept])');
+    if (!block) return;
+    block.ariaHidden = outOfSight(block) ? 'true' : null;
+    block.dataset.kept = '';
+    const frame = window.requestAnimationFrame(keepNext);
+    dropStep = () => window.cancelAnimationFrame(frame);
+  });
+  dropStep = () => window.cancelIdleCallback(id);
+}
+/** For a page that is about to change its width: only what is in sight follows, the rest afterwards. */
+export const dropViews = () => blocks('[data-kept]').forEach((block) => { delete block.dataset.kept; });
+/**
+ * Keeps the views that are out of sight laid out (app/desktop.css), so that the first look at each is as quick as
+ * the next ones; laid out again some time after the page has a new width.
+ */
+export function keepViews() {
+  let width = 0;
+  const watch = new ResizeObserver(([page]) => {
+    if (page.contentRect.width === width) return;
+    width = page.contentRect.width;
+    dropViews();
+    keepLater(400);
+  });
+  const page = document.querySelector('.dashboard');
+  if (page) watch.observe(page);
+  return () => { watch.disconnect(); dropStep(); };
+}
+/** The Tab key passes over the views that are out of sight. Asked for with the key: it restyles all there is in them. */
+export const fenceViews = () => blocks().forEach((block) => { const out = outOfSight(block); if (block.inert !== out) block.inert = out; });
 
 /** ⌘ on a Mac, Ctrl elsewhere, for the shortcuts printed in menus. */
 export const shortcut = (key: string) => window.optionflowDesktop?.platform === 'darwin' ? `⌘${key}`.replace('⌘Alt+', '⌥⌘') : `Ctrl+${key}`;

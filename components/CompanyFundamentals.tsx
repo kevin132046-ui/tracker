@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import styles from './CompanyFundamentals.module.css';
 import type { AiEntryContext } from '@/components/AiTradeEntry';
 import type { AiCompanyInfo } from '@/lib/company-ai';
@@ -326,7 +327,7 @@ export default function CompanyFundamentals({ symbol, valuationOpen, onOpenDcf, 
       <span>{error}</span>
       <div className={styles.errorActions}>
         <button type="button" onClick={retryLoad}>重新載入</button>
-        {ai && <button type="button" className={styles.aiButton} onClick={() => void askAi('openai')}>✦ 用 ChatGPT 查詢</button>}
+        {ai && <button type="button" className={styles.aiButton} onClick={() => void askAi('openai')}><Icon name="ai" inline />用 ChatGPT 查詢</button>}
         {ai && <button type="button" className={styles.aiAlt} onClick={() => void askAi('anthropic')}>改用 Claude</button>}
       </div>
       <small>{ai ? 'AI 會上網搜尋這家公司最新的財報與股價（約 20–60 秒），結果標示「AI 查詢・請核對」。' : '在「設定 → AI 設定」開啟 AI 後，可改用 ChatGPT 上網查詢。'}</small>

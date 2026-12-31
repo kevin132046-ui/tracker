@@ -4,23 +4,23 @@
  * /api/wafu-assets and the settings card. The first slot of each kind keeps its original name
  * (bg-kikyo …), so files uploaded before stay where they were; more slots are -2, -3, ….
  */
-/** bg backdrop · sil opening silhouette · bgm music · icon the opening's central emblem (in colour). */
-export type WafuAssetKind = 'bg' | 'sil' | 'bgm' | 'icon';
+/** bg backdrop · sil opening silhouette · bgm music · icon the opening's central emblem (in colour) · clip the opening's moving picture. */
+export type WafuAssetKind = 'bg' | 'sil' | 'bgm' | 'icon' | 'clip';
 type WafuAssetTheme = 'kikyo' | 'shigure';
 /** How many files of each kind a theme can hold. */
-export const assetSlotCount: Record<WafuAssetKind, number> = { bg: 5, sil: 3, bgm: 20, icon: 1 };
+export const assetSlotCount: Record<WafuAssetKind, number> = { bg: 5, sil: 3, bgm: 20, icon: 1, clip: 1 };
 export type WafuAssetSlot = `${WafuAssetKind}-${WafuAssetTheme}` | `${WafuAssetKind}-${WafuAssetTheme}-${number}`;
 /** The slots of one kind and theme, in order. */
 export const themeSlots = (kind: WafuAssetKind, theme: WafuAssetTheme): WafuAssetSlot[] =>
   Array.from({ length: assetSlotCount[kind] }, (_, i) => (i === 0 ? `${kind}-${theme}` : `${kind}-${theme}-${i + 1}`) as WafuAssetSlot);
-export const wafuAssetSlots: readonly WafuAssetSlot[] = (['bg', 'sil', 'bgm', 'icon'] as const).flatMap((kind) => (['kikyo', 'shigure'] as const).flatMap((theme) => themeSlots(kind, theme)));
+export const wafuAssetSlots: readonly WafuAssetSlot[] = (['bg', 'sil', 'bgm', 'icon', 'clip'] as const).flatMap((kind) => (['kikyo', 'shigure'] as const).flatMap((theme) => themeSlots(kind, theme)));
 
 export const isWafuAssetSlot = (value: unknown): value is WafuAssetSlot => (wafuAssetSlots as readonly unknown[]).includes(value);
 export const assetKind = (slot: WafuAssetSlot) => slot.slice(0, slot.indexOf('-')) as WafuAssetKind;
 export const assetSlot = (kind: WafuAssetKind, theme: 'kikyo' | 'shigure') => `${kind}-${theme}` as WafuAssetSlot;
 
 /** Largest upload per kind. Backdrops are re-encoded as JPEG and silhouettes as PNG masks in the browser first. */
-export const maxAssetBytes: Record<WafuAssetKind, number> = { bg: 6 * 1024 * 1024, sil: 3 * 1024 * 1024, bgm: 40 * 1024 * 1024, icon: 3 * 1024 * 1024 };
+export const maxAssetBytes: Record<WafuAssetKind, number> = { bg: 6 * 1024 * 1024, sil: 3 * 1024 * 1024, bgm: 40 * 1024 * 1024, icon: 3 * 1024 * 1024, clip: 20 * 1024 * 1024 };
 
 export type WafuAsset = { slot: WafuAssetSlot; version: string; type: string; size: number; name: string; updatedAt: string; url: string };
 export type WafuAssets = Partial<Record<WafuAssetSlot, WafuAsset>>;
@@ -33,12 +33,14 @@ export function sniffAsset(kind: WafuAssetKind, bytes: Uint8Array): string | nul
   const at = (offset: number, text: string) => [...text].every((char, i) => bytes[offset + i] === char.charCodeAt(0));
   if (kind === 'bg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : null;
   if (kind === 'sil' || kind === 'icon') return bytes[0] === 0x89 && at(1, 'PNG') ? 'image/png' : null;
+  const webm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (kind === 'clip') return at(4, 'ftyp') ? 'video/mp4' : webm ? 'video/webm' : null;
   if (at(0, 'ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
   if (at(4, 'ftyp')) return 'audio/mp4';
   if (at(0, 'OggS')) return 'audio/ogg';
   if (at(0, 'RIFF') && at(8, 'WAVE')) return 'audio/wav';
   if (at(0, 'fLaC')) return 'audio/flac';
-  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'audio/webm';
+  if (webm) return 'audio/webm';
   return null;
 }
 
@@ -53,6 +55,16 @@ const picks = new Map<string, number>();
  * the opening's ink from the first frame, and that visit's backdrop is the same picture.
  */
 export const nextPhotoKey = 'optionflow-op-photo';
+/** The moving picture last seen for each theme, so the boot script can start loading it with the page. */
+export const nextClipKey = 'optionflow-op-clip';
+export function rememberClip(theme: WafuAssetTheme, url: string | null) {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(nextClipKey) ?? '{}') as Record<string, string>;
+    if ((saved[theme] ?? null) === url) return;
+    if (url) saved[theme] = url; else delete saved[theme];
+    window.localStorage.setItem(nextClipKey, JSON.stringify(saved));
+  } catch { /* storage unavailable */ }
+}
 function nextPhotos(): Record<string, string> {
   try {
     const saved = JSON.parse(window.localStorage.getItem(nextPhotoKey) ?? '{}');

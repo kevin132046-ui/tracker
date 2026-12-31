@@ -50,7 +50,7 @@ pnpm build
 不想架 Cloudflare 的話，可以用桌面版：和網站同一份程式，在自己的電腦上執行，資料存在本機，也不需要 Access 登入。
 
 - **下載**：[GitHub Releases](https://github.com/kevin132046-ui/tracker/releases)。安裝檔沒有程式碼簽章，第一次開啟會多一步：
-  - Windows：`OptionFlow-Setup-*.exe`。如果出現 SmartScreen，按「其他資訊 → 仍要執行」。
+  - Windows：安裝版 `OptionFlow-Setup-*.exe`，或免安裝版 `OptionFlow-Portable-*.zip`（解壓縮後執行 `OptionFlow.exe`），擇一就好，用的是同一份資料。如果出現 SmartScreen，按「其他資訊 → 仍要執行」。
   - Mac（macOS 15 以上）：Apple 晶片用 `*-mac-arm64.dmg`，Intel 用 `*-mac-x64.dmg`。第一次會被擋下，到「系統設定 → 隱私權與安全性」按「仍要打開」。
   - Linux：`*.deb` 或 `*.AppImage`。
 - **操作**：比照 macOS App，有側邊欄、工具列、快捷鍵、多選與還原，見 [`desktop/README.md`](desktop/README.md#操作)。

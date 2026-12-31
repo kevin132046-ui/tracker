@@ -1,13 +1,7 @@
 /**
- * Shapes for the 水墨 opening.
- *
- * The ink blots and the brush stroke are bitmaps in app/ink (used from wafu-opening.css). They were rendered
- * once from SVG: blot-{2,5,8} from a 200×200 viewBox with a circle (r 62) and three spatters, displaced by
- * feTurbulence (fractalNoise, baseFrequency .035, 3 octaves, that seed; feDisplacementMap scale 34) and
- * softened by feGaussianBlur 1.4, at 1024 px; the stroke from the path M 110 740 C 470 560, 950 650, 1490 280
- * (width 250, round caps) in a 1600×900 viewBox, displaced the same way (baseFrequency .0025 .03, scale 48,
- * blur 1.6), at 1920×1080. As bitmaps they cost nothing to scale; as live SVG filters the browser had to
- * re-render the turbulence at every new size, which made the opening stutter.
+ * The paper of the 水墨 openings. Everything else in them that looks painted (the blots, the brush stroke, the ensō)
+ * is a bitmap in app/ink, drawn once by app/ink/make-ink.py: scaling a bitmap costs nothing, while a live SVG filter is
+ * worked out again at every new size.
  */
 const svgUrl = (svg: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 

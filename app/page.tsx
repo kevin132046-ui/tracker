@@ -1,7 +1,7 @@
 'use client';
 
-import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
-import { FormEvent, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ChangeEvent, CSSProperties } from 'react';
+import { FormEvent, Suspense, cloneElement, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { BrokerWorkspace } from '@/lib/broker-workspace';
 import {
@@ -42,6 +42,7 @@ import { loadAccountTier, syncAccountTier, watchAccountTier } from '@/lib/openai
 import { loadModelRoles, saveModelRoles, serverModelRoles, syncModelRoles, watchModelRoles } from '@/lib/ai-model-roles-client';
 import { OPTION_CONTRACT_SIZE, analyzeOptionPosition, calendarDaysBetween, daysToExpiry, optionRightFromEvent, parseStrike, strikeChoices, summarizeOptionRisk } from '@/lib/options';
 import type { OptionPositionAnalytics, OptionRight, OptionRiskItem, OptionRiskSummary } from '@/lib/options';
+import { signTone } from '@/lib/sign-tone';
 import { isDefaultTradeColumns, readStoredTradeColumns, tradeColumns, writeStoredTradeColumns } from '@/lib/trade-columns';
 import type { TradeColumnId } from '@/lib/trade-columns';
 import { tradesToCsv } from '@/lib/trade-csv';
@@ -54,7 +55,8 @@ import { applyTone, loadToneSetting, resolveTone, saveToneSetting, toneChoices }
 import EditableHeroTitle from '@/components/EditableHeroTitle';
 import { freeQuotaLine, freeQuotaOpen, lookupQuota } from '@/components/FreeQuota';
 import LanguageSwitcher, { interfaceText } from '@/components/LanguageSwitcher';
-import CrestMark from '@/components/wafu/CrestMark';
+import Emblem from '@/components/wafu/Emblem';
+import Icon from '@/components/Icon';
 // The opening's controller (its markup ships with the layout: StaticOpening).
 import WafuOpening from '@/components/wafu/opening/Opening';
 import NavIcon from '@/components/wafu/NavIcon';
@@ -70,9 +72,12 @@ import QuickLook from '@/components/desktop/QuickLook';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
 import { symbolOf } from '@/lib/desk-nav';
 import type { DeskView } from '@/lib/desk-nav';
-import { deskEntry, isDesktop, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
+import { deskEntry, isDesktop, keepViews, revealSection, shortcut, useDesktop, visitDesk } from '@/lib/desktop';
 import { readyLazy } from '@/lib/ready-lazy';
+import { aggregateCandles, candlePaths, chartBounds, histogramPaths, technicalBandPolygon, technicalIndex, technicalPoints, technicalX, technicalY, volumeBar, volumePaths, type TechnicalPoint } from '@/lib/technical-chart';
+import { keepTechnicalPeriod, technicalPeriod, useTechnical, type TechnicalPeriod } from '@/lib/technical-data';
 import { chunkChanges, postTradeBatch } from '@/lib/trade-batch';
+import { comboCollateral, comboLabelOf, comboLegs, comboName, comboNet, comboOutcome, comboProblem, comboStrategy, comboTitle, comboTrades, pickComboStrike, startCombo, type ComboDraft, type ComboId, type ComboSide } from '@/lib/option-combo';
 import MusicDock from '@/components/wafu/MusicDock';
 import NotifyCenter from '@/components/wafu/NotifyCenter';
 import GuideBar from '@/components/wafu/GuideBar';
@@ -89,6 +94,7 @@ import type { ManualQuoteRow } from '@/components/wafu/ManualQuotes';
 import { computeRiskMetrics, monthlyGrid } from '@/lib/wafu/metrics';
 import { capitalStartDate } from '@/lib/six-metrics';
 import HankoTile, { CashSeal, TickerSeal } from '@/components/wafu/HankoTile';
+import ProgressiveRows, { RowsInTwoSteps } from '@/components/ProgressiveRows';
 import ResearchDrawer from '@/components/wafu/ResearchDrawer';
 import type { ResearchChip, ResearchTab } from '@/components/wafu/ResearchDrawer';
 import HomeBar from '@/components/wafu/HomeBar';
@@ -104,6 +110,7 @@ import { applyWafu, defaultWafuPreference, loadWafuPreference, resolveWafu, save
 import type { WafuIntroPreference } from '@/lib/wafu/intro';
 import { defaultWafuIntro, introPending, liftIntroVeil, loadIntroLiteAuto, loadWafuIntro, saveIntroLiteAuto, saveWafuIntro } from '@/lib/wafu/intro';
 import DatePicker from '@/components/DatePicker';
+import { ComboChips, ComboLegs, ComboSummary, comboLegNames, comboTarget } from '@/components/ComboEntry';
 import TradeColumnPicker from '@/components/TradeColumnPicker';
 import { changeActionLabels, latestRecordDate, parseTradesChanged, type TradesChanged } from '@/lib/trades-changed';
 import DailyDigestPanel from '@/components/DailyDigestPanel';
@@ -140,6 +147,9 @@ type Trade = {
   dividendAdjustment?: number;
 };
 
+/** What 新增交易 edits: a trade, or while `combo` is set the legs of a multi-leg option position. */
+type EditorTrade = Trade & { combo?: ComboDraft };
+
 // 交易與持倉 lists 未平倉 and 現金 up front; 歷史紀錄 holds the closed trades ('all' = every trade, open ones too).
 type FilterMode = 'all' | 'open' | 'closed' | 'cash';
 type KindFilter = 'all' | 'stock' | 'options';
@@ -158,45 +168,7 @@ type AllocationHistory = {
   estimatedTickers: string[];
 };
 type AllocationItem = { label: string; value: number; tradeCount: number; estimated: boolean; members: string[]; share: number; color: string; /** The 其他 slice (everything past the top five). */ other?: boolean };
-type TechnicalRange = '1d' | '1w' | '1mo' | '3mo' | '6mo' | '1y' | 'custom';
 type PriceChartMode = 'line' | 'candles';
-type TechnicalPoint = {
-  date: string;
-  timestamp: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  /** Shares traded in the period (null when the source has none). */
-  volume?: number | null;
-  rsi: number | null;
-  macd: number | null;
-  signal: number | null;
-  histogram: number | null;
-  ma20: number | null;
-  ma50: number | null;
-  ma200: number | null;
-  bollMiddle: number | null;
-  bollUpper: number | null;
-  bollLower: number | null;
-};
-type TechnicalData = {
-  symbol: string;
-  range: TechnicalRange;
-  from: string;
-  to: string;
-  interval: string;
-  intervalLabel: string;
-  points: TechnicalPoint[];
-  latestPrice: number;
-  previousClose: number;
-  change: number;
-  changePercent: number;
-  currency: string;
-  marketTime: number;
-  updatedAt: string;
-};
-type TechnicalCacheEntry = { data: TechnicalData; fetchedAt: number };
 const emptyTechnicalPoints: TechnicalPoint[] = [];
 /** 設定 → 資料 → 最後更改, in the viewer's own time zone: 2026/11/9 14:32. */
 const stampFormat = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -346,7 +318,7 @@ const localBackgroundPattern = /^data:image\/jpeg;base64,/i;
 const serverBackgroundPattern = /^\/api\/background\?image=1&version=\d{10,16}-[0-9a-f-]{36}$/i;
 const isLocalBackground = (value: string) => localBackgroundPattern.test(value);
 const isServerBackground = (value: string) => serverBackgroundPattern.test(value);
-const perfColors = { mine: 'var(--wa-accent)', spy: 'var(--wa-chart-spy, var(--wa-ink-2))', boxx: 'var(--wa-gold)' };
+const perfColors = { mine: 'var(--wa-accent)', spy: 'var(--wa-chart-spy, var(--wa-ink-2))', boxx: 'var(--wa-chart-2, var(--wa-gold))' };
 const perfNames = { mine: '我的組合', spy: 'SPY', boxx: 'BOXX' };
 const isStoredBackground = (value: string) => isLocalBackground(value) || isServerBackground(value);
 const initialUsdJpyRate = () => {
@@ -389,11 +361,16 @@ const monthsBefore = (dateString: string, months: number) => {
   date.setUTCDate(Math.min(originalDay, lastDay));
   return date.toISOString().slice(0, 10);
 };
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-const yenMoney = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+// One minus sign (−) everywhere: Intl writes a hyphen, which is shorter than the + beside it. An amount rounded to 0 has none.
+const figures = (locale: string, options: Intl.NumberFormatOptions) => {
+  const intl = new Intl.NumberFormat(locale, options);
+  return { format: (value: number) => { const text = intl.format(value); return text.replace('-', /[1-9∞]/.test(text) ? '−' : ''); } };
+};
+const money = figures('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+const yenMoney = figures('ja-JP', { style: 'currency', currency: 'JPY', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const quantityNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
-const percent = new Intl.NumberFormat('zh-TW', { style: 'percent', maximumFractionDigits: 1 });
-const precisePercent = new Intl.NumberFormat('zh-TW', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percent = figures('zh-TW', { style: 'percent', maximumFractionDigits: 1 });
+const precisePercent = figures('zh-TW', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Rounded first, so a tiny loss shows 0.00% rather than −0.00%.
 const signedPrecisePercent = (value: number) => { const rounded = Math.round(value * 10000) / 10000 || 0; return `${rounded > 0 ? '+' : ''}${precisePercent.format(rounded)}`; };
 // 收益分析 labels: 36 months span three years, so month labels carry the year (2025/9).
@@ -486,6 +463,57 @@ const underlyingSymbolOf = (ticker: string | null | undefined) => {
 
 type EnrichedTrade = { trade: Trade } & ReturnType<typeof metrics>;
 
+/** Trades put together by symbol, the largest holding first: one row each in 圖形持倉, and the head of a stock's page. */
+function groupPositions(trades: EnrichedTrade[], usdJpyRate: number) {
+  const groups = new Map<string, {
+    ticker: string;
+    items: EnrichedTrade[];
+    marketValue: number;
+    pnl: number;
+    capital: number;
+    entryWeighted: number;
+    currentWeighted: number;
+    priceWeight: number;
+    stockQuantity: number;
+    optionQuantity: number;
+    cashQuantity: number;
+    strategies: Set<string>;
+  }>();
+  for (const item of trades) {
+    const ticker = item.trade.ticker || 'OTHER';
+    const group = groups.get(ticker) ?? {
+      ticker, items: [], marketValue: 0, pnl: 0, capital: 0, entryWeighted: 0,
+      currentWeighted: 0, priceWeight: 0, stockQuantity: 0, optionQuantity: 0, cashQuantity: 0, strategies: new Set<string>(),
+    };
+    const units = Math.max(.0001, Math.abs(item.trade.quantity));
+    const cash = isCashTrade(item.trade);
+    const stock = item.trade.type === 'SDI' || item.trade.event === 'STOCK';
+    group.items.push(item);
+    group.marketValue += item.marketValue;
+    group.pnl += item.pnl;
+    group.capital += investedCapitalUsd(item.trade, usdJpyRate);
+    group.entryWeighted += item.trade.entryPrice * units;
+    group.currentWeighted += (item.trade.currentPrice ?? item.trade.entryPrice) * units;
+    group.priceWeight += units;
+    if (cash) group.cashQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    else if (stock) group.stockQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    else group.optionQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
+    group.strategies.add(item.trade.event);
+    groups.set(ticker, group);
+  }
+  const grouped = [...groups.values()].sort((a, b) => b.marketValue - a.marketValue);
+  const total = grouped.reduce((sum, item) => sum + Math.max(0, item.marketValue), 0) || 1;
+  return grouped.map((group) => ({
+    ...group,
+    company: group.ticker === 'USD' ? '美元現金' : group.ticker === 'JPY' ? '日圓現金' : companyNames[group.ticker] ?? (isJapaneseTicker(group.ticker) ? '日本股票持倉' : '美股／ETF 持倉'),
+    entryPrice: group.entryWeighted / group.priceWeight,
+    currentPrice: group.currentWeighted / group.priceWeight,
+    roc: group.capital > 0 ? group.pnl / group.capital : 0,
+    share: Math.max(0, group.marketValue) / total,
+    strategy: [...group.strategies].slice(0, 2).join(' · '),
+  }));
+}
+
 /** Desktop app: what a click on a column's heading sorts by. Columns not listed keep the usual order. */
 const deskSortValues: Partial<Record<TradeColumnId, (item: EnrichedTrade) => string | number>> = {
   ticker: (item) => item.trade.ticker ?? '', strategy: (item) => item.trade.event, dates: (item) => item.trade.openDate,
@@ -493,40 +521,6 @@ const deskSortValues: Partial<Record<TradeColumnId, (item: EnrichedTrade) => str
   entry: (item) => item.trade.entryPrice, current: (item) => item.trade.currentPrice ?? 0,
   pnl: (item) => item.pnl, roc: (item) => item.roc, status: (item) => item.trade.status, held: (item) => item.days,
 };
-
-// 交易明細 draws its rows a chunk at a time: a switch to a long list (全部, 股票) answers at once with the
-// first rows, and the next chunk is drawn only as the reader scrolls near the end of the drawn rows,
-// instead of one long task that freezes the page for every row at once.
-const ROW_CHUNK = 30;
-const TradeRowChunk = memo(function TradeRowChunk({ items, renderRow }: { items: EnrichedTrade[]; renderRow: (item: EnrichedTrade) => ReactNode }) {
-  return <>{items.map(renderRow)}</>;
-});
-/** The rows of `items`; starts over with the first chunk whenever `resetKey` (filter, view, search) changes.
- *  Chunks already drawn are not drawn again when the next one is added. */
-function ProgressiveRows({ items, renderRow, resetKey, columns }: { items: EnrichedTrade[]; renderRow: (item: EnrichedTrade) => ReactNode; resetKey: string; columns: number }) {
-  const [shown, setShown] = useState(1);
-  const [drawnFor, setDrawnFor] = useState(resetKey);
-  if (drawnFor !== resetKey) { setDrawnFor(resetKey); setShown(1); }
-  const chunks = useMemo(() => {
-    const out: EnrichedTrade[][] = [];
-    for (let i = 0; i < items.length; i += ROW_CHUNK) out.push(items.slice(i, i + ROW_CHUNK));
-    return out;
-  }, [items]);
-  const visible = Math.min(shown, chunks.length);
-  const moreRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    const more = moreRef.current;
-    if (!more || visible >= chunks.length) return undefined;
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setShown((count) => count + 1); }, { rootMargin: '900px 0px' });
-    observer.observe(more);
-    return () => observer.disconnect();
-  }, [visible, chunks.length]);
-  const rest = items.length - visible * ROW_CHUNK;
-  return <>
-    {chunks.slice(0, visible).map((chunk, index) => <TradeRowChunk key={index} items={chunk} renderRow={renderRow} />)}
-    {rest > 0 && <tr ref={moreRef} className="trade-rows-more"><td colSpan={columns}>還有 {rest} 筆，往下捲動繼續顯示</td></tr>}
-  </>;
-}
 
 const donutPoint = (radius: number, fraction: number) => {
   const angle = fraction * Math.PI * 2 - Math.PI / 2;
@@ -658,12 +652,12 @@ const MacroMarketCard = memo(function MacroMarketCard({ market, startLabel, endL
 const RocBreakdownDialog = memo(function RocBreakdownDialog({ summary, onClose }: { summary: AnnualRocSummary; onClose: () => void }) {
   const { rows } = summary;
   const weighted = summary.value === null ? '—' : precisePercent.format(summary.value);
-  const tone = (value: number | null) => value === null ? '' : value >= 0 ? 'positive' : 'negative';
+  const tone = (value: number | null) => signTone(value, .00005);
   return <div className="confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="roc-breakdown-modal" role="dialog" aria-modal="true" aria-labelledby="roc-breakdown-title" aria-describedby="roc-breakdown-formula">
       <header>
         <div><p className="eyebrow">Annualized ROC · {summary.year}</p><h2 id="roc-breakdown-title">本年度加權年化 ROC 明細</h2></div>
-        <button type="button" className="close-button" onClick={onClose} aria-label="關閉" autoFocus>×</button>
+        <button type="button" className="close-button" onClick={onClose} aria-label="關閉" autoFocus><Icon name="close" /></button>
       </header>
       <div className="roc-breakdown-body">
         <div className="roc-breakdown-stats">
@@ -728,7 +722,7 @@ const OptionRiskStrip = memo(function OptionRiskStrip({ risk, premium }: { risk:
     </header>
     <dl>
       <div><dt>淨 Delta（股數當量）</dt><dd><strong>{greeksReady ? `${signedDecimal(risk.netDelta)} 股` : '—'}</strong><small>{greeksReady ? `≈ ${signedMoney(risk.netDeltaDollars)} 標的名目` : '等待標的報價'}</small></dd></div>
-      <div><dt>每日 Theta</dt><dd><strong className={greeksReady ? risk.theta >= 0 ? 'positive' : 'negative' : ''}>{greeksReady ? signedMoney(risk.theta) : '—'}</strong><small>時間價值收入；每過一天，賣方為正</small></dd></div>
+      <div><dt>每日 Theta</dt><dd><strong className={greeksReady ? signTone(risk.theta) : ''}>{greeksReady ? signedMoney(risk.theta) : '—'}</strong><small>時間價值收入；每過一天，賣方為正</small></dd></div>
       <div><dt>Vega（$／vol 點）</dt><dd><strong>{greeksReady ? signedMoney(risk.vega) : '—'}</strong><small>隱含波動率上升 1 點</small></dd></div>
       <div><dt>最近到期</dt><dd><strong>{nearest ? `${nearest.ticker} · ${nearest.days} 天` : '—'}</strong><small>{nearest ? dateLabel(nearest.expiryDate) : '未填到期日'}</small></dd></div>
       <div><dt>最高被指派機率</dt><dd><strong>{assignment ? percent.format(assignment.probability) : '—'}</strong><small>{assignment ? `${assignment.ticker} ${assignment.strike ?? ''} ${assignment.right === 'put' ? 'PUT' : 'CALL'}` : greeksReady ? '沒有賣方部位' : '等待標的報價'}</small></dd></div>
@@ -756,7 +750,7 @@ const LiveMarketClocks = memo(function LiveMarketClocks() {
   ];
   return <div className="as-of">
     <div className="clock-stack-heading"><span>即時市場時間</span><div className="clock-zone-switch" role="group" aria-label="切換即時時區">{clocks.map((clock) => <button type="button" key={clock.id} className={activeZone === clock.id ? 'active' : ''} aria-pressed={activeZone === clock.id} onClick={() => setActiveZone(clock.id)}>{clock.label}</button>)}</div></div>
-    <div className="stacked-clock-deck" aria-live="polite">{clocks.map((clock) => <div key={clock.id} className={`stacked-clock-card ${activeZone === clock.id ? 'is-active' : 'is-behind'}`} aria-hidden={activeZone !== clock.id}><span>{clock.label}</span><strong>{clock.time}</strong><b>{clock.zone}</b>{clockNow !== null && <em className="clock-jikan">{jikanOf(clockNow)}</em>}</div>)}</div>
+    <div className="stacked-clock-deck" aria-live="polite">{clocks.map((clock) => <div key={clock.id} className={`stacked-clock-card ${activeZone === clock.id ? 'is-active' : 'is-behind'}`} aria-hidden={activeZone !== clock.id}><span>{clock.label}</span><strong>{clock.time}</strong><b>{clock.zone}</b>{clockNow !== null && <em className="clock-jikan">{jikanOf(Number(clock.time.slice(0, 2)))}</em>}</div>)}</div>
   </div>;
 });
 
@@ -769,8 +763,9 @@ const HeaderMarketCalendar = memo(function HeaderMarketCalendar() {
     return () => window.clearInterval(timer);
   }, []);
   const status = timestamp === null ? null : marketCalendarStatus(timestamp);
+  const yearEnd = (status?.japaneseDate.indexOf('年') ?? -1) + 1; // 令和8年: left out where there is no room for it
   return <div className="brand-calendar" aria-live="polite">
-    <strong>{status?.japaneseDate ?? '日本日期讀取中'}{timestamp !== null && <small className="brand-sekki"> · {sekkiOf(timestamp)}</small>}</strong>
+    <strong><span className="brand-date">{status ? <><span className="brand-era">{status.japaneseDate.slice(0, yearEnd)}</span>{status.japaneseDate.slice(yearEnd)}</> : '日本日期讀取中'}</span>{timestamp !== null && <small className="brand-sekki"> · {sekkiOf(timestamp)}</small>}</strong>
     {status && (status.japanHoliday || status.japanClosedReason || status.usClosedReason) && <span className="market-calendar-tags">
       {status.japanHoliday && <em className="holiday-tag">日本祝日 · {status.japanHoliday}</em>}
       {status.japanClosedReason && <em>日股休市 · {status.japanClosedReason}</em>}
@@ -858,66 +853,9 @@ const HolidayNotice = memo(function HolidayNotice({ enabled, earnings, releases,
         <small>{reminder.endDate ? `${reminder.date.slice(5).replace('-', '/')}～${reminder.endDate.slice(5).replace('-', '/')}` : dayWhen(reminder.date, reminder.daysAway)}</small>
       </li>)}
     </ul>
-    <button type="button" className="holiday-notice-close" onClick={dismiss} aria-label={`關閉${title}`}>×</button>
+    <button type="button" className="holiday-notice-close" onClick={dismiss} aria-label={`關閉${title}`}><Icon name="close" /></button>
   </div>;
 });
-
-function chartBounds(values: Array<number | null>, includeZero = false, paddingRatio = .1) {
-  const valid = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
-  if (!valid.length) return { min: 0, max: 1 };
-  let min = Math.min(...valid, ...(includeZero ? [0] : []));
-  let max = Math.max(...valid, ...(includeZero ? [0] : []));
-  if (min === max) {
-    const singleValuePadding = Math.abs(max) * .01 || 1;
-    return { min: min - singleValuePadding, max: max + singleValuePadding };
-  }
-  const padding = (max - min || Math.abs(max) * .04 || 1) * paddingRatio;
-  min -= padding;
-  max += padding;
-  return { min, max };
-}
-
-function technicalY(value: number, min: number, max: number) {
-  return 7 + ((max - value) / (max - min || 1)) * 86;
-}
-
-function technicalPoints(values: Array<number | null>, min: number, max: number) {
-  return values.flatMap((value, index) => typeof value === 'number' && Number.isFinite(value)
-    ? [`${values.length === 1 ? 50 : index / (values.length - 1) * 100},${technicalY(value, min, max)}`]
-    : []).join(' ');
-}
-
-function technicalBandPolygon(upper: Array<number | null>, lower: Array<number | null>, min: number, max: number) {
-  const valid = upper.flatMap((value, index) => typeof value === 'number' && Number.isFinite(value) && typeof lower[index] === 'number' && Number.isFinite(lower[index])
-    ? [{ index, upper: value, lower: lower[index] as number }]
-    : []);
-  if (valid.length < 2) return '';
-  const x = (index: number) => upper.length === 1 ? 50 : index / (upper.length - 1) * 100;
-  return [
-    ...valid.map((point) => `${x(point.index)},${technicalY(point.upper, min, max)}`),
-    ...valid.toReversed().map((point) => `${x(point.index)},${technicalY(point.lower, min, max)}`),
-  ].join(' ');
-}
-
-function aggregateCandles(points: TechnicalPoint[], maximum = 180) {
-  if (points.length <= maximum) return points;
-  const bucketSize = Math.ceil(points.length / maximum);
-  const result: TechnicalPoint[] = [];
-  for (let index = 0; index < points.length; index += bucketSize) {
-    const bucket = points.slice(index, index + bucketSize);
-    const first = bucket[0];
-    const last = bucket.at(-1)!;
-    result.push({
-      ...last,
-      open: first.open,
-      high: Math.max(...bucket.map((point) => point.high)),
-      low: Math.min(...bucket.map((point) => point.low)),
-      close: last.close,
-      volume: bucket.some((point) => typeof point.volume === 'number') ? bucket.reduce((sum, point) => sum + (point.volume ?? 0), 0) : null,
-    });
-  }
-  return result;
-}
 
 /** Share volume as 1.2萬 / 3.4億 (zh). */
 function formatVolume(value: number | null | undefined) {
@@ -936,23 +874,17 @@ function lastIndicator(values: Array<number | null>) {
   return values.findLast((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? null;
 }
 
-const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, range, customFrom, customTo, data, loading, error, stockTrades, lotSavingId, valuationOpen, ai, onRangeChange, onCustomRangeApply, onClose, onOpenDcf, onAddLot, onSaveLot, onEditLot, onDeleteLot }: {
+const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, quote, stockTrades, lotSavingId, valuationOpen, ai, onClose, onOpenDcf, onAddLot, onSaveLot, onEditLot, onDeleteLot }: {
   /** Which part the research drawer shows: the charts, the company fundamentals or the purchase lots. */
   view: 'technical' | 'fundamentals' | 'lots';
   symbol: string;
-  range: TechnicalRange;
-  customFrom: string;
-  customTo: string;
-  data: TechnicalData | null;
-  loading: boolean;
-  error: string;
+  /** The last price known elsewhere, for the head of the page until its own data is here. */
+  quote: { price: number; change: number; percent: number; previous: number } | null;
   stockTrades: Trade[];
   lotSavingId: number | null;
   valuationOpen: boolean;
   /** AI settings for the fundamentals' AI lookup; null while AI is off. */
   ai: AiEntryContext | null;
-  onRangeChange: (range: TechnicalRange) => void;
-  onCustomRangeApply: (from: string, to: string) => void;
   onClose: () => void;
   onOpenDcf: () => void;
   onAddLot: () => void;
@@ -962,11 +894,17 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
 }) {
   const [priceHoverIndex, setPriceHoverIndex] = useState<number | null>(null);
   const [priceChartMode, setPriceChartMode] = useState<PriceChartMode>('candles');
+  const [period, setPeriod] = useState<TechnicalPeriod>(() => { const last = technicalPeriod(); return last.from ? last : { ...last, from: monthsBefore(today(), 6), to: today() }; });
+  const { range } = period;
   const [customRangeOpen, setCustomRangeOpen] = useState(range === 'custom');
-  const [draftFrom, setDraftFrom] = useState(customFrom);
-  const [draftTo, setDraftTo] = useState(customTo);
+  const [draftFrom, setDraftFrom] = useState(period.from);
+  const [draftTo, setDraftTo] = useState(period.to);
   const [overlays, setOverlays] = useState({ boll: false, ma20: true, ma50: false, ma200: false });
-  const activeData = data?.symbol === symbol && data.range === range ? data : null;
+  // Another period leaves the chart that is there, dimmed, until its own is here; a stock not seen yet gets its page with the
+  // figures still blank. Either way nothing on it moves when the data comes.
+  const { data: activeData, loading, error } = useTechnical({ symbol, ...period });
+  const waiting = loading && !activeData;
+  const head = activeData ? { price: activeData.latestPrice, change: activeData.change, percent: activeData.changePercent, previous: activeData.previousClose } : quote;
   const points = activeData?.points ?? emptyTechnicalPoints;
   const chartSeries = useMemo(() => {
     const closes = points.map((point) => point.close);
@@ -988,17 +926,42 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
       ...(overlays.ma200 ? ma200 : []),
       ...(overlays.boll ? [...bollUpper, ...bollLower] : []),
     ];
+    const { min, max } = chartBounds(priceScaleValues, false, 0);
+    const macdBounds = chartBounds([...macd, ...signal, ...histogram], true);
+    const candles = aggregateCandles(points);
+    const volumeMax = Math.max(0, ...candles.map((point) => point.volume ?? 0));
+    const line = (values: Array<number | null>, className: string) => <polyline points={technicalPoints(values, min, max)} className={className}/>;
+    const { rising, falling } = candlePaths(candles, min, max);
+    const volume = volumePaths(candles, volumeMax);
+    const bars = histogramPaths(histogram, macdBounds.min, macdBounds.max);
+    const macdZero = technicalY(0, macdBounds.min, macdBounds.max);
     return {
-      closes, highs, lows, ma20, ma50, ma200, bollUpper, bollLower, rsi, macd, signal, histogram,
-      priceBounds: chartBounds(priceScaleValues, false, 0),
-      macdBounds: chartBounds([...macd, ...signal, ...histogram], true),
+      rsi, macd, signal, candles, volumeMax,
+      priceBounds: { min, max },
       dateIndexes: points.length ? [...new Set([0, Math.round((points.length - 1) * .25), Math.round((points.length - 1) * .5), Math.round((points.length - 1) * .75), points.length - 1])] : [],
       periodHigh: highs.length ? Math.max(...highs) : 0,
       periodLow: lows.length ? Math.min(...lows) : 0,
-      candles: aggregateCandles(points),
+      // Drawn once per set of data: moving the pointer over the chart redraws only the guide and its label.
+      pricePlot: <>
+        {overlays.boll && <><polygon points={technicalBandPolygon(bollUpper, bollLower, min, max)} className="technical-boll-band"/>{line(bollUpper, 'technical-boll-line')}{line(bollLower, 'technical-boll-line')}</>}
+        {priceChartMode === 'line'
+          ? points.length > 0 && <><polygon points={`${technicalX(0, closes.length)},93 ${technicalPoints(closes, min, max)} ${technicalX(closes.length - 1, closes.length)},93`} fill={`url(#price-fill-${symbol})`}/>{line(closes, 'technical-price-line')}</>
+          : ([['rising', rising], ['falling', falling]] as const).map(([side, paths]) => <g key={side} className={`technical-candle ${side}`}><path className="technical-wick" d={paths.wicks}/><path className="technical-body" d={paths.bodies}/><path className="technical-candle-doji" d={paths.dashes}/></g>)}
+        {overlays.ma20 && line(ma20, 'technical-ma-line ma20')}
+        {overlays.ma50 && line(ma50, 'technical-ma-line ma50')}
+        {overlays.ma200 && line(ma200, 'technical-ma-line ma200')}
+      </>,
+      volumePlot: <><path className="rising" d={volume.rising}/><path className="falling" d={volume.falling}/></>,
+      rsiPlot: <polyline points={technicalPoints(rsi, 0, 100)} className="technical-rsi-line"/>,
+      macdPlot: <>
+        <line x1="0" x2="100" y1={macdZero} y2={macdZero} className="technical-zero-line"/>
+        <path className="macd-bar positive-bar" d={bars.up}/><path className="macd-bar negative-bar" d={bars.down}/>
+        <polyline points={technicalPoints(macd, macdBounds.min, macdBounds.max)} className="technical-macd-line"/>
+        <polyline points={technicalPoints(signal, macdBounds.min, macdBounds.max)} className="technical-signal-line"/>
+      </>,
     };
-  }, [points, priceChartMode, overlays]);
-  const { closes, ma20, ma50, ma200, bollUpper, bollLower, rsi, macd, signal, histogram, priceBounds, macdBounds, dateIndexes, periodHigh, periodLow, candles } = chartSeries;
+  }, [points, priceChartMode, overlays, symbol]);
+  const { rsi, macd, signal, priceBounds, dateIndexes, periodHigh, periodLow, candles, volumeMax, pricePlot, volumePlot, rsiPlot, macdPlot } = chartSeries;
   const latestRsi = lastIndicator(rsi);
   const latestMacd = lastIndicator(macd);
   const latestSignal = lastIndicator(signal);
@@ -1009,19 +972,20 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
   const firstPurchaseDate = summaryLots.reduce((first, trade) => !first || trade.openDate < first ? trade.openDate : first, '');
   const currencySymbol = isJapaneseTicker(symbol) ? '¥' : '$';
   const priceMoney = (value: number) => nativeMoney(symbol, value);
+  /** A figure read off the chart; a dash until there is one. */
+  const figure = (value: number) => points.length ? priceMoney(value) : '—';
   const activePriceIndex = priceHoverIndex !== null && points[priceHoverIndex] ? priceHoverIndex : null;
   const activePricePoint = activePriceIndex === null ? null : points[activePriceIndex];
-  const activePriceX = activePriceIndex === null ? 0 : points.length === 1 ? 50 : activePriceIndex / (points.length - 1) * 100;
+  const activePriceX = activePriceIndex === null ? 0 : technicalX(activePriceIndex, points.length);
   const activePriceY = activePricePoint ? technicalY(activePricePoint.close, priceBounds.min, priceBounds.max) : 0;
   const selectPriceAtClientX = (clientX: number, left: number, width: number) => {
     if (!points.length || width <= 0) return;
-    const ratio = Math.max(0, Math.min(1, (clientX - left) / width));
-    const nextIndex = Math.round(ratio * (points.length - 1));
+    const nextIndex = technicalIndex((clientX - left) / width, points.length);
     setPriceHoverIndex((current) => current === nextIndex ? current : nextIndex);
   };
-  // 成交量: bars under the price chart, one per candle (summed when candles are grouped).
-  const volumeMax = Math.max(0, ...candles.map((point) => point.volume ?? 0));
-  const candleAt = (timestamp: number) => candles.find((point) => point.timestamp >= timestamp)?.timestamp ?? null;
+  // 成交量: bars under the price chart, one per candle (summed when candles are grouped); the one under the pointer stands out.
+  const activeCandle = activePricePoint ? candles.findIndex((point) => point.timestamp >= activePricePoint.timestamp) : -1;
+  const choosePeriod = (next: TechnicalPeriod) => { setPriceHoverIndex(null); keepTechnicalPeriod(next); setPeriod(next); };
   const toggleOverlay = (key: keyof typeof overlays) => setOverlays((current) => ({ ...current, [key]: !current[key] }));
   const pointDateLabel = (point: TechnicalPoint, short = false) => new Intl.DateTimeFormat('zh-TW', activeData?.interval === '1d'
     ? { month: 'numeric', day: 'numeric' }
@@ -1032,24 +996,22 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
   return <section className={`panel stock-analysis-panel is-embedded view-${view}`} id="stock-analysis" aria-live="polite">
     {view === 'technical' && <>
     <header className="technical-header">
-      <div className="technical-title"><TickerSeal ticker={symbol} kind="stock" corner={isJapaneseTicker(symbol) ? 'JP' : 'US'} size={56} /><div><p className="eyebrow">Technical view</p><div className="technical-title-heading"><h2>{symbol} 股票走勢</h2><button type="button" className="technical-back-inline" onClick={onClose}>← 返回持倉總覽</button></div><span>{activeData?.intervalLabel ?? '價格'} · RSI 14 · MACD 12/26/9</span></div></div>
-      {activeData && <div className="technical-quote"><span>最新價格</span><strong>{priceMoney(activeData.latestPrice)}</strong><b className={activeData.change >= 0 ? 'positive' : 'negative'}>{signedPrice(symbol, activeData.change)} · {signedPrecisePercent(activeData.changePercent)}</b><small>前收 {priceMoney(activeData.previousClose)}</small></div>}
-      <div className="technical-actions"><div className="segmented technical-range-switch" aria-label="技術走勢期間">{([['1d', '1日'], ['1w', '1週'], ['1mo', '1月'], ['3mo', '3月'], ['6mo', '6月'], ['1y', '1年']] as const).map(([value, label]) => <button key={value} className={range === value ? 'selected' : ''} aria-pressed={range === value} onClick={() => { setPriceHoverIndex(null); setCustomRangeOpen(false); onRangeChange(value); }}>{label}</button>)}<button className={range === 'custom' ? 'selected' : ''} aria-pressed={range === 'custom'} onClick={() => setCustomRangeOpen((current) => !current)}>自訂</button></div><button type="button" className={`technical-close ${valuationOpen ? 'is-active' : ''}`} aria-pressed={valuationOpen} onClick={onOpenDcf}>{valuationOpen ? '關閉 DCF 估值' : '開啟 DCF 估值'}</button></div>
+      <div className="technical-title"><TickerSeal ticker={symbol} kind="stock" corner={isJapaneseTicker(symbol) ? 'JP' : 'US'} size={56} /><div><p className="eyebrow">Technical view</p><div className="technical-title-heading"><h2>{symbol} 股票走勢</h2><button type="button" className="technical-back-inline" onClick={onClose}><Icon name="back" inline />返回持倉總覽</button></div><span>{activeData?.intervalLabel ?? '價格'} · RSI 14 · MACD 12/26/9</span></div></div>
+      <div className="technical-quote"><span>最新價格</span><strong>{head ? priceMoney(head.price) : '—'}</strong><b className={!head ? '' : head.change >= 0 ? 'positive' : 'negative'}>{head ? `${signedPrice(symbol, head.change)} · ${signedPrecisePercent(head.percent)}` : '—'}</b><small>前收 {head ? priceMoney(head.previous) : '—'}</small></div>
+      <div className="technical-actions"><div className="segmented technical-range-switch" aria-label="技術走勢期間">{([['1d', '1日'], ['1w', '1週'], ['1mo', '1月'], ['3mo', '3月'], ['6mo', '6月'], ['1y', '1年']] as const).map(([value, label]) => <button key={value} className={range === value ? 'selected' : ''} aria-pressed={range === value} onClick={() => { setCustomRangeOpen(false); choosePeriod({ ...period, range: value }); }}>{label}</button>)}<button className={range === 'custom' ? 'selected' : ''} aria-pressed={range === 'custom'} onClick={() => setCustomRangeOpen((current) => !current)}>自訂</button></div><button type="button" className={`technical-close ${valuationOpen ? 'is-active' : ''}`} aria-pressed={valuationOpen} onClick={onOpenDcf}>{valuationOpen ? '關閉 DCF 估值' : '開啟 DCF 估值'}</button></div>
     </header>
-    {customRangeOpen && <form className="technical-custom-range" onSubmit={(event) => { event.preventDefault(); if (draftFrom && draftTo && draftFrom < draftTo) { setPriceHoverIndex(null); onCustomRangeApply(draftFrom, draftTo); } }}><span>自由調整期間</span><label>開始<input type="date" required max={draftTo || today()} value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} /></label><i>—</i><label>結束<input type="date" required min={draftFrom} max={today()} value={draftTo} onChange={(event) => setDraftTo(event.target.value)} /></label><button type="submit" disabled={!draftFrom || !draftTo || draftFrom >= draftTo}>套用</button></form>}
-    {loading && !activeData && <div className="technical-state"><span className="technical-spinner" />正在讀取 {symbol} 日線資料…</div>}
-    {!loading && error && <div className="technical-state error">{error}</div>}
-    {activeData && <div className={`technical-grid ${loading ? 'is-refreshing' : ''}`}>
+    {customRangeOpen && <form className="technical-custom-range" onSubmit={(event) => { event.preventDefault(); if (draftFrom && draftTo && draftFrom < draftTo) choosePeriod({ range: 'custom', from: draftFrom, to: draftTo }); }}><span>自由調整期間</span><label>開始<input type="date" required max={draftTo || today()} value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} /></label><i>—</i><label>結束<input type="date" required min={draftFrom} max={today()} value={draftTo} onChange={(event) => setDraftTo(event.target.value)} /></label><button type="submit" disabled={!draftFrom || !draftTo || draftFrom >= draftTo}>套用</button></form>}
+    {error ? <div className="technical-state error">{error}</div> : <div className={`technical-grid ${waiting ? 'is-waiting' : loading ? 'is-refreshing' : ''}`} aria-busy={loading}>
       <article className="technical-card price-card">
-        <div className="technical-card-heading"><div><span>Price trend</span><h3>價格走勢</h3></div><div className="technical-period-stats"><p><strong>{priceMoney(periodHigh)}</strong>期間高點</p><p><strong>{priceMoney(periodLow)}</strong>期間低點</p></div></div>
+        <div className="technical-card-heading"><div><span>Price trend</span><h3>價格走勢</h3></div><div className="technical-period-stats"><p><strong>{figure(periodHigh)}</strong>期間高點</p><p><strong>{figure(periodLow)}</strong>期間低點</p></div></div>
         <div className="technical-chart-controls"><div className="segmented technical-chart-mode" role="group" aria-label="價格圖表類型"><button type="button" className={priceChartMode === 'line' ? 'selected' : ''} aria-pressed={priceChartMode === 'line'} onClick={() => { setPriceChartMode('line'); setPriceHoverIndex(null); }}>折線</button><button type="button" className={priceChartMode === 'candles' ? 'selected' : ''} aria-pressed={priceChartMode === 'candles'} onClick={() => { setPriceChartMode('candles'); setPriceHoverIndex(null); }}>蠟燭</button></div><div className="technical-overlay-switches" role="group" aria-label="技術線疊圖">{([['boll', 'Boll', 'boll'], ['ma20', 'MA20', 'ma20'], ['ma50', 'MA50', 'ma50'], ['ma200', 'MA200', 'ma200']] as const).map(([key, label, tone]) => <button type="button" key={key} className={`${overlays[key] ? 'is-active' : ''} ${tone}`} aria-pressed={overlays[key]} onClick={() => toggleOverlay(key)}><i />{label}</button>)}</div></div>
-        <div className="technical-chart large"><span className="technical-axis top">{priceMoney(priceBounds.max)}</span><span className="technical-axis bottom">{priceMoney(priceBounds.min)}</span><svg
+        <div className="technical-chart large">{waiting && <p className="technical-wait"><span className="technical-spinner" />正在讀取 {symbol} 日線資料…</p>}<span className="technical-axis top">{figure(priceBounds.max)}</span><span className="technical-axis bottom">{figure(priceBounds.min)}</span><svg
           className="technical-price-svg"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           role="img"
           tabIndex={0}
-          aria-label={`${symbol} ${activeData.intervalLabel}價格走勢；滑鼠移動、觸控或方向鍵可查看日期與價格`}
+          aria-label={`${symbol} ${activeData?.intervalLabel ?? ''}價格走勢；滑鼠移動、觸控或方向鍵可查看日期與價格`}
           onPointerMove={(event) => { const rect = event.currentTarget.getBoundingClientRect(); selectPriceAtClientX(event.clientX, rect.left, rect.width); }}
           onPointerDown={(event) => { const rect = event.currentTarget.getBoundingClientRect(); selectPriceAtClientX(event.clientX, rect.left, rect.width); }}
           onPointerLeave={(event) => { if (event.pointerType === 'mouse') setPriceHoverIndex(null); }}
@@ -1063,42 +1025,20 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
             if (event.key === 'Home') { event.preventDefault(); setPriceHoverIndex(0); }
             if (event.key === 'End') { event.preventDefault(); setPriceHoverIndex(points.length - 1); }
           }}
-        ><defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity=".25"/><stop offset="100%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity="0"/></linearGradient></defs><line x1="0" x2="100" y1="93" y2="93" className="technical-grid-line"/>{overlays.boll && <><polygon points={technicalBandPolygon(bollUpper, bollLower, priceBounds.min, priceBounds.max)} className="technical-boll-band"/><polyline points={technicalPoints(bollUpper, priceBounds.min, priceBounds.max)} className="technical-boll-line"/><polyline points={technicalPoints(bollLower, priceBounds.min, priceBounds.max)} className="technical-boll-line"/></>}{priceChartMode === 'line' ? <><polygon points={`0,93 ${technicalPoints(closes, priceBounds.min, priceBounds.max)} 100,93`} fill={`url(#price-fill-${symbol})`}/><polyline points={technicalPoints(closes, priceBounds.min, priceBounds.max)} className="technical-price-line"/></> : <g className="technical-candles">{candles.map((point, index) => {
-          const x = candles.length === 1 ? 50 : index / (candles.length - 1) * 100;
-          const width = Math.max(.28, Math.min(1.35, 62 / candles.length));
-          const openY = technicalY(point.open, priceBounds.min, priceBounds.max);
-          const closeY = technicalY(point.close, priceBounds.min, priceBounds.max);
-          const highY = technicalY(point.high, priceBounds.min, priceBounds.max);
-          const lowY = technicalY(point.low, priceBounds.min, priceBounds.max);
-          const rising = point.close >= point.open;
-          return <g key={`${point.timestamp}-${index}`} className={rising ? 'technical-candle rising' : 'technical-candle falling'}><line x1={x} x2={x} y1={highY} y2={lowY}/>{Math.abs(openY - closeY) < .35 ? <line className="technical-candle-doji" x1={x - width / 2} x2={x + width / 2} y1={closeY} y2={closeY}/> : <rect x={x - width / 2} y={Math.min(openY, closeY)} width={width} height={Math.max(.35, Math.abs(openY - closeY))}/>}</g>;
-        })}</g>}{overlays.ma20 && <polyline points={technicalPoints(ma20, priceBounds.min, priceBounds.max)} className="technical-ma-line ma20"/>}{overlays.ma50 && <polyline points={technicalPoints(ma50, priceBounds.min, priceBounds.max)} className="technical-ma-line ma50"/>}{overlays.ma200 && <polyline points={technicalPoints(ma200, priceBounds.min, priceBounds.max)} className="technical-ma-line ma200"/>}{activePricePoint && <line x1={activePriceX} x2={activePriceX} y1="7" y2="93" className="technical-price-guide"/>}</svg>{activePricePoint && <>{priceChartMode === 'line' && <span className="technical-price-dot" style={{ left: `${activePriceX}%`, top: `${activePriceY}%` }} aria-hidden="true"/>}<div className={`technical-price-tooltip ${priceChartMode === 'candles' ? 'is-ohlc' : ''} ${activePriceX > 78 ? 'align-right' : activePriceX < 22 ? 'align-left' : ''}`} style={{ left: `${activePriceX}%`, top: `${Math.max(24, Math.min(84, activePriceY))}%` }} role="status"><span>{pointDateLabel(activePricePoint)}</span>{priceChartMode === 'candles' ? <div className="technical-tooltip-ohlc"><span>開 <b>{priceMoney(activePricePoint.open)}</b></span><span>高 <b>{priceMoney(activePricePoint.high)}</b></span><span>低 <b>{priceMoney(activePricePoint.low)}</b></span><span>收 <b>{priceMoney(activePricePoint.close)}</b></span></div> : <strong>{priceMoney(activePricePoint.close)}</strong>}<div className="technical-tooltip-overlays">{overlays.boll && activePricePoint.bollUpper !== null && <span>Boll {priceMoney(activePricePoint.bollUpper)} / {priceMoney(activePricePoint.bollLower ?? 0)}</span>}{overlays.ma20 && activePricePoint.ma20 !== null && <span>MA20 {priceMoney(activePricePoint.ma20)}</span>}{overlays.ma50 && activePricePoint.ma50 !== null && <span>MA50 {priceMoney(activePricePoint.ma50)}</span>}{overlays.ma200 && activePricePoint.ma200 !== null && <span>MA200 {priceMoney(activePricePoint.ma200)}</span>}</div></div></>}</div>
-        {volumeMax > 0 && <div className="technical-volume" aria-label={`${symbol} 成交量`}>
+        ><defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity=".25"/><stop offset="100%" style={{ stopColor: 'var(--wa-accent)' }} stopOpacity="0"/></linearGradient></defs><line x1="0" x2="100" y1="93" y2="93" className="technical-grid-line"/>{pricePlot}{activePricePoint && <line x1={activePriceX} x2={activePriceX} y1="7" y2="93" className="technical-price-guide"/>}</svg>{activePricePoint && <>{priceChartMode === 'line' && <span className="technical-price-dot" style={{ left: `${activePriceX}%`, top: `${activePriceY}%` }} aria-hidden="true"/>}<div className={`technical-price-tooltip ${priceChartMode === 'candles' ? 'is-ohlc' : ''} ${activePriceX > 78 ? 'align-right' : activePriceX < 22 ? 'align-left' : ''}`} style={{ left: `${activePriceX}%`, top: `${Math.max(24, Math.min(84, activePriceY))}%` }} role="status"><span>{pointDateLabel(activePricePoint)}</span>{priceChartMode === 'candles' ? <div className="technical-tooltip-ohlc"><span>開 <b>{priceMoney(activePricePoint.open)}</b></span><span>高 <b>{priceMoney(activePricePoint.high)}</b></span><span>低 <b>{priceMoney(activePricePoint.low)}</b></span><span>收 <b>{priceMoney(activePricePoint.close)}</b></span></div> : <strong>{priceMoney(activePricePoint.close)}</strong>}<div className="technical-tooltip-overlays">{overlays.boll && activePricePoint.bollUpper !== null && <span>Boll {priceMoney(activePricePoint.bollUpper)} / {priceMoney(activePricePoint.bollLower ?? 0)}</span>}{overlays.ma20 && activePricePoint.ma20 !== null && <span>MA20 {priceMoney(activePricePoint.ma20)}</span>}{overlays.ma50 && activePricePoint.ma50 !== null && <span>MA50 {priceMoney(activePricePoint.ma50)}</span>}{overlays.ma200 && activePricePoint.ma200 !== null && <span>MA200 {priceMoney(activePricePoint.ma200)}</span>}</div></div></>}</div>
+        {(volumeMax > 0 || waiting) && <div className="technical-volume" aria-label={`${symbol} 成交量`}>
           <span className="technical-volume-label">成交量 <b>{formatVolume(activePricePoint?.volume ?? points.at(-1)?.volume ?? null)}</b></span>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} 成交量長條圖`}>{candles.map((point, index) => {
-            if (typeof point.volume !== 'number' || point.volume <= 0) return null;
-            const x = candles.length === 1 ? 50 : index / (candles.length - 1) * 100;
-            const width = Math.max(.28, Math.min(1.35, 62 / candles.length));
-            const height = Math.max(1.5, point.volume / volumeMax * 96);
-            const active = activePricePoint && point.timestamp === candleAt(activePricePoint.timestamp);
-            return <rect key={`v-${point.timestamp}-${index}`} className={`${point.close >= point.open ? 'rising' : 'falling'}${active ? ' active' : ''}`} x={x - width / 2} y={100 - height} width={width} height={height} />;
-          })}</svg>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} 成交量長條圖`}>{volumePlot}{activeCandle >= 0 && <path className={`active ${candles[activeCandle].close >= candles[activeCandle].open ? 'rising' : 'falling'}`} d={volumeBar(candles, activeCandle, volumeMax)}/>}</svg>
         </div>}
-        <div className="technical-dates">{dateIndexes.map((index) => <span key={`${points[index].timestamp}-${index}`}>{pointDateLabel(points[index], true)}</span>)}</div>
+        <div className="technical-dates">{dateIndexes.map((index) => <span key={`${points[index].timestamp}-${index}`}>{pointDateLabel(points[index], true)}</span>)}{!points.length && <span>&nbsp;</span>}</div>
       </article>
       <article className="technical-card indicator-card">
-        <div className="technical-card-heading"><div><span>Momentum</span><h3>RSI（14）</h3></div><p className={latestRsi !== null && latestRsi >= 70 ? 'negative' : latestRsi !== null && latestRsi <= 30 ? 'positive' : ''}><strong>{latestRsi?.toFixed(1) ?? '—'}</strong>{latestRsi !== null && latestRsi >= 70 ? '偏熱' : latestRsi !== null && latestRsi <= 30 ? '偏弱' : '中性區間'}</p></div>
-        <div className="technical-chart"><span className="rsi-label overbought">70</span><span className="rsi-label oversold">30</span><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} RSI 14`}><rect x="0" y="7" width="100" height="25.8" className="rsi-hot-zone"/><rect x="0" y="67.2" width="100" height="25.8" className="rsi-cool-zone"/><line x1="0" x2="100" y1={technicalY(70, 0, 100)} y2={technicalY(70, 0, 100)} className="technical-threshold"/><line x1="0" x2="100" y1={technicalY(30, 0, 100)} y2={technicalY(30, 0, 100)} className="technical-threshold"/><polyline points={technicalPoints(rsi, 0, 100)} className="technical-rsi-line"/></svg></div>
+        <div className="technical-card-heading"><div><span>Momentum</span><h3>RSI（14）</h3></div><p className={latestRsi !== null && latestRsi >= 70 ? 'negative' : latestRsi !== null && latestRsi <= 30 ? 'positive' : ''}><strong>{latestRsi?.toFixed(1) ?? '—'}</strong>{latestRsi !== null && latestRsi >= 70 ? '偏熱' : latestRsi !== null && latestRsi <= 30 ? '偏弱' : latestRsi === null ? '—' : '中性區間'}</p></div>
+        <div className="technical-chart"><span className="rsi-label overbought">70</span><span className="rsi-label oversold">30</span><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} RSI 14`}><rect x="0" y="7" width="100" height="25.8" className="rsi-hot-zone"/><rect x="0" y="67.2" width="100" height="25.8" className="rsi-cool-zone"/><line x1="0" x2="100" y1={technicalY(70, 0, 100)} y2={technicalY(70, 0, 100)} className="technical-threshold"/><line x1="0" x2="100" y1={technicalY(30, 0, 100)} y2={technicalY(30, 0, 100)} className="technical-threshold"/>{rsiPlot}</svg></div>
       </article>
       <article className="technical-card indicator-card">
         <div className="technical-card-heading"><div><span>Trend signal</span><h3>MACD（12/26/9）</h3></div><p><strong>{latestMacd?.toFixed(2) ?? '—'}</strong>Signal {latestSignal?.toFixed(2) ?? '—'}</p></div>
-        <div className="technical-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} MACD`}><line x1="0" x2="100" y1={technicalY(0, macdBounds.min, macdBounds.max)} y2={technicalY(0, macdBounds.min, macdBounds.max)} className="technical-zero-line"/>{histogram.map((value, index) => {
-          if (value === null) return null;
-          const x = histogram.length === 1 ? 50 : index / (histogram.length - 1) * 100;
-          const zero = technicalY(0, macdBounds.min, macdBounds.max);
-          const y = technicalY(value, macdBounds.min, macdBounds.max);
-          return <rect key={`${points[index].timestamp}-${index}`} x={x - Math.max(.2, 38 / histogram.length)} y={Math.min(y, zero)} width={Math.max(.4, 76 / histogram.length)} height={Math.max(.45, Math.abs(zero - y))} className={value >= 0 ? 'macd-bar positive-bar' : 'macd-bar negative-bar'} />;
-        })}<polyline points={technicalPoints(macd, macdBounds.min, macdBounds.max)} className="technical-macd-line"/><polyline points={technicalPoints(signal, macdBounds.min, macdBounds.max)} className="technical-signal-line"/></svg></div>
+        <div className="technical-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${symbol} MACD`}>{macdPlot}</svg></div>
         <div className="macd-legend"><span><i className="macd-key"/>MACD</span><span><i className="signal-key"/>Signal</span><span><i className="histogram-key"/>Histogram</span></div>
       </article>
     </div>}
@@ -1106,7 +1046,7 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
     </>}
     {view === 'fundamentals' && <Suspense fallback={<div className="technical-state"><span className="technical-spinner" />正在讀取 {symbol} 公司資料…</div>}><CompanyFundamentals key={symbol} symbol={symbol} valuationOpen={valuationOpen} onOpenDcf={onOpenDcf} onReturn={onClose} ai={ai} /></Suspense>}
     {view === 'lots' && <section className="stock-lots-section">
-      <div className="stock-lots-heading"><div><p className="eyebrow">Cost basis</p><h3>買入均價與購買紀錄</h3><span>直接修改日期或均價；儲存後持倉、損益與圖表會立即重算。</span></div><button type="button" onClick={onAddLot}>＋新增 {symbol} 買入紀錄</button></div>
+      <div className="stock-lots-heading"><div><p className="eyebrow">Cost basis</p><h3>買入均價與購買紀錄</h3><span>直接修改日期或均價；儲存後持倉、損益與圖表會立即重算。</span></div><button type="button" onClick={onAddLot}><Icon name="add" inline />新增 {symbol} 買入紀錄</button></div>
       <div className="stock-lot-summary"><div><span>股票加權均價</span><strong>{summaryLots.length ? priceMoney(averageEntry) : '—'}</strong></div><div><span>持股數量</span><strong>{totalQuantity || '—'}</strong></div><div><span>首次買入日期</span><strong>{firstPurchaseDate ? dateLabel(firstPurchaseDate) : '—'}</strong></div><div><span>購買紀錄</span><strong>{stockTrades.length} 筆</strong></div></div>
       <div className="stock-lot-list">
         {!stockTrades.length && <div className="stock-lot-empty">這個標的目前沒有股票買入紀錄；可使用右上角按鈕新增。</div>}
@@ -1127,12 +1067,7 @@ const StockTechnicalPanel = memo(function StockTechnicalPanel({ view, symbol, ra
   </section>;
 }, (previous, next) => previous.view === next.view
   && previous.symbol === next.symbol
-  && previous.range === next.range
-  && previous.customFrom === next.customFrom
-  && previous.customTo === next.customTo
-  && previous.data === next.data
-  && previous.loading === next.loading
-  && previous.error === next.error
+  && previous.quote === next.quote
   && previous.stockTrades === next.stockTrades
   && previous.lotSavingId === next.lotSavingId
   && previous.valuationOpen === next.valuationOpen
@@ -1269,7 +1204,7 @@ export default function Home() {
   const [brokerHubLoading, setBrokerHubLoading] = useState(true);
   const [brokerHubToggleSaving, setBrokerHubToggleSaving] = useState(false);
   const [brokerWorkspaceSeed, setBrokerWorkspaceSeed] = useState<BrokerWorkspace | null>(null);
-  const [editor, setEditor] = useState<Trade | null>(null);
+  const [editor, setEditor] = useState<EditorTrade | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -1330,12 +1265,6 @@ export default function Home() {
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>('default');
   const [backgroundSaving, setBackgroundSaving] = useState(false);
   const [drilledTicker, setDrilledTicker] = useState<string | null>(null);
-  const [technicalRange, setTechnicalRange] = useState<TechnicalRange>('6mo');
-  const [technicalCustomFrom, setTechnicalCustomFrom] = useState(() => monthsBefore(today(), 6));
-  const [technicalCustomTo, setTechnicalCustomTo] = useState(today);
-  const [technicalData, setTechnicalData] = useState<TechnicalData | null>(null);
-  const [technicalLoading, setTechnicalLoading] = useState(false);
-  const [technicalError, setTechnicalError] = useState('');
   const [allocationDate, setAllocationDate] = useState(today);
   const [allocationHistory, setAllocationHistory] = useState<AllocationHistory | null>(null);
   const [allocationLoading, setAllocationLoading] = useState(false);
@@ -1353,7 +1282,6 @@ export default function Home() {
   const rocTriggerRef = useRef<HTMLButtonElement>(null);
   const macroCacheRef = useRef(new Map<string, MacroCacheEntry>());
   const macroRefreshRequestedRef = useRef(false);
-  const technicalCacheRef = useRef(new Map<string, TechnicalCacheEntry>());
   const allocationHistoryCacheRef = useRef(new Map<string, AllocationHistory>());
   const quoteRefreshInFlightRef = useRef(false);
   const underlyingFetchedAtRef = useRef(new Map<string, number>());
@@ -1571,8 +1499,9 @@ export default function Home() {
         const panel = (event.target as Element | null)?.closest?.(isDesktop() ? '.metric-card' : '.panel, .metric-card') as HTMLElement | null;
         if (!panel) return;
         const box = panel.getBoundingClientRect();
-        panel.style.setProperty('--mx', `${event.clientX - box.left}px`);
-        panel.style.setProperty('--my', `${event.clientY - box.top}px`);
+        const zoom = panel.currentCSSZoom || 1; // 文字大小 in the desktop app
+        panel.style.setProperty('--mx', `${(event.clientX - box.left) / zoom}px`);
+        panel.style.setProperty('--my', `${(event.clientY - box.top) / zoom}px`);
       });
     };
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -2759,8 +2688,52 @@ export default function Home() {
   const editorOptionRight = editor && editorMarket === 'US' ? optionRightOf({ ...editor, market: editorMarket }) : null;
   const editorUnderlyingSymbol = editorOptionRight ? underlyingSymbolOf(editor?.ticker) : '';
   const editorUnderlyingQuote = editorUnderlyingSymbol ? underlyingQuotes[editorUnderlyingSymbol] ?? null : null;
+  // 組合策略 (跨式、勒式、價差…): the legs share the ticker, the dates and the number of sets; each is stored as
+  // a trade of its own.
+  const editorCombo = editor?.combo && !editor.id && editorMarket === 'US' && (editor.type === 'Sell' || editor.type === 'Buy') ? editor.combo : null;
+  const editorComboView = (() => {
+    if (!editor || !editorCombo) return null;
+    const side: ComboSide = editor.type === 'Buy' ? 1 : -1;
+    const quantity = Math.abs(editor.quantity) || 0;
+    const legs = comboLegs(editorCombo, side);
+    const days = daysToExpiry(editor.expiryDate, todayKey);
+    const records = comboTrades(editorCombo, side, { quantity, fees: editor.fees, notes: editor.notes })?.map((leg): Trade => ({ ...editor, ...leg, market: 'US' }));
+    const pnl = records?.reduce((sum, trade) => sum + metrics(trade).pnl, 0) ?? null;
+    const capital = records?.reduce((sum, trade) => sum + investedCapitalUsd(trade, 1), 0) ?? 0;
+    const spot = editorUnderlyingQuote?.price ?? null;
+    const deltas = legs.map((leg) => leg.strike === null || days === null || spot === null ? null : analyzeOptionPosition({
+      right: leg.right, direction: leg.direction, quantity, strike: leg.strike, daysToExpiry: days, optionPrice: editor.status === 'open' && leg.current ? leg.current : leg.entry, underlyingPrice: spot,
+    }).positionDelta);
+    return {
+      side, legs, days, records, pnl, name: comboName(editorCombo), title: comboTitle(editorCombo.id, side),
+      roc: pnl !== null && capital > 0 ? pnl / capital : null, net: comboNet(legs), now: comboNet(legs, 'current'),
+      outcome: comboOutcome(legs, quantity, editor.fees), collateral: comboCollateral(legs, quantity),
+      delta: deltas.every((delta) => delta !== null) ? deltas.reduce<number>((sum, delta) => sum + delta!, 0) : null,
+    };
+  })();
+  const editorPreviewPnl = editorComboView ? editorComboView.pnl : editorPreviewMetrics?.pnl;
+  const editorPreviewRoc = editorComboView ? editorComboView.roc : editorPreviewMetrics?.roc;
+  /** Starts a combination with what is already typed for the same kind of option. */
+  const pickCombo = (id: ComboId) => setEditor((current) => {
+    if (!current || current.combo?.id === id) return current;
+    const right = optionRightFromEvent(current.event);
+    const typed = current.combo
+      ? comboStrategy(current.combo.id).legs.map((leg, index) => ({ ...leg, ...current.combo!.legs[index] }))
+      : right ? [{ right, direction: -1 as ComboSide, strike: current.strike ?? '', entry: current.entryPrice > 0 ? String(current.entryPrice) : '', current: current.currentPrice ? String(current.currentPrice) : '' }] : [];
+    return { ...current, type: current.type === 'Buy' ? 'Buy' : 'Sell', event: 'PUT', ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual', combo: startCombo(id, typed) };
+  });
+  /** One option again: the leg of that kind keeps its strike and prices. */
+  const pickSingle = (type: 'Sell' | 'Buy', event: 'PUT' | 'CALL') => setEditor((current) => {
+    if (!current) return current;
+    const at = current.combo ? comboStrategy(current.combo.id).legs.findIndex((leg) => leg.right === (event === 'PUT' ? 'put' : 'call')) : -1;
+    const kept = at < 0 ? null : current.combo!.legs[at];
+    return {
+      ...current, type, event, ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual', combo: undefined,
+      ...(kept ? { strike: kept.strike, entryPrice: Number(kept.entry) || 0, currentPrice: Number(kept.current || kept.entry) || 0 } : null),
+    };
+  });
   const editorOption = (() => {
-    if (!editor || !editorOptionRight) return null;
+    if (!editor || !editorOptionRight || editorCombo) return null;
     const quantity = Math.abs(editor.quantity) || 0;
     const strike = parseStrike(editor.strike);
     const direction: 1 | -1 = isShortTrade(editor) ? -1 : 1;
@@ -2870,38 +2843,6 @@ export default function Home() {
       controller.abort();
     };
   }, [editorAutoQuoteTicker, editorQuoteRetry]);
-
-  useEffect(() => {
-    if (!drilledTicker) return;
-    const customQuery = technicalRange === 'custom' ? `&from=${technicalCustomFrom}&to=${technicalCustomTo}` : '';
-    const cacheKey = `${drilledTicker}:${technicalRange}:${technicalRange === 'custom' ? `${technicalCustomFrom}:${technicalCustomTo}` : ''}`;
-    const cached = technicalCacheRef.current.get(cacheKey);
-    if (cached && Date.now() - cached.fetchedAt < 120_000) {
-      setTechnicalData(cached.data);
-      setTechnicalError('');
-      setTechnicalLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setTechnicalLoading(true);
-    fetch(`/api/technical?symbol=${encodeURIComponent(drilledTicker)}&range=${technicalRange}${customQuery}`, { cache: 'no-store', signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json() as TechnicalData & { error?: string };
-        if (!response.ok) throw new Error(payload.error ?? '技術指標暫時無法取得');
-        if (!controller.signal.aborted) {
-          technicalCacheRef.current.set(cacheKey, { data: payload, fetchedAt: Date.now() });
-          setTechnicalData(payload);
-          setTechnicalError('');
-        }
-      })
-      .catch((error) => {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          setTechnicalError(error instanceof Error ? error.message : '技術指標暫時無法取得');
-        }
-      })
-      .finally(() => { if (!controller.signal.aborted) setTechnicalLoading(false); });
-    return () => controller.abort();
-  }, [drilledTicker, technicalRange, technicalCustomFrom, technicalCustomTo]);
 
   const selectSymbol = useCallback((suggestion: SymbolSuggestion) => {
     setEditor((current) => current ? { ...current, ticker: suggestion.symbol, market: isJapaneseTicker(suggestion.symbol) ? 'JP' : 'US' } : current);
@@ -3221,7 +3162,8 @@ export default function Home() {
   const allocation = allocationSnapshot.items as AllocationItem[];
   // 集中度提醒 (from the prototype): how much of the book sits in the three largest holdings.
   const concentration = useMemo(() => {
-    const ranked = [...allocation].filter((item) => item.share > 0).sort((a, b) => b.share - a.share);
+    // 其他 stands for every holding past the fifth, not for one of the three largest.
+    const ranked = allocation.filter((item) => !item.other && item.share > 0).sort((a, b) => b.share - a.share);
     if (ranked.length < 2) return null;
     const top3 = ranked.slice(0, 3).reduce((sum, item) => sum + item.share, 0);
     return { top3, top1: ranked[0].share, names: ranked.slice(0, 3).map((item) => item.label), level: top3 >= 0.75 ? 'high' as const : top3 >= 0.5 ? 'mid' as const : 'low' as const };
@@ -3256,55 +3198,7 @@ export default function Home() {
     return matchesQuery && matchesAllocationGroup && matchesFilter;
   }), [allocationGroupSelection, enriched, filter, kindFilter, query]);
 
-  const visualPositions = useMemo(() => {
-    const groups = new Map<string, {
-      ticker: string;
-      items: typeof filteredTrades;
-      marketValue: number;
-      pnl: number;
-      capital: number;
-      entryWeighted: number;
-      currentWeighted: number;
-      priceWeight: number;
-      stockQuantity: number;
-      optionQuantity: number;
-      cashQuantity: number;
-      strategies: Set<string>;
-    }>();
-    for (const item of filteredTrades) {
-      const ticker = item.trade.ticker || 'OTHER';
-      const group = groups.get(ticker) ?? {
-        ticker, items: [], marketValue: 0, pnl: 0, capital: 0, entryWeighted: 0,
-        currentWeighted: 0, priceWeight: 0, stockQuantity: 0, optionQuantity: 0, cashQuantity: 0, strategies: new Set<string>(),
-      };
-      const units = Math.max(.0001, Math.abs(item.trade.quantity));
-      const cash = isCashTrade(item.trade);
-      const stock = item.trade.type === 'SDI' || item.trade.event === 'STOCK';
-      group.items.push(item);
-      group.marketValue += item.marketValue;
-      group.pnl += item.pnl;
-      group.capital += investedCapitalUsd(item.trade, usdJpyRate);
-      group.entryWeighted += item.trade.entryPrice * units;
-      group.currentWeighted += (item.trade.currentPrice ?? item.trade.entryPrice) * units;
-      group.priceWeight += units;
-      if (cash) group.cashQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      else if (stock) group.stockQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      else group.optionQuantity += item.trade.status === 'open' ? Math.abs(item.trade.quantity) : 0;
-      group.strategies.add(item.trade.event);
-      groups.set(ticker, group);
-    }
-    const grouped = [...groups.values()].sort((a, b) => b.marketValue - a.marketValue);
-    const total = grouped.reduce((sum, item) => sum + Math.max(0, item.marketValue), 0) || 1;
-    return grouped.map((group) => ({
-      ...group,
-      company: group.ticker === 'USD' ? '美元現金' : group.ticker === 'JPY' ? '日圓現金' : companyNames[group.ticker] ?? (isJapaneseTicker(group.ticker) ? '日本股票持倉' : '美股／ETF 持倉'),
-      entryPrice: group.entryWeighted / group.priceWeight,
-      currentPrice: group.currentWeighted / group.priceWeight,
-      roc: group.capital > 0 ? group.pnl / group.capital : 0,
-      share: Math.max(0, group.marketValue) / total,
-      strategy: [...group.strategies].slice(0, 2).join(' · '),
-    }));
-  }, [filteredTrades, usdJpyRate]);
+  const visualPositions = useMemo(() => groupPositions(filteredTrades, usdJpyRate), [filteredTrades, usdJpyRate]);
   // The research drawer's header: holding, average cost and unrealised P&L of the ticker in view.
   // 個股研究 chip row (prototype): every current holding with its P&L % as in the 持倉 list (all of the
   // ticker's trades, like the drawer's header); the list itself is filtered to one ticker while the
@@ -3336,14 +3230,17 @@ export default function Home() {
       .sort((a, b) => rank[a.kind] - rank[b.kind] || b.value - a.value);
   }, [enriched, usdJpyRate]);
   const researchSymbols = useMemo(() => researchChips.filter((chip) => chip.kind === 'stock').map((chip) => chip.symbol), [researchChips]);
-  const researchPosition = drilledTicker ? visualPositions.find((position) => position.ticker === drilledTicker) ?? null : null;
+  const researchPosition = useMemo(() => drilledTicker ? groupPositions(enriched.filter((item) => item.trade.ticker === drilledTicker), usdJpyRate)[0] ?? null : null, [drilledTicker, enriched, usdJpyRate]);
+  const researchLive = drilledTicker ? marketSnapshots[drilledTicker] ?? underlyingQuotes[drilledTicker]?.live : undefined;
+  const researchQuote = useMemo(() => researchLive && researchLive.previousClose !== null && researchLive.regularChange !== null && researchLive.regularChangePercent !== null
+    ? { price: researchLive.regularPrice, change: researchLive.regularChange, percent: researchLive.regularChangePercent, previous: researchLive.previousClose } : null, [researchLive]);
   const researchSummary = useMemo(() => {
     if (!drilledTicker || !researchPosition) return [];
     const parts: Array<{ text: string; tone?: 'positive' | 'negative' }> = [];
     if (researchPosition.stockQuantity > 0) parts.push({ text: `持有 ${researchPosition.stockQuantity} 股` });
     if (researchPosition.optionQuantity > 0) parts.push({ text: `選擇權 ${researchPosition.optionQuantity} 口` });
     parts.push({ text: `平均取得 ${nativeMoney(drilledTicker, researchPosition.entryPrice)}` });
-    parts.push({ text: `未實現損益 ${researchPosition.pnl >= 0 ? '+' : '−'}${money.format(Math.abs(researchPosition.pnl))}（${signedPrecisePercent(researchPosition.roc)}）`, tone: researchPosition.pnl >= 0 ? 'positive' : 'negative' });
+    parts.push({ text: `未實現損益 ${researchPosition.pnl >= 0 ? '+' : '−'}${money.format(Math.abs(researchPosition.pnl))}（${signedPrecisePercent(researchPosition.roc)}）`, tone: signTone(researchPosition.pnl) || undefined });
     return parts;
   }, [drilledTicker, researchPosition]);
 
@@ -3449,18 +3346,12 @@ export default function Home() {
     if (drilledTicker) visitDesk(`$${drilledTicker}`);
     else if (symbolOf(deskEntry())) visitDesk('positions');
   }, [desktop, drilledTicker]);
+  useEffect(() => desktop && !loading ? keepViews() : undefined, [desktop, loading]);
   const openDeskEntry = (entry: string) => {
     const symbol = symbolOf(entry);
     if (symbol) return openTickerDetails(symbol);
     visitDesk(entry as DeskView);
-    if (!drilledTicker) return;
     setDrilledTicker(null);
-    setQuery('');
-    setFilter('open');
-    setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
   };
   const searchFromToolbar = (next: string) => {
     if (!next && drilledTicker) return;
@@ -3502,6 +3393,7 @@ export default function Home() {
     if (editor.status === 'closed' && !editor.closeDate) return notify('請填寫平倉日', 'problem');
     if (editor.closeDate && editor.closeDate < editor.openDate) return notify('平倉日不得早於開倉日', 'problem');
     if (!(editor.quantity > 0)) return notify(editor.type === 'CASH' ? '請輸入大於 0 的現金餘額' : '請輸入大於 0 的持倉數量', 'problem');
+    if (editorCombo && editorComboView) return saveCombo(editorCombo, editorComboView.side, editorComboView.records);
     setSaving(true);
     try {
       const cash = editor.type === 'CASH';
@@ -3523,6 +3415,25 @@ export default function Home() {
       const saved = await persistTrade(preparedTrade, editor.id ? 'PUT' : 'POST');
       setEditor(null);
       notifyUndo('交易已安全儲存', async () => { if (before) await persistTrade(before, 'PUT'); else await changeTrades({ deletes: [saved.id] }); });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '儲存失敗', 'problem');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Every leg of a combination in one request: all of them are stored, or none. */
+  async function saveCombo(combo: ComboDraft, side: ComboSide, records: Trade[] | null | undefined) {
+    const problem = comboProblem(combo, side, editor?.status === 'closed');
+    if (problem || !records) return notify(problem ?? '請填寫每一腿的成交價', 'problem');
+    setSaving(true);
+    try {
+      const ticker = normalizeTickerForMarket(editor?.ticker, 'US');
+      const saved = await postTradeBatch<Trade>({ updates: [], deletes: [], creates: records.map((trade) => ({ ...trade, ticker })) });
+      setTrades((current) => [...saved, ...current]);
+      setEditor(null);
+      window.setTimeout(() => void refreshDividendCash(false), 0);
+      notifyUndo(`${comboName(combo)} 已儲存（${saved.length} 筆）`, () => changeTrades({ deletes: saved.map((trade) => trade.id) }));
     } catch (error) {
       notify(error instanceof Error ? error.message : '儲存失敗', 'problem');
     } finally {
@@ -3680,37 +3591,15 @@ export default function Home() {
 
   function openTickerDetails(ticker: string) {
     if (ticker === 'USD' || ticker === 'JPY') return;
-    const tickerChanged = ticker !== drilledTicker;
-    setAllocationGroupSelection(null);
+    if (ticker !== drilledTicker) setResearchTab('technical');
     setDrilledTicker(ticker);
+    // In the desktop app a stock is a page of its own; the list of trades stays as it was.
+    if (desktop) return visitDesk(`$${ticker}`);
+    setAllocationGroupSelection(null);
     setQuery(ticker);
     setFilter('all');
     setKindFilter('all');
     setPositionView('details');
-    if (tickerChanged) {
-      setTechnicalLoading(true);
-      setTechnicalError('');
-      setResearchTab('technical');
-    }
-  }
-
-  function selectTechnicalRange(range: TechnicalRange) {
-    if (range === technicalRange) return;
-    setTechnicalRange(range);
-    setTechnicalLoading(true);
-    setTechnicalError('');
-  }
-
-  function applyTechnicalCustomRange(from: string, to: string) {
-    if (!from || !to || from >= to) {
-      notify('請選擇有效的自訂開始與結束日期', 'problem');
-      return;
-    }
-    setTechnicalCustomFrom(from);
-    setTechnicalCustomTo(to);
-    setTechnicalRange('custom');
-    setTechnicalLoading(true);
-    setTechnicalError('');
   }
 
   function returnToPositionsOverview() {
@@ -3720,9 +3609,6 @@ export default function Home() {
     setDrilledTicker(null);
     setQuery('');
     setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
     revealSection('positions');
   }
 
@@ -3746,9 +3632,6 @@ export default function Home() {
     setFilter('all');
     setKindFilter('all');
     setPositionView('visual');
-    setTechnicalData(null);
-    setTechnicalLoading(false);
-    setTechnicalError('');
     revealSection('positions');
   }
 
@@ -3762,11 +3645,11 @@ export default function Home() {
   // 欄位 values for one visual position: options are summed or take the nearest / riskiest leg.
   function visualFieldValues(position: (typeof visualPositions)[number], openItems: typeof filteredTrades, snapshot: LiveQuote | undefined, price: number): Partial<Record<VisualFieldId, { text: string; tone?: 'positive' | 'negative'; range?: number; title?: string }>> {
     const values: Partial<Record<VisualFieldId, { text: string; tone?: 'positive' | 'negative'; range?: number; title?: string }>> = {};
-    const signed = (value: number) => value >= 0 ? 'positive' as const : 'negative' as const;
+    const signed = (value: number, least?: number) => signTone(value, least) || undefined;
     const firstOpen = openItems.reduce((earliest, item) => !earliest || item.trade.openDate < earliest ? item.trade.openDate : earliest, '');
     const held = firstOpen ? Math.max(1, calendarDaysBetween(firstOpen, todayKey) ?? 1) : null;
     if (held !== null) values.held = { text: `${held} 天` };
-    if (held !== null && position.capital > 0) { const annual = position.roc * 365 / held; values.annual = { text: cappedAnnualized(annual), tone: signed(annual) }; }
+    if (held !== null && position.capital > 0) { const annual = position.roc * 365 / held; values.annual = { text: cappedAnnualized(annual), tone: signed(annual, .0005) }; }
     const high = snapshot?.yearHigh ?? null, low = snapshot?.yearLow ?? null;
     if (high !== null && low !== null && high > low) values.range = { text: `${nativeMoney(position.ticker, low)} – ${nativeMoney(position.ticker, high)}`, range: Math.max(0, Math.min(1, (price - low) / (high - low))) };
     let delta = 0, theta = 0, hasGreeks = false, dte: number | null = null, otm: number | null = null, assign: number | null = null;
@@ -3786,7 +3669,7 @@ export default function Home() {
     if (dte !== null) values.dte = { text: `${dte} 天` };
     if (hasGreeks) values.delta = { text: `${signedDecimal(delta)} 股` };
     if (theta) values.theta = { text: signedMoney(theta), tone: signed(theta) };
-    if (otm !== null) values.moneyness = { text: signedPercent(otm), tone: signed(otm) };
+    if (otm !== null) values.moneyness = { text: signedPercent(otm), tone: signed(otm, .0005) };
     if (assign !== null) values.assign = { text: percent.format(assign) };
     const openCapital = openItems.reduce((sum, item) => sum + investedCapitalUsd(item.trade, usdJpyRate), 0);
     if (openCapital > 0 && capitalAtRisk > 0) values.capital = { text: percent.format(openCapital / capitalAtRisk) };
@@ -3800,7 +3683,7 @@ export default function Home() {
     const cash = isCashTrade(trade);
     const option = optionRows.get(trade.id) ?? null;
     const analytics = option?.analytics ?? null;
-    const tone = (value: number | null) => value === null || Number.isNaN(value) ? '' : value >= 0 ? ' positive' : ' negative';
+    const tone = (value: number | null) => ` ${signTone(value, .0005)}`;
     const optionGap = option && option.dte !== null
       ? option.strike === null ? '履約價無法解析（例如價差組合）' : option.underlying === null ? '等待標的報價' : !analytics?.greeks ? '目前權利金超出無套利範圍，無法反推 IV' : undefined
       : undefined;
@@ -3810,18 +3693,18 @@ export default function Home() {
         const cell = dividendSource ? <span className="symbol-cell dividend-source-cell"><TickerSeal ticker={dividendSource} kind="cash" corner="息" /><span><strong>{dividendSource}</strong><small>{companyNames[dividendSource] ?? (isJapaneseTicker(dividendSource) ? '日本股票' : '股息發放公司')}</small></span></span> : isCashTrade(trade) ? <span className="symbol-cell"><TickerSeal ticker={trade.ticker || 'USD'} kind="cash" /><strong>{trade.ticker || 'USD'}</strong></span> : <button type="button" className="symbol-cell symbol-cell-button" onClick={() => trade.ticker && openTickerDetails(trade.ticker)}><TickerSeal ticker={trade.ticker || 'OTHER'} kind={trade.type === 'SDI' ? 'stock' : 'option'} corner={trade.type === 'SDI' ? (isJapaneseTicker(trade.ticker) ? 'JP' : 'US') : (optionRightOf(trade) === 'put' ? 'P' : optionRightOf(trade) === 'call' ? 'C' : undefined)} /><strong>{trade.ticker || '—'}</strong></button>;
         // Desktop app: a click selects the row, so the chart has a button of its own.
         const chartOf = dividendSource || (isCashTrade(trade) ? null : trade.ticker);
-        return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M5 2.5v2M5 11v3M12 3.500v2.500M12 11.500v2" /><rect x="3" y="4.5" width="4" height="6.500" rx=".8" /><rect x="10" y="6" width="4" height="5.500" rx=".8" /></svg></button></span> : cell}</td>;
+        return <td key={columnId}>{desktop && chartOf ? <span className="desk-symbol">{cell}<button type="button" className="desk-chart" title="看蠟燭圖與指標" aria-label={`看 ${chartOf} 的蠟燭圖與指標`} onClick={() => openTickerDetails(chartOf)}><Icon name="market" /></button></span> : cell}</td>;
       }
-      case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : trade.type}</span></td>;
+      case 'strategy': return <td key={columnId}><strong className="strategy-name">{trade.event}</strong><span className="subtle">{dividendSource ? `${dividendSource} 發放 · 稅後入帳 ${trade.ticker}` : trade.derived ? '自動股息現金' : trade.type === 'CASH' ? 'Cash' : trade.type === 'SDI' ? 'Stock' : [trade.type, comboLabelOf(trade.notes)].filter(Boolean).join(' · ')}</span></td>;
       case 'dates': return <td key={columnId} className={customTradeColumns ? 'trade-dates-cell' : undefined}><strong>{dateLabel(trade.openDate)}</strong><span className="subtle">Exp {dateLabel(trade.expiryDate)}</span></td>;
       case 'strike': return <td key={columnId}>{trade.strike || '—'}</td>;
       case 'quantity': return <td key={columnId}>{isCashTrade(trade) ? nativeMoney(trade.ticker, trade.quantity) : trade.quantity}</td>;
       case 'entry': return <td key={columnId}>{isCashTrade(trade) ? '—' : nativeMoney(trade.ticker, trade.entryPrice)}</td>;
-      case 'current': return <td key={columnId}>{isCashTrade(trade) ? <span className="cash-table-status"><CashSeal />不需報價</span> : priceEditId === trade.id ? <div className="inline-price"><span>{isJapaneseTicker(trade.ticker) ? '¥' : '$'}</span><input autoFocus inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveInlinePrice(trade); if (event.key === 'Escape') setPriceEditId(null); }} /><button onClick={() => saveInlinePrice(trade)}>✓</button></div> : <button className="price-button" onClick={() => { setPriceEditId(trade.id); setPriceInput(String(trade.currentPrice ?? '')); }}><span className={trade.quoteMode === 'auto' ? 'live-dot' : 'manual-dot'} />{trade.currentPrice === null ? '設定' : nativeMoney(trade.ticker, trade.currentPrice)} <i>✎</i></button>}</td>;
-      case 'pnl': return <td key={columnId} className={pnl >= 0 ? 'positive' : 'negative'}><strong>{money.format(pnl)}</strong></td>;
-      case 'roc': return <td key={columnId} className={roc >= 0 ? 'positive' : 'negative'}>{percent.format(roc)}</td>;
+      case 'current': return <td key={columnId}>{isCashTrade(trade) ? <span className="cash-table-status"><CashSeal />不需報價</span> : priceEditId === trade.id ? <div className="inline-price"><span>{isJapaneseTicker(trade.ticker) ? '¥' : '$'}</span><input autoFocus inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveInlinePrice(trade); if (event.key === 'Escape') setPriceEditId(null); }} /><button onClick={() => saveInlinePrice(trade)} aria-label="儲存"><Icon name="check" /></button></div> : <button className="price-button" onClick={() => { setPriceEditId(trade.id); setPriceInput(String(trade.currentPrice ?? '')); }}><span className={trade.quoteMode === 'auto' ? 'live-dot' : 'manual-dot'} />{trade.currentPrice === null ? '設定' : nativeMoney(trade.ticker, trade.currentPrice)} <i aria-hidden="true"><Icon name="edit" /></i></button>}</td>;
+      case 'pnl': return <td key={columnId} className={signTone(pnl)}><strong>{money.format(pnl)}</strong></td>;
+      case 'roc': return <td key={columnId} className={signTone(roc, .0005)}>{percent.format(roc)}</td>;
       case 'status': return <td key={columnId}><span className={`status ${trade.status}`}><i />{trade.status === 'open' ? '未平倉' : '已平倉'}</span></td>;
-      case 'actions': return <td key={columnId}>{trade.derived ? <span className="row-actions"><button className="row-action-button" onClick={() => openDividendAdjustment(trade)} aria-label={`調減 ${trade.dividendSourceTicker ?? '股息'}`}>調減</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.dividendSourceTicker ?? '股息'}`}>刪除</button></span> : <span className="row-actions"><button className="row-action-button" onClick={() => setEditor({ ...trade })} aria-label={`編輯 ${trade.ticker ?? '交易'}`}>編輯</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.ticker ?? '交易'}`}>刪除</button></span>}</td>;
+      case 'actions': return <td key={columnId}>{trade.derived ? <span className="row-actions"><button className="row-action-button" onClick={() => openDividendAdjustment(trade)} aria-label={`調減 ${trade.dividendSourceTicker ?? '股息'}`} title={desktop ? '調減' : undefined}>{desktop ? <Icon name="edit" /> : '調減'}</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.dividendSourceTicker ?? '股息'}`} title={desktop ? '刪除' : undefined}>{desktop ? <Icon name="bin" /> : '刪除'}</button></span> : <span className="row-actions"><button className="row-action-button" onClick={() => setEditor({ ...trade })} aria-label={`編輯 ${trade.ticker ?? '交易'}`} title={desktop ? '編輯' : undefined}>{desktop ? <Icon name="edit" /> : '編輯'}</button><button className="row-action-button delete" onClick={() => setDeleteCandidate(trade)} aria-label={`刪除 ${trade.ticker ?? '交易'}`} title={desktop ? '刪除' : undefined}>{desktop ? <Icon name="bin" /> : '刪除'}</button></span>}</td>;
       case 'dte': return metricCell(option?.dte === null || option?.dte === undefined ? null : `${option.dte} 天`, '', trade.expiryDate ?? undefined);
       case 'held': {
         const held = cash ? null : days > 0 ? days : Math.max(1, calendarDaysBetween(trade.openDate, trade.closeDate ?? todayKey) ?? 1);
@@ -3947,16 +3830,17 @@ export default function Home() {
         <section className="hero" id="overview">
           <div className="wafu-hero-title"><EditableHeroTitle onNotify={notify} theme={wafuTheme} /><p className="wafu-hero-sub">{wafuTheme === 'shigure' ? '赤冬 · 雪夜的自家調配帳' : '作戰參謀的帳簿 · 百花繚亂'}</p></div>
           <LiveMarketClocks />
+          {desktop && <button type="button" className="hero-picture" onClick={() => backgroundInputRef.current?.click()}><Icon name="picture" />換圖片</button>}
         </section>
 
         <section className="metric-grid" aria-label="投資組合摘要">
           <article className="metric-card featured metric-card-link"><button type="button" className="metric-card-hit" aria-label="追蹤市值：查看未平倉持倉" onClick={showOpenPositions} /><p>追蹤市值</p><strong>{loading ? '—' : money.format(trackedValue)}</strong><span>{tradeTabCounts.open} 檔未平倉持倉</span></article>
-          <article className="metric-card metric-card-link"><button type="button" className="metric-card-hit" aria-label="未實現損益：查看未實現益損" onClick={showUnrealized} /><p>未實現損益</p><strong className={openPnl >= 0 ? 'positive' : 'negative'}>{loading ? '—' : money.format(openPnl)}</strong><span className={`metric-return ${openReturnOnCapital === null ? '' : openReturnOnCapital >= 0 ? 'positive' : 'negative'}`}>{loading ? '計算中…' : openReturnOnCapital === null ? 'ROIC —' : `ROIC ${openReturnOnCapital >= 0 ? '+' : ''}${percent.format(openReturnOnCapital)}`}</span></article>
+          <article className="metric-card metric-card-link"><button type="button" className="metric-card-hit" aria-label="未實現損益：查看未實現益損" onClick={showUnrealized} /><p>未實現損益</p><strong className={signTone(openPnl)}>{loading ? '—' : money.format(openPnl)}</strong><span className={`metric-return ${signTone(openReturnOnCapital, .0005)}`}>{loading ? '計算中…' : openReturnOnCapital === null ? 'ROIC —' : `ROIC ${openReturnOnCapital >= 0 ? '+' : ''}${percent.format(openReturnOnCapital)}`}</span></article>
           <article className="metric-card metric-card-link"><button type="button" className="metric-card-hit" aria-label="擔保／投入資本：查看持倉配置" onClick={showAllocation} /><p>擔保／投入資本</p><strong>{loading ? '—' : money.format(capitalAtRisk)}</strong><span>股票採買入成本；賣方選擇權採擔保金或履約價名目</span></article>
           <article className={`metric-card metric-card-interactive metric-card-link ${rocBreakdownOpen ? 'is-open' : ''}`}>
             <button type="button" className="metric-card-hit" tabIndex={-1} aria-hidden="true" onClick={() => setRocBreakdownOpen(true)} />
             <p>本年度加權年化 ROC</p>
-            <strong className={annualRocSummary.value === null ? '' : annualRocSummary.value >= 0 ? 'positive' : 'negative'}>{loading || annualRocSummary.value === null ? '—' : precisePercent.format(annualRocSummary.value)}</strong>
+            <strong className={signTone(annualRocSummary.value, .00005)}>{loading || annualRocSummary.value === null ? '—' : precisePercent.format(annualRocSummary.value)}</strong>
             <span>{currentRocYear} · {annualRocSummary.count} 筆有效平倉交易</span>
             <button
               ref={rocTriggerRef}
@@ -3988,10 +3872,10 @@ export default function Home() {
             </div>
           </div>
           <div className="wafu-perf-summary">
-            <div className="wafu-perf-big"><strong className={perfCumulative >= 0 ? 'positive' : 'negative'}>{signedPrecisePercent(perfCumulative)}</strong><span>{returnWindowLabel}累積報酬</span></div>
+            <div className="wafu-perf-big"><strong className={signTone(perfCumulative, .00005)}>{signedPrecisePercent(perfCumulative)}</strong><span>{returnWindowLabel}累積報酬</span></div>
             <dl>
-              <div><dt>相對 SPY</dt><dd className={spyCumulative === null ? '' : perfCumulative - spyCumulative >= 0 ? 'positive' : 'negative'}>{spyCumulative === null ? '—' : `${signedPrecisePercent(perfCumulative - spyCumulative)}`}</dd></div>
-              <div><dt>最新一{rangeModeLabel}</dt><dd className={(returnSeries.at(-1)?.value ?? 0) >= 0 ? 'positive' : 'negative'}>{signedPrecisePercent(returnSeries.at(-1)?.value ?? 0)}</dd></div>
+              <div><dt>相對 SPY</dt><dd className={spyCumulative === null ? '' : signTone(perfCumulative - spyCumulative, .00005)}>{spyCumulative === null ? '—' : `${signedPrecisePercent(perfCumulative - spyCumulative)}`}</dd></div>
+              <div><dt>最新一{rangeModeLabel}</dt><dd className={signTone(returnSeries.at(-1)?.value, .00005)}>{signedPrecisePercent(returnSeries.at(-1)?.value ?? 0)}</dd></div>
               <div><dt>最大回撤</dt><dd className={riskMetrics && riskMetrics.mdd < 0 ? 'negative' : ''}>{riskMetrics ? signedPrecisePercent(riskMetrics.mdd) : '—'}{riskMetrics?.mddAt && <small>{riskMetrics.mddAt}</small>}</dd></div>
             </dl>
             {returnView !== 'heat' && <div className="wafu-perf-legend" role="group" aria-label="顯示的序列">
@@ -4023,7 +3907,7 @@ export default function Home() {
           <article className="panel allocation-panel" id="allocation">
             <div className="panel-heading"><div><p className="eyebrow">Holdings</p><h2>持倉配置</h2></div><div className="allocation-heading-actions"><div className="allocation-chart-switch" role="group" aria-label="持倉配置圖表類型"><button type="button" className={allocationChartMode === 'donut' ? 'active' : ''} aria-pressed={allocationChartMode === 'donut'} onClick={() => setAllocationChartMode('donut')}>圓餅圖</button><button type="button" className={allocationChartMode === 'bars' ? 'active' : ''} aria-pressed={allocationChartMode === 'bars'} onClick={() => setAllocationChartMode('bars')}>長條圖</button></div><span className="count-badge" title="持有的標的數（股票與選擇權按代號計，不含現金）">{allocationSnapshot.nameCount} positions</span></div></div>
             <div className="allocation-history-controls" aria-label="持倉配置歷史日期">
-              <div>{allocationPresets.map((preset) => <button key={preset.label} className={allocationDate === preset.date ? 'active' : ''} onClick={() => selectAllocationDate(preset.date)}>{preset.label}</button>)}</div>
+              <div className="allocation-presets">{allocationPresets.map((preset) => <button key={preset.label} className={allocationDate === preset.date ? 'active' : ''} onClick={() => selectAllocationDate(preset.date)}>{preset.label}</button>)}</div>
               <label><span>歷史日期</span><input type="date" min={earliestAllocationDate} max={currentAllocationDate} value={allocationDate} onChange={(event) => selectAllocationDate(event.target.value || currentAllocationDate)} /></label>
             </div>
             {concentration && <p className={`wafu-concentration is-${concentration.level}`} role="note">
@@ -4049,7 +3933,7 @@ export default function Home() {
           <article className="panel macro-panel" aria-labelledby="macro-market-title">
             <div className="panel-heading">
               <div><p className="eyebrow">Macro monitor</p><h2 id="macro-market-title">宏觀行情</h2></div>
-              <div className="macro-market-actions"><div className="segmented macro-range-switch" role="group" aria-label="宏觀歷史期間">{([['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']] as const).map(([mode, label]) => <button type="button" key={mode} className={macroRangeMode === mode ? 'selected' : ''} aria-pressed={macroRangeMode === mode} onClick={() => setMacroRangeMode(mode)}>{label}</button>)}</div><button type="button" className="macro-refresh-button" disabled={macroLoading} onClick={() => { macroRefreshRequestedRef.current = true; setMacroRefreshKey((current) => current + 1); }}>↻ 更新</button></div>
+              <div className="macro-market-actions"><div className="segmented macro-range-switch" role="group" aria-label="宏觀歷史期間">{([['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']] as const).map(([mode, label]) => <button type="button" key={mode} className={macroRangeMode === mode ? 'selected' : ''} aria-pressed={macroRangeMode === mode} onClick={() => setMacroRangeMode(mode)}>{label}</button>)}</div><button type="button" className="macro-refresh-button" disabled={macroLoading} onClick={() => { macroRefreshRequestedRef.current = true; setMacroRefreshKey((current) => current + 1); }}><Icon name="refresh" inline />更新</button></div>
             </div>
             <p className="macro-panel-meta">美東 {macroUpdatedLabel} · 每 60 秒更新</p>
             {macroError && <p className="macro-market-error" role="status">{macroError}</p>}
@@ -4065,50 +3949,13 @@ export default function Home() {
           <ExposurePanel inputs={exposureInputs} earnings={exposureEarnings} cashLike={cashLikeTickers} unrealized={openPnl} todayKey={todayKey} colors={allocationColors} loading={loading} />
         </Suspense>
 
-        {drilledTicker && <ResearchDrawer
-          symbol={drilledTicker}
-          company={researchPosition?.company ?? companyNames[drilledTicker] ?? ''}
-          summary={researchSummary}
-          tab={researchTab}
-          onTab={setResearchTab}
-          onClose={returnToPositionsOverview}
-          chips={researchChips}
-          onSymbol={(symbol) => { const keep = researchTab; openTickerDetails(symbol); setResearchTab(keep); }}
-        >
-          {researchTab === 'dcf'
-            ? <Suspense fallback={<div className="technical-state"><span className="technical-spinner" />正在開啟 DCF 估值…</div>}><DcfCalculator key={drilledTicker} initialTicker={drilledTicker} onClose={() => setResearchTab('technical')} ai={researchAi} /></Suspense>
-            : <StockTechnicalPanel
-          view={researchTab}
-          key={drilledTicker}
-          symbol={drilledTicker}
-          range={technicalRange}
-          customFrom={technicalCustomFrom}
-          customTo={technicalCustomTo}
-          data={technicalData}
-          loading={technicalLoading}
-          error={technicalError}
-          stockTrades={selectedStockTrades}
-          lotSavingId={lotSavingId}
-          valuationOpen={false}
-          ai={researchAi}
-          onRangeChange={selectTechnicalRange}
-          onCustomRangeApply={applyTechnicalCustomRange}
-          onClose={returnToPositionsOverview}
-          onOpenDcf={() => setResearchTab('dcf')}
-          onAddLot={() => setEditor({ ...blankTrade(), type: 'SDI', ticker: drilledTicker, event: 'STOCK', quoteMode: 'auto' })}
-          onSaveLot={saveStockLot}
-          onEditLot={(trade) => setEditor({ ...trade })}
-          onDeleteLot={(trade) => setDeleteCandidate(trade)}
-        />}
-        </ResearchDrawer>}
-
         <section className="panel positions-panel" id="positions">
           <div className="positions-toolbar">
             <div><p className="eyebrow">Active book</p><h2>交易與持倉</h2></div>
-            <div className="toolbar-actions"><div className="view-switch" aria-label="持倉顯示方式"><button className={positionView === 'visual' ? 'active' : ''} onClick={() => (drilledTicker || allocationGroupSelection) ? returnToPositionsOverview() : setPositionView('visual')}>圖形持倉</button><button className={positionView === 'details' ? 'active' : ''} onClick={() => setPositionView('details')}>交易明細</button>{gainsTab && <button className={positionView === 'gains' ? 'active' : ''} onClick={() => setPositionView('gains')}>益損</button>}<button className={positionView === 'cashflows' ? 'active' : ''} onClick={() => setPositionView('cashflows')}>存提款</button></div><label className="search"><span>⌕</span><SearchInput value={query} onChange={(next) => { setAllocationGroupSelection(null); setQuery(next); }} placeholder="搜尋 ticker、策略或備註" label="搜尋交易" /></label><div className="toolbar-io"><button type="button" ref={importTriggerRef} className="toolbar-io-button" aria-haspopup="dialog" onClick={() => { void loadTradeImportDialog(); setImportOpen(true); }}>匯入</button><button type="button" className="toolbar-io-button" onClick={exportTradesCsv}>匯出 CSV</button><button type="button" className="toolbar-io-button" aria-haspopup="dialog" title="一次輸入無法自動報價的價格" onClick={() => setManualQuotesOpen(true)}>✎ 手動報價</button></div><button className="primary-button" onClick={() => setEditor(blankTrade())}>＋新增</button></div>
+            <div className="toolbar-actions"><div className="view-switch" aria-label="持倉顯示方式"><button className={positionView === 'visual' ? 'active' : ''} onClick={() => (drilledTicker || allocationGroupSelection) ? returnToPositionsOverview() : setPositionView('visual')}>圖形持倉</button><button className={positionView === 'details' ? 'active' : ''} onClick={() => setPositionView('details')}>交易明細</button>{gainsTab && <button className={positionView === 'gains' ? 'active' : ''} onClick={() => setPositionView('gains')}>益損</button>}<button className={positionView === 'cashflows' ? 'active' : ''} onClick={() => setPositionView('cashflows')}>存提款</button></div><label className="search"><span><Icon name="search" /></span><SearchInput value={query} onChange={(next) => { setAllocationGroupSelection(null); setQuery(next); }} placeholder="搜尋 ticker、策略或備註" label="搜尋交易" /></label><div className="toolbar-io"><button type="button" ref={importTriggerRef} className="toolbar-io-button" aria-haspopup="dialog" onClick={() => { void loadTradeImportDialog(); setImportOpen(true); }}>匯入</button><button type="button" className="toolbar-io-button" onClick={exportTradesCsv}>匯出 CSV</button><button type="button" className="toolbar-io-button" aria-haspopup="dialog" title="一次輸入無法自動報價的價格" onClick={() => setManualQuotesOpen(true)}><Icon name="edit" />手動報價</button></div><button className="primary-button" onClick={() => setEditor(blankTrade())}>＋新增</button></div>
           </div>
-          {drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>正在查看 <strong>{drilledTicker}</strong> 的 {filteredTrades.length} 筆交易紀錄</span></div>}
-          {allocationGroupSelection && !drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}>← 返回持倉總覽</button><span>持倉配置已選擇 <strong>{allocationGroupSelection.label}</strong>：{allocationGroupSelection.members.join('、')}</span></div>}
+          {drilledTicker && !desktop && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}><Icon name="back" inline />返回持倉總覽</button><span>正在查看 <strong>{drilledTicker}</strong> 的 {filteredTrades.length} 筆交易紀錄</span></div>}
+          {allocationGroupSelection && !drilledTicker && <div className="drilldown-bar"><button type="button" onClick={returnToPositionsOverview}><Icon name="back" inline />返回持倉總覽</button><span>持倉配置已選擇 <strong>{allocationGroupSelection.label}</strong>：{allocationGroupSelection.members.join('、')}</span></div>}
           {reconcileSummary.total > 0 && <div className="recon-banner" role="status">
             <span><b>有選擇權紀錄需要整理</b>{[reconcileSummary.closings ? `${reconcileSummary.closings} 筆平倉成交還沒和開倉配對` : '', reconcileSummary.expired ? `${reconcileSummary.expired} 筆選擇權已過到期日仍顯示未平倉` : ''].filter(Boolean).join('、')}。</span>
             <button type="button" onPointerEnter={() => void loadReconcileDialog()} onClick={() => setReconcileOpen(true)}>檢視並整理</button>
@@ -4120,7 +3967,7 @@ export default function Home() {
             <div className="visual-head"><span>#</span><span>標的／公司</span><span>持倉市值</span><span>成本均價／現價</span><span>標的價格波動／今日漲跌</span><span>損益／報酬率</span><span>組合占比</span></div>
             {!loading && !visualPositions.length && <div className="visual-empty">沒有符合目前篩選條件的持倉。</div>}
             {loading && <div className="visual-empty">正在整理圖形化持倉…</div>}
-            {!loading && visualPositions.map((position, index) => {
+            {!loading && <RowsInTwoSteps desk={desktop} rows={visualPositions.map((position, index) => {
               const cashPosition = position.items.every((item) => isCashTrade(item.trade));
               const openPositionItems = position.items.filter((item) => item.trade.status === 'open');
               const autoPosition = !cashPosition && openPositionItems.some((item) => item.trade.type === 'SDI' && item.trade.quoteMode === 'auto');
@@ -4149,31 +3996,63 @@ export default function Home() {
                 market={cashPosition ? '現' : hankoKind === 'option' ? (optionRight === 'put' ? 'P' : 'C') : isJapaneseTicker(position.ticker) ? 'JP' : 'US'}
                 label={cashPosition ? '現金' : hankoKind === 'option' ? `${(optionRight ?? '').toUpperCase()} ${firstOpen?.strike ?? ''}`.trim() : isJapaneseTicker(position.ticker) ? '日股' : '股票'}
               />;
-              return <article className="visual-position-row" key={position.ticker} onContextMenu={desktop && !cashPosition ? (event) => { event.preventDefault(); setDeskMenu({ x: event.clientX, y: event.clientY, items: stockMenu(position.ticker) }); } : undefined}>
+              const shownFields = !cashPosition && visualFieldSet.length > 0;
+              return <article className={`visual-position-row${shownFields ? ' has-fields' : ''}`} key={position.ticker} onContextMenu={desktop && !cashPosition ? (event) => { event.preventDefault(); setDeskMenu({ x: event.clientX, y: event.clientY, items: stockMenu(position.ticker) }); } : undefined}>
                 <span className="position-rank">{String(index + 1).padStart(2, '0')}</span>
-                {cashPosition ? <div className="visual-asset">{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {nativeMoney(position.ticker, position.cashQuantity)}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></div> : <button type="button" className="visual-asset visual-asset-button" onClick={() => openTickerDetails(position.ticker)}>{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · 持倉數量 {quantityParts.join(' · ') || '0'} · {position.strategy}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></button>}
+                {cashPosition ? <div className="visual-asset">{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · <i className="visual-quantity-name">持倉數量 </i>{nativeMoney(position.ticker, position.cashQuantity)}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></div> : <button type="button" className="visual-asset visual-asset-button" onClick={() => openTickerDetails(position.ticker)}>{hanko}<span className="visual-asset-copy"><strong>{position.ticker}</strong><span>{position.company}</span><small>{position.items.length} 筆 · <i className="visual-quantity-name">持倉數量 </i>{quantityParts.join(' · ') || '0'} · {position.strategy}</small><em className={`position-data-status ${positionStatusClass}`}><i />{positionStatus}</em></span></button>}
                 <div className="visual-value"><span>持倉市值</span><strong>{money.format(position.marketValue)}</strong></div>
-                {cashPosition ? <div className="visual-price-flow cash-price-flow"><div><span>原幣現金</span><strong>{nativeMoney(position.ticker, position.cashQuantity)}</strong></div><div><span>組合換算</span><strong>{money.format(position.marketValue)}</strong></div></div> : <div className="visual-price-flow"><div><span>{position.items.every((item) => item.trade.type === 'SDI' || item.trade.event === 'STOCK') ? '股票均價' : '成交均價'}</span><strong>{nativeMoney(position.ticker, position.entryPrice)}</strong></div><div><span>{currentPriceLabel}</span><strong>{nativeMoney(position.ticker, regularDisplayPrice)}</strong>{extendedDisplayPrice !== null && <small className={`after-hours-price ${extendedDisplayPrice >= regularDisplayPrice ? 'is-up' : 'is-down'}`}><em>{extendedSession === 'pre' ? '盤前' : '盤後'}</em>{nativeMoney(position.ticker, extendedDisplayPrice)}</small>}</div></div>}
+                {cashPosition ? <div className="visual-price-flow cash-price-flow"><div className="visual-price-cost"><span>原幣現金</span><strong>{nativeMoney(position.ticker, position.cashQuantity)}</strong></div><div className="visual-price-now"><span>組合換算</span><strong>{money.format(position.marketValue)}</strong></div></div> : <div className="visual-price-flow"><div className="visual-price-cost"><span>{position.items.every((item) => item.trade.type === 'SDI' || item.trade.event === 'STOCK') ? '股票均價' : '成交均價'}</span><strong>{nativeMoney(position.ticker, position.entryPrice)}</strong></div><div className="visual-price-now"><span>{currentPriceLabel}</span><strong>{nativeMoney(position.ticker, regularDisplayPrice)}</strong>{extendedDisplayPrice !== null && <small className={`after-hours-price ${extendedDisplayPrice >= regularDisplayPrice ? 'is-up' : 'is-down'}`}><em>{extendedSession === 'pre' ? '盤前' : '盤後'}</em>{nativeMoney(position.ticker, extendedDisplayPrice)}</small>}</div></div>}
                 {cashPosition ? <div className="visual-market-move neutral cash-market-move"><CashSeal size={40} /><div><span>資料來源</span><strong>不需報價</strong><small>{position.items.some((item) => item.trade.derived) ? '含稅後股息自動現金' : '手動現金餘額'}</small></div></div> : <div className={`visual-market-move ${marketChangePercent === null ? 'neutral' : marketChangePercent >= 0 ? 'positive' : 'negative'}`}><PriceSparkline ticker={position.ticker} values={snapshot?.sparkline ?? []} changePercent={marketChangePercent} /><div><span>{marketMoveLabel}</span><strong>{marketChangePercent === null ? '等待報價' : `${marketChangePercent >= 0 ? '+' : ''}${precisePercent.format(marketChangePercent)}`}</strong><small>{marketChange === null ? '—' : `${nativeMoney(position.ticker, marketDisplayPrice)} · ${marketChange >= 0 ? '+' : ''}${nativeMoney(position.ticker, marketChange)}`}</small></div></div>}
-                <div className={`visual-gain ${cashPosition ? 'neutral' : position.pnl >= 0 ? 'positive' : 'negative'}`}><strong>{cashPosition ? money.format(0) : `${position.pnl >= 0 ? '+' : ''}${money.format(position.pnl)}`}</strong><span>{cashPosition ? '現金部位' : `${position.roc >= 0 ? '▲' : '▼'} ${percent.format(Math.abs(position.roc))}`}</span></div>
+                <div className={`visual-gain ${(!cashPosition && signTone(position.pnl)) || 'neutral'}`}><strong>{cashPosition ? money.format(0) : `${position.pnl >= 0 ? '+' : ''}${money.format(position.pnl)}`}</strong><span>{cashPosition ? '現金部位' : `${position.roc >= 0 ? '▲' : '▼'} ${percent.format(Math.abs(position.roc))}`}</span></div>
                 <div className="visual-weight"><div><span>組合占比</span><strong>{percent.format(position.share)}</strong></div><b><i style={{ width: `${Math.max(2, Math.min(100, position.share * 100))}%`, background: allocationColorOf.get(position.ticker.toUpperCase()) }} /></b></div>
-                {!cashPosition && visualFieldSet.length > 0 && <VisualFieldStrip fields={visualFieldSet} values={visualFieldValues(position, openPositionItems, snapshot, regularDisplayPrice)} />}
+                {shownFields && <VisualFieldStrip fields={visualFieldSet} values={visualFieldValues(position, openPositionItems, snapshot, regularDisplayPrice)} />}
               </article>;
-            })}
+            })} />}
           </div> : (() => { const table =
             <table className={customTradeColumns ? 'trade-table-custom' : undefined}>
-              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true">{deskSort?.column === column.id ? (deskSort.up ? '▴' : '▾') : ''}</i></button> : column.label}</th>)}</tr></thead>
+              <thead><tr>{visibleTradeColumns.map((column) => <th key={column.id} data-col={desktop ? column.id : undefined} title={column.description} aria-sort={desktop && deskSort?.column === column.id ? (deskSort.up ? 'ascending' : 'descending') : undefined}>{desktop && deskSortValues[column.id] ? <button type="button" className="desk-sort" onClick={() => setDeskSort((current) => current?.column === column.id ? (current.up ? null : { column: column.id, up: true }) : { column: column.id, up: false })}>{column.label}<i aria-hidden="true" className={deskSort?.column === column.id ? (deskSort.up ? 'is-up' : 'is-down') : undefined}>{deskSort?.column === column.id && <Icon name="down" />}</i></button> : column.label}</th>)}</tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">正在載入你的交易紀錄…</td></tr>}
                 {!loading && !filteredTrades.length && <tr><td colSpan={visibleTradeColumns.length} className="empty-state">沒有符合目前篩選條件的交易。</td></tr>}
-                <ProgressiveRows items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => renderTradeCell(column.id, item))}</tr>} />
+                <ProgressiveRows desk={desktop} items={deskRows} columns={visibleTradeColumns.length} resetKey={`${filter}|${query}|${desktop ? '' : drilledTicker ?? ''}|${allocationGroupSelection?.label ?? ''}|${deskSort ? `${deskSort.column}${deskSort.up}` : ''}`} renderRow={(item) => <tr key={item.trade.id} data-trade-id={desktop ? item.trade.id : undefined}>{visibleTradeColumns.map((column) => desktop ? cloneElement<Record<string, unknown>>(renderTradeCell(column.id, item), { 'data-col': column.id, 'data-label': column.label }) : renderTradeCell(column.id, item))}</tr>} />
               </tbody>
             </table>;
             return desktop
-              ? <DeskTradeList order={deskRows.map((item) => item.trade.id)} onEdit={editFromList} onLook={setLookId} onDelete={deleteFromList} onCopy={copySymbols} onMenu={openTradeMenu} onCount={setDeskSelected}>{table}</DeskTradeList>
+              ? <DeskTradeList order={deskRows.map((item) => item.trade.id)} columns={visibleTradeColumns.map((column) => column.id).join()} onEdit={editFromList} onLook={setLookId} onDelete={deleteFromList} onCopy={copySymbols} onMenu={openTradeMenu} onCount={setDeskSelected}>{table}</DeskTradeList>
               : <div className="table-wrap">{table}</div>;
           })()}
         </section>
+
+        {/* The last block: opening a stock then moves none of the others, which would all be laid out again. */}
+        {drilledTicker && <ResearchDrawer
+          symbol={drilledTicker}
+          company={researchPosition?.company ?? companyNames[drilledTicker] ?? ''}
+          summary={researchSummary}
+          tab={researchTab}
+          onTab={setResearchTab}
+          onClose={returnToPositionsOverview}
+          chips={researchChips}
+          onSymbol={(symbol) => { const keep = researchTab; openTickerDetails(symbol); setResearchTab(keep); }}
+        >
+          {researchTab === 'dcf'
+            ? <Suspense fallback={<div className="technical-state"><span className="technical-spinner" />正在開啟 DCF 估值…</div>}><DcfCalculator key={drilledTicker} initialTicker={drilledTicker} onClose={() => setResearchTab('technical')} ai={researchAi} /></Suspense>
+            : <StockTechnicalPanel
+          view={researchTab}
+          key={drilledTicker}
+          symbol={drilledTicker}
+          quote={researchQuote}
+          stockTrades={selectedStockTrades}
+          lotSavingId={lotSavingId}
+          valuationOpen={false}
+          ai={researchAi}
+          onClose={returnToPositionsOverview}
+          onOpenDcf={() => setResearchTab('dcf')}
+          onAddLot={() => setEditor({ ...blankTrade(), type: 'SDI', ticker: drilledTicker, event: 'STOCK', quoteMode: 'auto' })}
+          onSaveLot={saveStockLot}
+          onEditLot={(trade) => setEditor({ ...trade })}
+          onDeleteLot={(trade) => setDeleteCandidate(trade)}
+        />}
+        </ResearchDrawer>}
         </div>
       </div>
 
@@ -4195,7 +4074,7 @@ export default function Home() {
 
       {settingsOpen && <div className="settings-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <aside className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={desktop ? placeSettings : undefined}>
-          <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><CrestMark theme={wafuTheme} size={30} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定">×</button></header>
+          <header onPointerDown={desktop ? dragSettings : undefined}><div><p className="eyebrow">Workspace controls</p><h2 id="settings-title"><Emblem theme={wafuTheme} size={26} />設定</h2></div><button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="關閉設定"><Icon name="close" /></button></header>
           <div className="settings-tabs" role="tablist" aria-label="設定分類">
             {settingsTabs.map(([tab, label]) => <button key={tab} type="button" role="tab" id={`settings-tab-${tab}`} aria-selected={settingsTab === tab} aria-controls="settings-tabpanel" className={settingsTab === tab ? 'on' : ''} onClick={() => setSettingsTab(tab)}>{label}</button>)}
           </div>
@@ -4203,7 +4082,7 @@ export default function Home() {
             {settingsTab === 'look' && <>
             <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><WafuThemeCard preference={wafuPreference} onChange={updateWafuPreference} intro={wafuIntro} onIntroChange={updateWafuIntro} liteAuto={introLiteAuto} onLiteAutoChange={updateIntroLiteAuto} onPreviewIntro={previewIntro} /></Suspense>
             <section className="settings-feature-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">字</span><div><p>Text size</p><h3>文字大小</h3></div><span className="settings-feature-status">{textScale === 'normal' ? '標準' : textScale === 'large' ? '大' : '特大'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="text" /></span><div><p>Text size</p><h3>文字大小</h3></div><span className="settings-feature-status">{textScale === 'normal' ? '標準' : textScale === 'large' ? '大' : '特大'}</span></div>
               <p>放大頁面內容的文字與數字，版面比例一起等比放大。</p>
               <div className="wafu-intro-row">
                 <span id="text-scale-label">大小</span>
@@ -4213,7 +4092,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${toneSetting !== 'off' ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">燈</span><div><p>Tone</p><h3>色調</h3></div><span className="settings-feature-status">{toneChoices.find(([value]) => value === toneSetting)?.[1] ?? '現行'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="lantern" /></span><div><p>Tone</p><h3>色調</h3></div><span className="settings-feature-status">{toneChoices.find(([value]) => value === toneSetting)?.[1] ?? '現行'}</span></div>
               <p>在桔梗與時雨之上換顏色與質感：燈籠是暖色夜晚，和紙是白天的紙本帳簿，NASA 是 70 年代航太設備的白色外殼（面板、接縫、小標籤，紅色只留給新增交易），清水是日光下的清水模牆（模板縫、螺栓孔、牆上的開口與一池靜水）。暖色自動會在 06:00–18:00 用和紙、其餘時間用燈籠。版面與功能不變。</p>
               <div className="wafu-intro-row">
                 <span id="tone-label">色調</span>
@@ -4223,7 +4102,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${Object.keys(chartColors).length ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">彩</span><div><p>Chart colours</p><h3>圖表顏色</h3></div><span className="settings-feature-status">{Object.keys(chartColors).length ? '自訂' : '跟隨主題'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="swatches" /></span><div><p>Chart colours</p><h3>圖表顏色</h3></div><span className="settings-feature-status">{Object.keys(chartColors).length ? '自訂' : '跟隨主題'}</span></div>
               <p>收益分析折線的顏色，從和色中選擇；也可以直接點圖表圖例旁的色點更改。單期長條仍以綠漲紅跌顯示。</p>
               <div className="wafu-chart-color-rows">
                 {(['mine', 'spy', 'boxx'] as const).map((key) => <div key={key} className="wafu-chart-color-row"><ChartColorPicker label={perfNames[key]} value={chartColors[key]} fallback={perfColors[key]} onChange={(color) => updateChartColor(key, color)} align="start" /><span>{perfNames[key]}</span><small>{wairoName(chartColors[key]) ?? '跟隨主題'}</small></div>)}
@@ -4231,7 +4110,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card home-bar-settings-card ${bottomNav !== 'off' ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">帖</span><div><p>Bottom navigation</p><h3>底部導覽</h3></div><span className="settings-feature-status">{bottomNav === 'guide' ? '引導條' : bottomNav === 'menu' ? '選單列' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="dock" /></span><div><p>Bottom navigation</p><h3>底部導覽</h3></div><span className="settings-feature-status">{bottomNav === 'guide' ? '引導條' : bottomNav === 'menu' ? '選單列' : '已關閉'}</span></div>
               <p>引導條：畫面下方一條細線，左右滑切換區塊、點一下回頂部、往上滑或長按開啟快捷面板（新增交易、匯入、AI、個股研究、通知、設定、音樂）；鍵盤可用 ← → 與 Enter。選單列：手機上把總覽、持倉、收益、AI、設定、更多放在底部，直接點選。</p>
               <div className="wafu-intro-row bottom-nav-row">
                 <span id="bottom-nav-label">樣式</span>
@@ -4252,7 +4131,7 @@ export default function Home() {
             {settingsTab === 'ai' && <>
             <Suspense fallback={<div className="settings-card-loading" aria-busy="true" />}><AiSettingsCard enabled={aiEnabled} onEnabledChange={updateAiEnabled} status={aiStatus} keys={aiKeys} onKeysChange={updateAiKeys} defaultProvider={defaultAiProvider} onDefaultProviderChange={updateDefaultAiProvider} openAiModel={openAiModel} onOpenAiModelChange={updateOpenAiModel} lookupModel={lookupModel} onLookupModelChange={updateLookupModel} claudeModel={claudeModel} onClaudeModelChange={updateClaudeModel} usageTier={openAiTier} onUsageTierChange={updateOpenAiTier} questions={analysisQuestions} onQuestionsChange={updateAnalysisQuestions} /></Suspense>
             <section className={`settings-feature-card assistant-settings-card ${assistantPrefs.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">談</span><div><p>AI assistant</p><h3>AI 助理</h3></div><span className="settings-feature-status">{assistantPrefs.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chat" /></span><div><p>AI assistant</p><h3>AI 助理</h3></div><span className="settings-feature-status">{assistantPrefs.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>側欄的「AI」可以問關於自己持倉的問題：到期、風險、損益。送出時附上持倉摘要（代號、數量、價格與總額，不含備註），使用「AI 設定」中的金鑰與模型；只提供分析，不會更動交易。</p>
               <div className="wafu-intro-row assistant-voice-row">
                 <span id="assistant-voice-label">口吻</span>
@@ -4269,7 +4148,7 @@ export default function Home() {
             </>}
             {settingsTab === 'modules' && <>
             <section className={`settings-feature-card notify-settings-card ${notifyEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">報</span><div><p>Notifications</p><h3>通知中心</h3></div><span className="settings-feature-status">{notifyEnabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="bell" /></span><div><p>Notifications</p><h3>通知中心</h3></div><span className="settings-feature-status">{notifyEnabled ? '已開啟' : '已關閉'}</span></div>
               <p>頂欄的通知集中顯示財報公布、財報日、美日休市、7 天內到期的選擇權與股息入帳，可逐則關閉或全部標為已讀。</p>
               <div className="settings-feature-actions">
                 <span>關閉後改回頁首的提示列，不另外計算通知。</span>
@@ -4285,7 +4164,7 @@ export default function Home() {
               </div>}
             </section>
             {digestState && <section className={`settings-feature-card ${digestState.settings.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">彙</span><div><p>Daily digest</p><h3>每日彙總</h3></div><span className="settings-feature-status">{digestState.settings.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="news" /></span><div><p>Daily digest</p><h3>每日彙總</h3></div><span className="settings-feature-status">{digestState.settings.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>每天美股收盤後（台灣清晨）整理一份：追蹤市值的變化、變動最大的持股、7 天內到期的選擇權、30 天內財報、市場定調與集中度，並核對昨天 OpenAI 免費額度有沒有正常（清單上的模型被收費會在鈴鐺提醒）。只描述，不給買賣建議。</p>
               <div className="settings-feature-actions">
                 <span>桌面版和沒跑到的日子，會在打開網站時補上。</span>
@@ -4301,7 +4180,7 @@ export default function Home() {
               </div>}
             </section>}
             <section className={`settings-feature-card ${gainsTab ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">益</span><div><p>Gains &amp; losses</p><h3>益損分頁</h3></div><span className="settings-feature-status">{gainsTab ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="gains" /></span><div><p>Gains &amp; losses</p><h3>益損分頁</h3></div><span className="settings-feature-status">{gainsTab ? '已開啟' : '已關閉'}</span></div>
               <p>在「交易與持倉」加上益損分頁：今年、去年的已實現損益與未實現損益，分短期與長期，可展開到每檔與每筆交易，並可列印或下載 CSV。</p>
               <div className="settings-feature-actions">
                 <span>關閉後只隱藏分頁，不影響其他計算。</span>
@@ -4309,7 +4188,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card ${brokerHubEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true">◎</span><div><p>Optional module</p><h3>跨券商資產追蹤與再平衡</h3></div><span className="settings-feature-status">{brokerHubLoading ? '讀取中' : brokerHubEnabled ? '已開啟' : '預設關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="broker" /></span><div><p>Optional module</p><h3>跨券商資產追蹤與再平衡</h3></div><span className="settings-feature-status">{brokerHubLoading ? '讀取中' : brokerHubEnabled ? '已開啟' : '預設關閉'}</span></div>
               <p>把不同券商的手動部位聚合成單一全景，提供 USD／JPY 平抑檢視、偏離診斷、只買不賣試算與跨券商待辦清單。</p>
               <div className="settings-feature-actions">
                 <span>關閉時不載入資料、不啟動額外計算；再次開啟時會保留原資料。</span>
@@ -4318,7 +4197,7 @@ export default function Home() {
               {brokerHubEnabled && <button type="button" className="settings-open-workspace" onClick={openBrokerHub}>前往跨券商工作區</button>}
             </section>
             <section className={`settings-feature-card dividend-settings-card ${dividendSettings.enabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon dividend" aria-hidden="true">$</span><div><p>Cash automation</p><h3>外國投資人股息稅與現金入帳</h3></div><span className="settings-feature-status">{dividendLoading ? '計算中' : dividendSettings.enabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="coins" /></span><div><p>Cash automation</p><h3>外國投資人股息稅與現金入帳</h3></div><span className="settings-feature-status">{dividendLoading ? '計算中' : dividendSettings.enabled ? '已開啟' : '已關閉'}</span></div>
               <p>依美股與日股持倉在除息事件日的股數，分別計算稅後股息並自動加入 USD／JPY 現金。稅率可依券商、稅務身分或租稅協定自行調整。</p>
               <div className="dividend-tax-grid">
                 <label><span>美股外國人股息預扣稅率</span><div><input type="number" min="0" max="100" step="0.001" value={dividendSettings.usTaxRate} onChange={(event) => setDividendSettings((current) => ({ ...current, usTaxRate: Math.min(100, Math.max(0, Number(event.target.value))) }))} /><i>%</i></div><small>暫定 30%，可依適用協定修改</small></label>
@@ -4347,7 +4226,7 @@ export default function Home() {
               <div className="settings-feature-actions dividend-settings-actions"><span>{dividendUpdatedAt ? `最近計算 ${new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(dividendUpdatedAt))}` : '開啟後會依現有股票持倉自動試算；僅供追蹤，不是稅務建議。'}</span><div>{dividendAdjustmentCount > 0 && <button type="button" className="dividend-save-button restore" disabled={dividendSaving} onClick={resetDividendAdjustments}>還原 {dividendAdjustmentCount} 筆調整</button>}<button type="button" className="dividend-save-button" disabled={dividendSaving} onClick={() => persistDividendSettings(dividendSettings)}>{dividendSaving ? '保存中…' : '保存稅率'}</button><button type="button" className={`settings-toggle ${dividendSettings.enabled ? 'is-on' : ''}`} role="switch" aria-checked={dividendSettings.enabled} disabled={dividendSaving} onClick={() => persistDividendSettings({ ...dividendSettings, enabled: !dividendSettings.enabled })}><i /><b>{dividendSettings.enabled ? '開啟' : '關閉'}</b></button></div></div>
             </section>
             <section className={`settings-feature-card holiday-notice-settings-card ${holidayNoticeEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon holiday" aria-hidden="true">休</span><div><p>Market calendar</p><h3>美日休市預告</h3></div><span className="settings-feature-status">{holidayNoticeEnabled ? '已開啟' : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="calendar" /></span><div><p>Market calendar</p><h3>美日休市預告</h3></div><span className="settings-feature-status">{holidayNoticeEnabled ? '已開啟' : '已關閉'}</span></div>
               <p>未來 7 天內有美股或日股休市、或美股提前收盤（13:00 ET）時，在頁首下方顯示一行提示。</p>
               <div className="settings-feature-actions">
                 <span>按提示右側的 × 只會隱藏目前這幾天；設定保存在這個瀏覽器。</span>
@@ -4355,7 +4234,7 @@ export default function Home() {
               </div>
             </section>
             <section className={`settings-feature-card earnings-settings-card ${earningsEnabled ? 'is-enabled' : ''}`}>
-              <div className="settings-feature-heading"><span className="settings-feature-icon earnings" aria-hidden="true">決</span><div><p>Earnings calendar</p><h3>持倉財報日曆與提醒</h3></div><span className="settings-feature-status">{earningsEnabled ? (earningsSymbolKey && yahooEarnings?.key !== earningsSymbolKey ? '讀取中' : '已開啟') : '已關閉'}</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="report" /></span><div><p>Earnings calendar</p><h3>持倉財報日曆與提醒</h3></div><span className="settings-feature-status">{earningsEnabled ? (earningsSymbolKey && yahooEarnings?.key !== earningsSymbolKey ? '讀取中' : '已開啟') : '已關閉'}</span></div>
               <p>列出未平倉股票與選擇權標的的下一次財報日；財報前 7 天起在頁首下方提醒。日期來自 Yahoo Finance，查不到時可自行填入。</p>
               {earningsEnabled && <div className="earnings-table" role="table" aria-label="持倉財報日">
                 {!earningsRows.length && <p className="earnings-empty">目前沒有未平倉的股票或選擇權。</p>}
@@ -4368,7 +4247,7 @@ export default function Home() {
                     <small role="cell">{source}</small>
                     <span role="cell" className="earnings-manual">
                       <input type="date" min={today} value={manualEarnings[symbol] ?? ''} aria-label={`手動財報日 ${symbol}`} onChange={(event) => setManualEarningsDate(symbol, event.target.value || null)} />
-                      {manualEarnings[symbol] && <button type="button" onClick={() => setManualEarningsDate(symbol, null)} aria-label={`清除手動財報日 ${symbol}`}>×</button>}
+                      {manualEarnings[symbol] && <button type="button" onClick={() => setManualEarningsDate(symbol, null)} aria-label={`清除手動財報日 ${symbol}`}><Icon name="close" /></button>}
                     </span>
                     {aiEnabled && (filingsFor(symbol) || (aiStatus?.state === 'ok' && (aiProviderReady('anthropic') || aiProviderReady('openai')))) && <span role="cell" className="earnings-ai-actions">
                       {filingsFor(symbol) && <button type="button" className="is-filing" onClick={() => setFilingDialogSymbol(symbol)} aria-label={`財報解讀 ${symbol}`}>財報解讀</button>}
@@ -4407,7 +4286,7 @@ export default function Home() {
             </>}
             {settingsTab === 'data' && <>
             <section className="settings-feature-card data-settings-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">帳</span><div><p>Trades data</p><h3>匯入與匯出</h3></div><span className="settings-feature-status">{trades.length} 筆</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="transfer" /></span><div><p>Trades data</p><h3>匯入與匯出</h3></div><span className="settings-feature-status">{trades.length} 筆</span></div>
               <p>讀取 CSV（券商成交紀錄或自製表格），或用 AI 辨識券商 App 的截圖與一句話紀錄後匯入；也可把全部交易匯出成 CSV 備份。交易資料存在本站的資料庫。</p>
               <dl className="settings-data-stamp">
                 <div>
@@ -4420,7 +4299,7 @@ export default function Home() {
                 </div>
               </dl>
               <div className="settings-data-actions">
-                <button type="button" className="primary-button" onClick={() => { setSettingsOpen(false); void loadTradeImportDialog(); setImportOpen(true); }}>⇪ 匯入 CSV／Excel／PDF／截圖</button>
+                <button type="button" className="primary-button" onClick={() => { setSettingsOpen(false); void loadTradeImportDialog(); setImportOpen(true); }}><Icon name="transfer" inline />匯入 CSV／Excel／PDF／截圖</button>
                 <button type="button" className="secondary-button" onClick={exportTradesCsv}>匯出 CSV</button>
                 <button type="button" className="secondary-button" onClick={() => { setSettingsOpen(false); void loadReconcileDialog(); setReconcileOpen(true); }}>整理選擇權紀錄{reconcileSummary.total ? `（${reconcileSummary.total}）` : ''}</button>
               </div>
@@ -4430,7 +4309,7 @@ export default function Home() {
               </div>
             </section>
             <section className="settings-feature-card is-enabled exposure-settings-card">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">險</span><div><p>Exposure</p><h3>持倉風險・類現金</h3></div><span className="settings-feature-status">{cashLikeTickers.length} 檔</span></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="risk" /></span><div><p>Exposure</p><h3>持倉風險・類現金</h3></div><span className="settings-feature-status">{cashLikeTickers.length} 檔</span></div>
               <p>這些代號在持倉風險面板裡算作類現金：不進產業或主題分組，也不套用壓力情境。用逗號或空白分隔。</p>
               <p>主題、自訂事件和類現金清單存在網站資料庫，所有裝置共用，每日彙總也會用到。</p>
               <form className="exposure-settings-form" onSubmit={(event) => { event.preventDefault(); saveCashLike(cashLikeDraft ?? cashLikeTickers.join(', ')); }}>
@@ -4444,7 +4323,7 @@ export default function Home() {
             </section>
             <Suspense fallback={null}><BackupCard /></Suspense>
             <section className="settings-feature-card is-enabled">
-              <div className="settings-feature-heading"><span className="settings-feature-icon wafu" aria-hidden="true">註</span><div><p>How it&apos;s worked out</p><h3>計算與標示說明</h3></div></div>
+              <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="book" /></span><div><p>How it&apos;s worked out</p><h3>計算與標示說明</h3></div></div>
               <dl className="settings-help">
                 <div><dt>收益走勢・時間加權報酬</dt><dd>每日損益 ÷ 當日占用資本（個股市值＋max（BOXX, 賣權擔保金））；股票用 Yahoo 收盤並還原分割、含股息，選擇權以內含價值＋時間價值逐日估值。</dd></div>
                 <div><dt>六項指標</dt><dd>交易統計：已平倉的個股 FIFO 批次（不含 BOXX）與選擇權交易；大賺＝個股報酬 ≥ 20%、選擇權獲利 ≥ $100。淨值與回撤：每個交易日以收盤估值，股價還原分割與分拆、含股息，選擇權以內含價值＋時間價值（隨 √剩餘天數 遞減）估值；時間加權報酬的資本＝個股市值＋max（BOXX, 賣權擔保金）。回撤百分比從資本第一次達到最高的 10% 起算，避免初期小部位放大百分比。</dd></div>
@@ -4463,7 +4342,7 @@ export default function Home() {
       {manualQuotesOpen && <Suspense fallback={null}><ManualQuotes rows={manualQuoteRows} onSave={saveManualQuotes} onClose={() => setManualQuotesOpen(false)} /></Suspense>}
       {editor && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}>
         <section className="trade-modal" role="dialog" aria-modal="true" aria-labelledby="trade-editor-title">
-          <header><div><p className="eyebrow">Trade workspace</p><div className="editor-title-row"><h2 id="trade-editor-title">{editor.id ? '編輯交易' : '新增交易'}</h2><span>{editor.id ? `#${editor.id}` : 'New position'}</span></div></div><button className="close-button" onClick={() => setEditor(null)} aria-label="關閉">×</button></header>
+          <header><div><p className="eyebrow">Trade workspace</p><div className="editor-title-row"><h2 id="trade-editor-title">{editor.id ? '編輯交易' : '新增交易'}</h2>{(editor.id > 0 || !desktop) && <span>{editor.id ? `#${editor.id}` : 'New position'}</span>}</div></div><button className="close-button" onClick={() => setEditor(null)} aria-label="關閉"><Icon name="close" /></button></header>
           <form onSubmit={saveEditor}>
             <div className="editor-layout">
               <div className="editor-fields">
@@ -4471,21 +4350,22 @@ export default function Home() {
                   <div className="editor-section-heading"><span>01</span><div><h3>交易設定</h3><p>先選擇交易方向，再搜尋標的與策略。</p></div></div>
                   <fieldset className="choice-field editor-market-switch"><legend>{editor.type === 'CASH' ? '現金幣別' : '股票市場'}</legend><div className="market-choice">
                     <button type="button" className={editorMarket === 'US' ? 'active' : ''} onClick={() => { setEditor({ ...editor, market: 'US', ticker: editor.type === 'CASH' ? 'USD' : isJapaneseTicker(editor.ticker) ? '' : editor.ticker, event: editor.type === 'CASH' ? 'CASH' : editor.event }); setSymbolSuggestions([]); setEditorQuote(null); }}>美元 USD</button>
-                    <button type="button" className={editorMarket === 'JP' ? 'active' : ''} onClick={() => { setEditor(editor.type === 'CASH' ? { ...editor, market: 'JP', ticker: 'JPY', event: 'CASH', quoteMode: 'manual' } : { ...editor, market: 'JP', ticker: isJapaneseTicker(editor.ticker) ? editor.ticker : '', type: 'SDI', event: 'STOCK', quoteMode: 'auto' }); setSymbolSuggestions([]); setEditorQuote(null); }}>日圓 JPY</button>
+                    <button type="button" className={editorMarket === 'JP' ? 'active' : ''} onClick={() => { setEditor(editor.type === 'CASH' ? { ...editor, market: 'JP', ticker: 'JPY', event: 'CASH', quoteMode: 'manual' } : { ...editor, market: 'JP', ticker: isJapaneseTicker(editor.ticker) ? editor.ticker : '', type: 'SDI', event: 'STOCK', quoteMode: 'auto', combo: undefined }); setSymbolSuggestions([]); setEditorQuote(null); }}>日圓 JPY</button>
                   </div><small>{editor.type === 'CASH' ? '現金以原幣餘額保存；組合總值會用最新 USD／JPY 匯率換算。' : editorMarket === 'JP' ? '支援東京證券交易所 4 位股票代碼，價格以日圓顯示。' : '支援美股、ETF 與選擇權交易。'}</small></fieldset>
                   <fieldset className="choice-field"><legend>交易類型</legend><div className="trade-type-picker">
                     {([
-                      ['Sell', '賣方', '收取權利金'],
-                      ['Buy', '買方', '支付權利金'],
-                      ['Ass', '指派', '承接標的'],
-                      ['SDI', '股票', '現股持倉'],
-                      ['CASH', '現金', 'USD／JPY 餘額'],
-                    ] as const).map(([type, label, description]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i>{type === 'Sell' ? '↓' : type === 'Buy' ? '↑' : type === 'Ass' ? '↳' : type === 'CASH' ? '$' : '◇'}</i><span><strong>{label}</strong><small>{description}</small></span></button>)}
+                      ['Sell', '賣方', '收取權利金', 'sell'],
+                      ['Buy', '買方', '支付權利金', 'buy'],
+                      ['Ass', '指派', '承接標的', 'assign'],
+                      ['SDI', '股票', '現股持倉', 'market'],
+                      ['CASH', '現金', 'USD／JPY 餘額', 'cash'],
+                    ] as const).map(([type, label, description, icon]) => <button key={type} type="button" disabled={editorMarket === 'JP' && type !== 'SDI' && type !== 'CASH'} className={editor.type === type ? 'active' : ''} onClick={() => setEditor({ ...editor, type, combo: type === 'Sell' || type === 'Buy' ? editor.combo : undefined, ticker: type === 'CASH' ? (editorMarket === 'JP' ? 'JPY' : 'USD') : editor.ticker === 'USD' || editor.ticker === 'JPY' ? '' : editor.ticker, event: type === 'CASH' ? 'CASH' : type === 'SDI' ? 'STOCK' : editor.event === 'CASH' ? 'PUT' : editor.event, entryPrice: type === 'CASH' ? 1 : editor.entryPrice, currentPrice: type === 'CASH' ? 1 : editor.currentPrice, fees: type === 'CASH' ? 0 : editor.fees, quoteMode: type === 'SDI' ? 'auto' : 'manual' })}><i aria-hidden="true"><Icon name={icon} /></i><span><strong>{label}</strong><small>{description}</small></span></button>)}
                   </div></fieldset>
                   {editorMarket === 'US' && <div className="strategy-shortcuts" role="group" aria-label="選擇權快速策略"><span>快速策略</span>{([['Sell', 'PUT', '賣 PUT'], ['Sell', 'CALL', '賣 CALL'], ['Buy', 'PUT', '買 PUT'], ['Buy', 'CALL', '買 CALL']] as const).map(([type, event, text]) => {
-                    const selected = editor.type === type && editor.event === event;
-                    return <button type="button" key={text} className={`${type === 'Sell' ? 'is-sell' : 'is-buy'} ${selected ? 'active' : ''}`} aria-pressed={selected} onClick={() => setEditor((current) => current ? { ...current, type, event, ticker: current.ticker === 'USD' || current.ticker === 'JPY' ? '' : current.ticker, quoteMode: 'manual' } : current)}>{text}</button>;
+                    const selected = !editorCombo && editor.type === type && editor.event === event;
+                    return <button type="button" key={text} className={`${type === 'Sell' ? 'is-sell' : 'is-buy'} ${selected ? 'active' : ''}`} aria-pressed={selected} onClick={() => pickSingle(type, event)}>{text}</button>;
                   })}</div>}
+                  {editorMarket === 'US' && !editor.id && <ComboChips value={editorCombo?.id ?? null} onPick={pickCombo} />}
                   <div className="form-grid">
                     <label className="ticker-search-field">{editor.type === 'CASH' ? '幣別' : 'Ticker'}
                       <span className="ticker-input-shell">
@@ -4526,9 +4406,21 @@ export default function Home() {
                         ><span><strong>{suggestion.symbol}</strong>{suggestion.name}</span><small>{suggestion.exchange || suggestion.type}</small></button>)}
                       </span>}
                     </label>
+                    {editorCombo && editorComboView ? <div className="combo-what"><span>策略／事件</span><strong>{editorComboView.title}</strong><small>{comboStrategy(editorCombo.id).hint}</small></div> : <>
                     <label>策略／事件<input required readOnly={editor.type === 'CASH'} value={editor.type === 'CASH' ? 'CASH' : editor.event} onChange={(event) => setEditor({ ...editor, event: event.target.value.toUpperCase() })} placeholder="PUT / CALL / STOCK" /></label>
                     <label>履約價／組合<input readOnly={editor.type === 'CASH'} value={editor.type === 'CASH' ? '不適用' : editor.strike ?? ''} onChange={(event) => setEditor({ ...editor, strike: event.target.value })} placeholder="70 或 185/180" /></label>
+                    </>}
                   </div>
+                  {editorCombo && editorComboView && <>
+                    <ComboLegs draft={editorCombo} side={editorComboView.side} closed={editor.status === 'closed'} quantity={Math.abs(editor.quantity) || 0} money={money.format} onChange={(combo) => setEditor((current) => current ? { ...current, combo } : current)} />
+                    <div className="strike-chip-row">
+                      <span className="strike-chip-label" aria-live="polite">{editorUnderlyingQuote ? <>履約價快選<b>{`${editorUnderlyingSymbol} ${quoteSessionLabel(editorUnderlyingQuote.session)} ${money.format(editorUnderlyingQuote.price)}`}</b><i>{comboTarget(editorCombo, editorComboView.side)}</i></> : editorUnderlyingSymbol ? underlyingFailures.has(editorUnderlyingSymbol) ? `暫時無法取得 ${editorUnderlyingSymbol} 報價，請直接輸入履約價` : `正在讀取 ${editorUnderlyingSymbol} 報價…` : '輸入 Ticker 後會顯示現價附近的履約價'}</span>
+                      {editorUnderlyingQuote && <div className="strike-chips" role="group" aria-label="現價附近的履約價">{strikeChoices(editorUnderlyingQuote.price).map(({ strike, offset }) => {
+                        const selected = editorComboView.legs.some((leg) => leg.strike === strike);
+                        return <button type="button" key={strike} className={selected ? 'active' : ''} aria-pressed={selected} title={offset === 0 ? '價平' : `現價 ${signedPercent(offset)}`} onClick={() => setEditor((current) => current?.combo ? { ...current, combo: pickComboStrike(current.combo, strike) } : current)}>{quantityNumber.format(strike)}<small>{offset === 0 ? 'ATM' : signedPercent(offset)}</small></button>;
+                      })}</div>}
+                    </div>
+                  </>}
                   {editorOption && <div className="strike-chip-row">
                     <span className="strike-chip-label" aria-live="polite">{editorUnderlyingQuote ? <>履約價快選<b>{`${editorUnderlyingSymbol} ${quoteSessionLabel(editorUnderlyingQuote.session)} ${money.format(editorUnderlyingQuote.price)}`}</b></> : editorUnderlyingSymbol ? underlyingFailures.has(editorUnderlyingSymbol) ? `暫時無法取得 ${editorUnderlyingSymbol} 報價，請直接輸入履約價` : `正在讀取 ${editorUnderlyingSymbol} 報價…` : '輸入 Ticker 後會顯示現價附近的履約價'}</span>
                     {editorUnderlyingQuote && <div className="strike-chips" role="group" aria-label="現價附近的履約價">{strikeChoices(editorUnderlyingQuote.price).map(({ strike, offset }) => {
@@ -4545,19 +4437,23 @@ export default function Home() {
                     <DatePicker label="開倉日" kind="open" required value={editor.openDate} todayKey={todayKey} market={editorMarket} onChange={(value) => setEditor((current) => current ? { ...current, openDate: value } : current)} />
                     {editor.type !== 'CASH' && <DatePicker label="到期日" kind="expiry" value={editor.expiryDate ?? ''} todayKey={todayKey} market={editorMarket} referenceDate={editor.openDate} onChange={(value) => setEditor((current) => current ? { ...current, expiryDate: value || null } : current)} />}
                     {editor.type !== 'CASH' && <DatePicker label="平倉日" kind="close" value={editor.closeDate ?? ''} todayKey={todayKey} market={editorMarket} min={editor.openDate} expiryDate={editor.expiryDate} onChange={(value) => setEditor((current) => current ? { ...current, closeDate: value || null, status: value ? 'closed' : 'open' } : current)} />}
-                    <label>{editor.type === 'CASH' ? '現金餘額' : '數量'}<input min="0" step="0.01" type="number" value={editor.quantity} onChange={(event) => setEditor({ ...editor, quantity: Number(event.target.value), collateral: editor.type === 'CASH' ? Number(event.target.value) : editor.collateral })} /></label>
+                    <label>{editor.type === 'CASH' ? '現金餘額' : editorCombo ? '組數' : '數量'}<input min="0" step="0.01" type="number" value={editor.quantity} onChange={(event) => setEditor({ ...editor, quantity: Number(event.target.value), collateral: editor.type === 'CASH' ? Number(event.target.value) : editor.collateral })} /></label>
                   </div>
                 </section>
 
                 <section className="editor-section">
                   <div className="editor-section-heading"><span>03</span><div><h3>價格與風險</h3><p>輸入價格、費用與投入資本，損益會立即重算。</p></div></div>
                   {editor.type === 'CASH' ? <div className="cash-editor-info"><span>{editorCurrencySymbol}</span><div><strong>{editorPriceMoney(editor.quantity)}</strong><small>現金不需股票報價；會以 {editorDisplayTicker} 原幣保存並納入持倉配置。</small></div></div> : <>
-                  <div className="form-grid price-fields">
+                  {editorCombo && editorComboView ? <div className="form-grid combo-costs">
+                    <label>手續費（合計）<div className="money-input"><span>$</span><input min="0" step="0.01" type="number" value={editor.fees} onChange={(event) => setEditor({ ...editor, fees: Number(event.target.value) })} /></div></label>
+                    {editorComboView.collateral === 0 ? <div className="combo-what"><span>擔保／投入資本</span><small>買進的一腿已涵蓋風險，不需另外的擔保</small></div>
+                      : <label>擔保（合計）<div className="money-input"><span>$</span><input min="0" step="0.01" type="number" value={editorCombo.collateral} placeholder={editorComboView.collateral === null ? '自動計算' : `自動 ${quantityNumber.format(editorComboView.collateral)}`} onChange={(event) => setEditor({ ...editor, combo: { ...editorCombo, collateral: event.target.value } })} /></div></label>}
+                  </div> : <div className="form-grid price-fields">
                     <label>成本／成交價<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.entryPrice} onChange={(event) => setEditor({ ...editor, entryPrice: Number(event.target.value) })} /></div></label>
                     <label><span className="field-label-row"><span>持倉／平倉價</span>{editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && <small>自動填入</small>}</span><div className={`money-input ${editorQuoteLoading ? 'is-quote-loading' : ''}`} aria-busy={editorQuoteLoading}><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" readOnly={editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto'} value={editor.currentPrice ?? ''} onChange={(event) => setEditor({ ...editor, currentPrice: event.target.value === '' ? null : Number(event.target.value) })} />{editorQuoteLoading && <i className="quote-price-spinner" aria-label="正在取得報價" />}</div>{editor.type === 'SDI' && editor.status === 'open' && editor.quoteMode === 'auto' && <span className={`auto-quote-status ${editorQuoteError ? 'error' : ''}`} aria-live="polite">{editorQuoteLoading ? '正在取得最新可用報價…' : editorQuoteError ? <>{editorQuoteError}<button type="button" onClick={() => setEditorQuoteRetry((current) => current + 1)}>重試</button></> : editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)} 已填入` : '輸入 Ticker 後會自動填入'}</span>}</label>
                     <label>手續費<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.fees} onChange={(event) => setEditor({ ...editor, fees: Number(event.target.value) })} /></div></label>
                     <label>擔保／投入資本<div className="money-input"><span>{editorCurrencySymbol}</span><input min="0" step="0.01" type="number" value={editor.collateral} onChange={(event) => setEditor({ ...editor, collateral: Number(event.target.value) })} /></div></label>
-                  </div>
+                  </div>}
                   {editorOption?.autoCollateral != null && <div className="collateral-helper">
                     <span>{`賣出 PUT 擔保：履約價 ${quantityNumber.format(editorOption.strike ?? 0)} × 100 × ${quantityNumber.format(Math.abs(editor.quantity))} 口 = `}<b>{money.format(editorOption.autoCollateral)}</b></span>
                     {editor.collateral === editorOption.autoCollateral
@@ -4575,16 +4471,17 @@ export default function Home() {
               <aside className="editor-summary">
                 <div className="summary-sticky">
                    <p className="eyebrow">Live preview</p><h3>{editor.type === 'CASH' ? '現金預覽' : '交易預覽'}</h3>
-                  <div className="summary-symbol"><span>{editorDisplayTicker?.slice(0, 1) || '—'}</span><div><strong>{editorDisplayTicker || '尚未選擇標的'}</strong><small>{editorMarket === 'JP' ? '日本 · ' : '美國 · '}{editor.event || '選擇策略'}</small></div></div>
-                   <div className="summary-price-pair">{editor.type === 'CASH' ? <><div><span>原幣餘額</span><strong>{editorPriceMoney(editor.quantity)}</strong></div><div><span>組合換算 USD</span><strong>{money.format(editorPreviewMetrics?.marketValue ?? 0)}</strong></div></> : <><div><span>買入／成交價</span><strong>{editorPriceMoney(editor.entryPrice)}</strong></div><div><span>目前價格</span><strong>{editor.currentPrice === null ? '尚未設定' : editorPriceMoney(editor.currentPrice)}</strong></div></>}</div>
-                   <div className="summary-result"><span>{editor.type === 'CASH' ? '納入組合價值（USD）' : '即時計算損益（USD）'}</span><strong className={editor.type === 'CASH' ? '' : (editorPreviewMetrics?.pnl ?? 0) >= 0 ? 'positive' : 'negative'}>{money.format(editor.type === 'CASH' ? editorPreviewMetrics?.marketValue ?? 0 : editorPreviewMetrics?.pnl ?? 0)}</strong></div>
-                   <dl>{editor.type === 'CASH' ? <><div><dt>幣別</dt><dd>{editorDisplayTicker}</dd></div><div><dt>狀態</dt><dd>可用現金</dd></div><div><dt>報價</dt><dd>不需股票 API</dd></div></> : <><div><dt>ROC</dt><dd className={(editorPreviewMetrics?.roc ?? 0) >= 0 ? 'positive' : 'negative'}>{percent.format(editorPreviewMetrics?.roc ?? 0)}</dd></div><div><dt>持有天數</dt><dd>{editorPreviewMetrics?.days || 0} 天</dd></div><div><dt>狀態</dt><dd>{editor.status === 'open' ? '未平倉' : '已平倉'}</dd></div><div><dt>報價</dt><dd>{editorQuoteLoading ? '讀取中…' : editor.quoteMode === 'auto' && editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)}` : editor.quoteMode === 'auto' ? '自動更新' : '手動價格'}</dd></div></>}</dl>
+                  <div className="summary-symbol"><span>{editorDisplayTicker?.slice(0, 1) || '—'}</span><div><strong>{editorDisplayTicker || '尚未選擇標的'}</strong><small>{editorMarket === 'JP' ? '日本 · ' : '美國 · '}{editorComboView ? editorComboView.title : editor.event || '選擇策略'}</small></div></div>
+                   <div className="summary-price-pair">{editor.type === 'CASH' ? <><div><span>原幣餘額</span><strong>{editorPriceMoney(editor.quantity)}</strong></div><div><span>組合換算 USD</span><strong>{money.format(editorPreviewMetrics?.marketValue ?? 0)}</strong></div></> : editorComboView ? <><div><span>{(editorComboView.net ?? -editorComboView.side) >= 0 ? '每組淨收' : '每組淨付'}</span><strong>{editorComboView.net === null ? '尚未設定' : money.format(Math.abs(editorComboView.net))}</strong></div><div><span>{editor.status === 'closed' ? '平倉每組' : '目前每組'}</span><strong>{editorComboView.now === null ? '尚未設定' : money.format(Math.abs(editorComboView.now))}</strong></div></> : <><div><span>買入／成交價</span><strong>{editorPriceMoney(editor.entryPrice)}</strong></div><div><span>目前價格</span><strong>{editor.currentPrice === null ? '尚未設定' : editorPriceMoney(editor.currentPrice)}</strong></div></>}</div>
+                   <div className="summary-result"><span>{editor.type === 'CASH' ? '納入組合價值（USD）' : '即時計算損益（USD）'}</span><strong className={editor.type === 'CASH' ? '' : signTone(editorPreviewPnl)}>{money.format(editor.type === 'CASH' ? editorPreviewMetrics?.marketValue ?? 0 : editorPreviewPnl ?? 0)}</strong></div>
+                   <dl>{editor.type === 'CASH' ? <><div><dt>幣別</dt><dd>{editorDisplayTicker}</dd></div><div><dt>狀態</dt><dd>可用現金</dd></div><div><dt>報價</dt><dd>不需股票 API</dd></div></> : <><div><dt>ROC</dt><dd className={signTone(editorPreviewRoc, .0005)}>{percent.format(editorPreviewRoc ?? 0)}</dd></div><div><dt>持有天數</dt><dd>{editorPreviewMetrics?.days || 0} 天</dd></div><div><dt>狀態</dt><dd>{editor.status === 'open' ? '未平倉' : '已平倉'}</dd></div><div><dt>報價</dt><dd>{editorQuoteLoading ? '讀取中…' : editor.quoteMode === 'auto' && editorQuote?.ticker === editorAutoQuoteTicker ? `${quoteSessionLabel(editorQuote.session)} ${nativeMoney(editorAutoQuoteTicker, editorQuote.price)}` : editor.quoteMode === 'auto' ? '自動更新' : '手動價格'}</dd></div></>}</dl>
+                  {editorComboView && <ComboSummary outcome={editorComboView.outcome} days={editorComboView.days} delta={editorComboView.delta === null ? null : `${signedDecimal(editorComboView.delta)} 股`} money={money.format} />}
                   {editorOption && <div className="option-summary">
                     <p className="eyebrow">Option analytics</p>
                     <dl>
                       <div><dt>損益兩平</dt><dd title="履約價 ∓ 每股權利金（已計入手續費）">{editorOption.breakeven === null ? '—' : money.format(editorOption.breakeven)}</dd></div>
-                      <div><dt>最大獲利</dt><dd className={editorOption.maxProfit === null ? '' : editorOption.maxProfit >= 0 ? 'positive' : 'negative'} title={editorOption.direction < 0 ? '權利金 × 100 × 口數 − 手續費' : undefined}>{editorOption.maxProfit === null ? editorOption.right === 'call' ? '無上限' : '—' : money.format(editorOption.maxProfit)}</dd></div>
-                      {editorOption.direction < 0 && <div><dt>若到期歸零的年化報酬</dt><dd className={editorOption.annualIfWorthless === null ? '' : editorOption.annualIfWorthless >= 0 ? 'positive' : 'negative'} title={editorOption.daysOpenToExpiry === null ? '需要到期日' : `最大獲利 ÷ ${capitalBasisLabels[editorOption.capital.basis]} ${money.format(editorOption.capital.amount)} × 365 ÷ ${Math.max(1, editorOption.daysOpenToExpiry)} 天（開倉至到期）`}>{cappedAnnualized(editorOption.annualIfWorthless)}</dd></div>}
+                      <div><dt>最大獲利</dt><dd className={signTone(editorOption.maxProfit)} title={editorOption.direction < 0 ? '權利金 × 100 × 口數 − 手續費' : undefined}>{editorOption.maxProfit === null ? editorOption.right === 'call' ? '無上限' : '—' : money.format(editorOption.maxProfit)}</dd></div>
+                      {editorOption.direction < 0 && <div><dt>若到期歸零的年化報酬</dt><dd className={signTone(editorOption.annualIfWorthless, .0005)} title={editorOption.daysOpenToExpiry === null ? '需要到期日' : `最大獲利 ÷ ${capitalBasisLabels[editorOption.capital.basis]} ${money.format(editorOption.capital.amount)} × 365 ÷ ${Math.max(1, editorOption.daysOpenToExpiry)} 天（開倉至到期）`}>{cappedAnnualized(editorOption.annualIfWorthless)}</dd></div>}
                       <div><dt>到期天數（DTE）</dt><dd>{editorOption.dte === null ? '未填到期日' : `${editorOption.dte} 天`}</dd></div>
                       <div><dt>隱含波動率</dt><dd>{editorOption.analytics?.impliedVol == null ? '—' : percent.format(editorOption.analytics.impliedVol)}</dd></div>
                       <div><dt>Delta</dt><dd>{editorOption.analytics?.greeks && editorOption.analytics.positionDelta !== null ? `${editorOption.analytics.greeks.delta.toFixed(2).replace('-', '−')} · ${signedDecimal(editorOption.analytics.positionDelta)} 股` : '—'}</dd></div>
@@ -4595,11 +4492,11 @@ export default function Home() {
                         ? '填入單一履約價與到期日後計算隱含波動率與 Delta。'
                         : `依${editorOption.useCurrentPrice ? '目前價格' : '成交價'} ${editorOption.optionPrice === null ? '—' : money.format(editorOption.optionPrice)} 與標的 ${money.format(editorUnderlyingQuote.price)} 以 Black–Scholes（r = 4.3%）反推。`}</p>
                   </div>}
-                  <p className="summary-tip"><i>✓</i> 所有欄位可隨時回來修改，儲存後會同步更新圖表與持倉配置。</p>
+                  <p className="summary-tip"><i><Icon name="check" /></i> 所有欄位可隨時回來修改，儲存後會同步更新圖表與持倉配置。</p>
                 </div>
               </aside>
             </div>
-            <footer className="editor-actions">{editor.id > 0 && <button type="button" className="editor-delete-button" onClick={() => setDeleteCandidate(editor)}>刪除交易</button>}<p><span>●</span> 資料會安全儲存並立即更新儀表板</p><button type="button" className="cancel-button" onClick={() => setEditor(null)}>取消</button><button className="primary-button save-button" disabled={saving || editorQuoteLoading}>{saving ? '儲存中…' : editorQuoteLoading ? '取得報價中…' : '儲存交易'}</button></footer>
+            <footer className="editor-actions">{editor.id > 0 && <button type="button" className="editor-delete-button" onClick={() => setDeleteCandidate(editor)}>刪除交易</button>}<p><span>●</span> {editorCombo && editorComboView ? `會存成 ${editorCombo.legs.length} 筆（${comboLegNames(editorCombo, editorComboView.side)}），備註標上【${editorComboView.name}】` : '資料會安全儲存並立即更新儀表板'}</p><button type="button" className="cancel-button" onClick={() => setEditor(null)}>取消</button><button className="primary-button save-button" disabled={saving || editorQuoteLoading}>{saving ? '儲存中…' : editorQuoteLoading ? '取得報價中…' : '儲存交易'}</button></footer>
           </form>
         </section>
       </div>}
@@ -4610,7 +4507,7 @@ export default function Home() {
       {importOpen && <Suspense fallback={null}><TradeImportDialog existingTrades={trades} existingFlows={cashFlows} onClose={closeImport} onImported={handleImported} ai={aiEnabled ? importAi : undefined} /></Suspense>}
       {dividendAdjustmentCandidate && <div className="confirm-backdrop" role="presentation" onMouseDown={(event) => { if (!dividendAdjusting && event.target === event.currentTarget) setDividendAdjustmentCandidate(null); }}>
         <section className="dividend-adjustment-modal" role="dialog" aria-modal="true" aria-labelledby="dividend-adjustment-title">
-          <header><div><p className="eyebrow">Dividend cash</p><h2 id="dividend-adjustment-title">調減股息入帳</h2></div><button type="button" className="close-button" disabled={dividendAdjusting} onClick={() => setDividendAdjustmentCandidate(null)} aria-label="關閉">×</button></header>
+          <header><div><p className="eyebrow">Dividend cash</p><h2 id="dividend-adjustment-title">調減股息入帳</h2></div><button type="button" className="close-button" disabled={dividendAdjusting} onClick={() => setDividendAdjustmentCandidate(null)} aria-label="關閉"><Icon name="close" /></button></header>
           <form onSubmit={saveDividendAdjustment}>
             <div className="dividend-adjustment-source"><TickerSeal ticker={dividendAdjustmentCandidate.dividendSourceTicker ?? 'OTHER'} kind="cash" corner="息" size={56} /><span><small>股息來源</small><strong>{dividendAdjustmentCandidate.dividendSourceTicker ?? '未知股票'}</strong><b>{companyNames[dividendAdjustmentCandidate.dividendSourceTicker ?? ''] ?? (isJapaneseTicker(dividendAdjustmentCandidate.dividendSourceTicker) ? '日本股票' : '股息發放公司')} · {dateLabel(dividendAdjustmentCandidate.openDate)}</b></span></div>
             <div className="dividend-adjustment-stats"><div><span>原始稅後金額</span><strong>{nativeMoney(dividendAdjustmentCandidate.ticker, dividendAdjustmentCandidate.dividendCalculatedNet ?? dividendAdjustmentCandidate.quantity)}</strong></div><div><span>目前入帳</span><strong>{nativeMoney(dividendAdjustmentCandidate.ticker, dividendAdjustmentCandidate.quantity)}</strong></div></div>
@@ -4643,14 +4540,14 @@ export default function Home() {
         symbol: looked.trade.dividendSourceTicker || looked.trade.ticker || '未命名標的',
         title: [companyNames[looked.trade.ticker ?? ''], looked.trade.event].filter(Boolean).join(' · '),
         figure: isCashTrade(looked.trade) ? nativeMoney(looked.trade.ticker, looked.trade.quantity) : signedMoney(looked.pnl),
-        tone: isCashTrade(looked.trade) ? '' : looked.pnl >= 0 ? 'positive' : 'negative',
+        tone: isCashTrade(looked.trade) ? '' : signTone(looked.pnl),
         sub: isCashTrade(looked.trade) ? '現金' : `${signedPercent(looked.roc)} · 市值 ${money.format(looked.marketValue)}`,
         chart: looked.trade.type === 'SDI' && looked.trade.ticker && marketSnapshots[looked.trade.ticker] ? <PriceSparkline ticker={looked.trade.ticker} values={marketSnapshots[looked.trade.ticker].sparkline ?? []} changePercent={marketSnapshots[looked.trade.ticker].regularChangePercent ?? null} /> : undefined,
         facts: [['開倉日', dateLabel(looked.trade.openDate)], ['數量', String(looked.trade.quantity)], ...(isCashTrade(looked.trade) ? [] : [['成本', nativeMoney(looked.trade.ticker, looked.trade.entryPrice)], ['現價', looked.trade.currentPrice === null ? '—' : nativeMoney(looked.trade.ticker, looked.trade.currentPrice)]] as Array<[string, string]>), ...(looked.trade.expiryDate ? [['到期日', dateLabel(looked.trade.expiryDate)]] as Array<[string, string]> : [])],
         notes: looked.trade.notes,
       }} />}
       {/* On the body, so it lies over every dialog; the opening is not interrupted. */}
-      {toast && !intro && createPortal(<div className={toastProblem ? 'toast is-problem' : 'toast'} role={toastProblem ? 'alert' : 'status'}><span>{toastProblem ? '!' : '✓'}</span>{toast}{toastUndo && <button type="button" className="toast-undo" onClick={() => void undoLast()}>還原</button>}</div>, document.body)}
+      {toast && !intro && createPortal(<div className={toastProblem ? 'toast is-problem' : 'toast'} role={toastProblem ? 'alert' : 'status'}><span>{toastProblem ? '!' : <Icon name="check" />}</span>{toast}{toastUndo && <button type="button" className="toast-undo" onClick={() => void undoLast()}>還原</button>}</div>, document.body)}
       <WafuBackdrop theme={wafuTheme} paused={Boolean(intro)} hidePhoto={imageBackgroundActive} />
       {!desktop && bottomNav === 'guide' && <ActiveSection>{(activeSection) => <GuideBar
         theme={wafuTheme}
@@ -4658,12 +4555,12 @@ export default function Home() {
         current={activeSection}
         onGo={(id) => { if (id === 'valuation') openValuation(drilledTicker ?? undefined); else if (id === 'overview' || id === 'positions' || id === 'returns') goToSection(id); }}
         actions={[
-          { id: 'add', label: '新增交易', icon: '＋', run: () => setEditor(blankTrade()) },
-          { id: 'import', label: '匯入 CSV／Excel／PDF／截圖', icon: '⇪', run: () => { void loadTradeImportDialog(); setImportOpen(true); } },
-          ...(assistantOn ? [{ id: 'ai', label: 'AI 助手', icon: '✦', run: () => setAssistantOpen(true) }] : []),
-          ...(researchTicker ? [{ id: 'research', label: '個股研究', icon: '◎', run: () => openTickerDetails(researchTicker) }] : []),
-          ...(notifyEnabled ? [{ id: 'notify', label: '通知與休市', icon: '◔', run: () => setNotifySignal((value) => value + 1) }] : []),
-          { id: 'settings', label: '設定', icon: '⚙', run: () => setSettingsOpen(true) },
+          { id: 'add', label: '新增交易', icon: 'add', run: () => setEditor(blankTrade()) },
+          { id: 'import', label: '匯入 CSV／Excel／PDF／截圖', icon: 'transfer', run: () => { void loadTradeImportDialog(); setImportOpen(true); } },
+          ...(assistantOn ? [{ id: 'ai', label: 'AI 助手', icon: 'ai' as const, run: () => setAssistantOpen(true) }] : []),
+          ...(researchTicker ? [{ id: 'research', label: '個股研究', icon: 'research' as const, run: () => openTickerDetails(researchTicker) }] : []),
+          ...(notifyEnabled ? [{ id: 'notify', label: '通知與休市', icon: 'bell' as const, run: () => setNotifySignal((value) => value + 1) }] : []),
+          { id: 'settings', label: '設定', icon: 'settings' as const, run: () => setSettingsOpen(true) },
         ]}
       />}</ActiveSection>}
       {!desktop && homeBarEnabled && <ActiveSection>{(activeSection) => <HomeBar

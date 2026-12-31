@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { QuarterRow } from '@/lib/filings';
 
 export type DigestSource = {
@@ -76,13 +77,13 @@ export default function FilingDigest({ source, onAskAi }: { source: DigestSource
   return <article className="ntc-ana">
     <header>
       <b>{source.name} {latest ? quarterLabel(latest.end) : ''} 財報解讀</b>
-      <small>{source.filed} · <a href={source.url} target="_blank" rel="noopener noreferrer">SEC {source.form} ↗</a></small>
+      <small>{source.filed} · <a href={source.url} target="_blank" rel="noopener noreferrer">SEC {source.form}<Icon name="external" inline="after" /></a></small>
     </header>
     {figures === null ? <p className="ntc-loading">讀取 SEC 財報數字…</p>
       : tiles.length ? <div className="ntc-metrics">{tiles.map((tile) => <div key={tile.key} className={tile.good ? 'good' : ''}><span>{tile.label}</span><b>{tile.value}</b>{tile.sub && <small>{tile.sub}</small>}</div>)}</div>
         : <p className="ntc-loading">SEC 尚未提供這一季的結構化數字。</p>}
     {bullets.length > 0 && <ul className="ntc-points">{bullets.map((line, index) => <li key={index}>{line}</li>)}</ul>}
     {!bullets.length && <p className="ntc-hint">還沒有 AI 解讀：按下方按鈕，AI 會讀取 8-K 新聞稿與 10-Q 整理重點與論述。</p>}
-    <button type="button" className="ntc-ask" onClick={onAskAi}>✦ {source.analysis ? '查看 AI 解讀與追問' : '請 AI 深入解讀'}</button>
+    <button type="button" className="ntc-ask" onClick={onAskAi}><Icon name="ai" inline />{source.analysis ? '查看 AI 解讀與追問' : '請 AI 深入解讀'}</button>
   </article>;
 }

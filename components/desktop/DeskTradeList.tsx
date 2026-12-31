@@ -5,14 +5,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ListPick } from '@/lib/desk-nav';
 import { pickRow } from '@/lib/desk-nav';
 
+/** The width these columns turned out to need, so that a list opened again folds before it is laid out. */
+const needed = new Map<string, number>();
+
 /**
  * 交易明細 as a macOS list: click to select (Shift for a range, Ctrl/⌘ to add), arrow keys to move,
  * Enter or a double click to edit, Space for a quick look, Delete to remove, right click for more.
  * The selection is painted straight onto the rows (tr[data-trade-id]), so moving through a long list
  * does not re-render the whole page.
  */
-export default function DeskTradeList({ order, onEdit, onLook, onDelete, onCopy, onMenu, onCount, children }: {
+export default function DeskTradeList({ order, columns, onEdit, onLook, onDelete, onCopy, onMenu, onCount, children }: {
   order: number[];
+  /** The columns on show, as one string: the width they need is measured again when it changes. */
+  columns: string;
   onEdit: (id: number) => void;
   onLook: (id: number) => void;
   onDelete: (ids: number[]) => void;
@@ -50,6 +55,28 @@ export default function DeskTradeList({ order, onEdit, onLook, onDelete, onCopy,
     return () => observer.disconnect();
   }, [paint]);
   useEffect(() => () => onCount(0), [onCount]);
+  // Columns that do not fit fold onto lines (data-fold, app/desktop.css) instead of scrolling sideways.
+  useLayoutEffect(() => {
+    const list = root.current;
+    const table = list?.querySelector('table');
+    if (!list || !table) return;
+    const fit = () => {
+      const room = list.clientWidth;
+      if (!room) return;
+      const folded = list.dataset.fold !== undefined;
+      if (room < (needed.get(columns) ?? 0)) { if (!folded) list.dataset.fold = ''; return; }
+      if (folded) delete list.dataset.fold;
+      if (table.offsetWidth > room) {
+        needed.set(columns, table.offsetWidth);
+        list.dataset.fold = '';
+      }
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(list);
+    watch.observe(table);
+    return () => { watch.disconnect(); delete list.dataset.fold; };
+  }, [columns]);
 
   const select = (next: ListPick) => { pick.current = next; paint(); onCount(next.selected.size); };
   const chosen = () => order.filter((id) => pick.current.selected.has(id));

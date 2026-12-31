@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { DigestRecord } from '@/lib/daily-digest';
 import { regimeNames } from '@/components/wafu/MarketRegimeTile';
 
@@ -43,13 +44,13 @@ export default function DailyDigestPanel({ digests, startDay, onClose, onRegener
     <section className="digest-modal" role="dialog" aria-modal="true" aria-labelledby="digest-title">
       <header>
         <div><p className="eyebrow">Daily digest</p><h2 id="digest-title">{record ? `每日彙總 · ${md(record.day)} 收盤` : '每日彙總'}</h2></div>
-        <button type="button" className="close-button" onClick={onClose} aria-label="關閉每日彙總">×</button>
+        <button type="button" className="close-button" onClick={onClose} aria-label="關閉每日彙總"><Icon name="close" /></button>
       </header>
       <div className="digest-body">
         <div className="digest-nav">
-          <button type="button" disabled={index >= digests.length - 1} onClick={() => setIndex((current) => current + 1)} aria-label="前一天">‹</button>
+          <button type="button" disabled={index >= digests.length - 1} onClick={() => setIndex((current) => current + 1)} aria-label="前一天"><Icon name="back" /></button>
           <span>{record ? `${record.status === 'ok' ? `${time(record.createdAt)} 產生${body?.model ? ` · ${body.model}` : ''}` : record.status === 'running' ? '產生中…' : '這天沒有產生'}` : '還沒有彙總'}</span>
-          <button type="button" disabled={index <= 0} onClick={() => setIndex((current) => current - 1)} aria-label="後一天">›</button>
+          <button type="button" disabled={index <= 0} onClick={() => setIndex((current) => current - 1)} aria-label="後一天"><Icon name="forward" /></button>
         </div>
 
         {!record && <p className="digest-empty">每天美股收盤後（台灣清晨）會自動產生一份；也可以按下方「重新產生」。</p>}
@@ -73,7 +74,7 @@ export default function DailyDigestPanel({ digests, startDay, onClose, onRegener
           </section>
 
           <section><h3>持倉相關新聞</h3>
-            {body.news.length ? <ul>{body.news.map((item) => <li key={item.ticker}><b>{item.ticker}</b>：{item.text} <a href={item.url} target="_blank" rel="noreferrer noopener">來源 ↗</a></li>)}</ul> : <p>{body.newsNote ?? '沒有新聞。'}</p>}
+            {body.news.length ? <ul>{body.news.map((item) => <li key={item.ticker}><b>{item.ticker}</b>：{item.text} <a href={item.url} target="_blank" rel="noreferrer noopener">來源<Icon name="external" inline="after" /></a></li>)}</ul> : <p>{body.newsNote ?? '沒有新聞。'}</p>}
           </section>
 
           <section><h3>市場定調</h3>

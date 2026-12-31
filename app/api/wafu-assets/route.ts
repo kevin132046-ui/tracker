@@ -111,7 +111,7 @@ async function handlePUT(request: Request) {
     if (!bytes.byteLength) return fail('檔案內容是空的', 400);
     if (bytes.byteLength > limit) return fail(`檔案不可超過 ${limit / 1024 / 1024} MB`, 413);
     const type = sniffAsset(kind, bytes);
-    if (!type) return fail(kind === 'bgm' ? '不支援這種音檔（可用 MP3、M4A、OGG、WAV、FLAC、WebM）' : kind === 'bg' ? '背景必須是 JPEG' : '剪影必須是 PNG', 415);
+    if (!type) return fail(kind === 'bgm' ? '不支援這種音檔（可用 MP3、M4A、OGG、WAV、FLAC、WebM）' : kind === 'clip' ? '開場影片必須是 MP4 或 WebM' : kind === 'bg' ? '背景必須是 JPEG' : '剪影必須是 PNG', 415);
 
     let name = '';
     try { name = decodeURIComponent(request.headers.get('x-file-name') ?? ''); } catch { /* keep it blank */ }

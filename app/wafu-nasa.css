@@ -20,7 +20,7 @@
 
   --wa-bg: #ece5d6; --wa-bg-rgb: 236 229 214;
   --wa-panel: #f6f4ee; --wa-panel-solid: #f6f4ee; --wa-panel-hi: #fbfaf6;
-  --wa-raise: rgb(27 27 27 / .04); --wa-raise-rgb: 27 27 27;
+  --wa-raise: rgb(27 27 27 / .04); --wa-raise-rgb: 27 27 27; --wa-well: rgb(27 27 27 / .05);
   --wa-line: #c9c1b0; --wa-line-2: rgb(27 27 27 / .42); --wa-line-2-rgb: 27 27 27;
   --wa-ink: #1b1b1b; --wa-ink-rgb: 27 27 27; --wa-ink-2: #3a3833; --wa-ink-2-rgb: 58 56 51;
   --wa-muted: #5f5a4f; --wa-muted-rgb: 95 90 79;
@@ -34,7 +34,7 @@
   --wa-f-display: 'Archivo', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
   --wa-f-title: 'Noto Sans TC', 'Archivo', sans-serif;
   --wa-f-body: 'Noto Sans TC', 'Archivo', 'Hiragino Sans', system-ui, sans-serif;
-  --wa-f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --wa-f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', 'Noto Sans TC', monospace;
   --wa-shell-bg: radial-gradient(rgb(27 27 27 / .045) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(#ece5d6, #ece5d6);
   /* The SPY line in 收益分析 (page.tsx perfColors): the stripe's slate, apart from the ink of 我的組合. */
   --wa-chart-spy: #4c5a68;
@@ -64,6 +64,8 @@
 :root[data-wafu][data-tone='nasa'] :is(.metric-card, .panel, .metric-grid > .metric-card, .metric-grid > .metric-card:not(:hover)) {
   background: var(--nasa-rivets), var(--nasa-white); border: 0; border-radius: 2px; box-shadow: var(--nasa-seams); outline: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+/* A stock's page is one panel already. */
+:root[data-wafu][data-tone='nasa'] .wafu-research .stock-analysis-panel.is-embedded { background: none; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .metric-card::after { display: none; }
 :root[data-wafu][data-tone='nasa'] .metric-grid > .metric-card :is(p, strong, span, small) { text-shadow: none !important; }
 :root[data-wafu][data-tone='nasa'] .metric-grid { counter-reset: nasa-card; }
@@ -108,6 +110,8 @@
 
 /* ---------- Side navigation: a column of numbered panel buttons ---------- */
 :root[data-wafu][data-tone='nasa'] .side-nav { gap: 4px; padding: 26px 6px 6px; background: var(--nasa-rivets), var(--nasa-white); border: 0; border-radius: 2px; box-shadow: var(--nasa-seams); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (max-width: 1180px) { :root[data-tone='nasa'] { --strip: 80px; } }
+@media (max-width: 380px) { :root[data-wafu][data-tone='nasa'] .side-nav { gap: 2px; padding-inline: 4px; } }
 :root[data-wafu][data-tone='nasa'] .side-nav > :is(a, .settings-nav-button), :root[data-wafu][data-tone='nasa'] .side-nav .background-trigger { border-radius: 0; box-shadow: inset 0 0 0 1px var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] .side-nav > :is(a, .settings-nav-button)::after { display: none; }
 :root[data-wafu][data-tone='nasa'] .side-nav :is(a, .settings-nav-button, .background-trigger):hover { color: var(--wa-ink); background: var(--wa-accent-soft); box-shadow: inset 0 0 0 1px var(--nasa-ink); }
@@ -157,6 +161,17 @@
   :root[data-wafu][data-tone='nasa'] .hero > div:first-child { grid-column: 1; grid-row: 2; }
   :root[data-wafu][data-tone='nasa'] .hero .as-of { grid-column: 1; grid-row: 3; }
 }
+/* The desktop app: the width beside the sidebar counts, and 換圖片 is a label in the viewport's corner, across from its name. */
+:root[data-desktop][data-tone='nasa'] .hero-picture { inset: auto auto 22px 22px; background: var(--nasa-white); border-radius: 0; box-shadow: 0 0 0 1px var(--nasa-ink); }
+:root[data-desktop][data-tone='nasa'] .hero-picture:hover { color: var(--nasa-white); background: var(--nasa-ink); --ic-dot: var(--nasa-white); }
+@container desk (max-width: 760px) { :root[data-desktop][data-wafu][data-tone='nasa'] .hero { grid-template-columns: minmax(0, 1fr) 302px; grid-template-rows: minmax(0, 1fr) auto; } }
+@container desk (max-width: 600px) {
+  :root[data-desktop][data-wafu][data-tone='nasa'] .hero { grid-template: auto auto auto / minmax(0, 1fr); }
+  :root[data-desktop][data-wafu][data-tone='nasa'] .hero::before { grid-row: 1; min-height: 220px; }
+  :root[data-desktop][data-wafu][data-tone='nasa'] .hero > div:first-child { grid-area: 2 / 1; }
+  :root[data-desktop][data-wafu][data-tone='nasa'] .hero .as-of { grid-area: 3 / 1; }
+  :root[data-desktop][data-tone='nasa'] .hero-picture { inset: 22px 22px auto auto; }
+}
 
 /* ---------- Switches and tabs: stencilled toggles, the current one inked ---------- */
 :root[data-wafu][data-tone='nasa'] :is(.segmented, .view-switch, .allocation-chart-switch, .clock-zone-switch) { gap: 0; padding: 0; background: var(--nasa-white); border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--nasa-ink); }
@@ -186,7 +201,7 @@
 /* ---------- Settings: panels; the one destructive action behind hazard stripes ---------- */
 :root[data-wafu][data-tone='nasa'] .settings-panel { background: var(--wa-shell-bg); }
 :root[data-wafu][data-tone='nasa'] .settings-feature-card { background: var(--nasa-rivets), var(--nasa-white); border: 0; border-radius: 2px; box-shadow: var(--nasa-seams); }
-:root[data-wafu][data-tone='nasa'] .settings-feature-icon { color: var(--wa-ink); background: transparent; border: 1.5px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
+:root[data-wafu][data-tone='nasa'] .settings-feature-icon { background: transparent; border: 1.5px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .settings-feature-status { color: var(--nasa-white); background: var(--nasa-ink); border: 0; border-radius: 0; font-family: var(--wa-f-mono); letter-spacing: .06em; }
 :root[data-wafu][data-tone='nasa'] .wafu-intro-choices button { color: var(--wa-ink); background: var(--nasa-white); border: 1px solid var(--nasa-ink); border-radius: 0; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .wafu-intro-choices button.active { color: var(--nasa-white); background: var(--nasa-ink); }
@@ -202,7 +217,7 @@
 :root[data-wafu='shigure'][data-tone='nasa'][data-wafu-intro] body::after { background: #07141a; }
 
 /* ---------- Hard edges: controls and boxes lose their rounding (dots, rings and the patch stay round) ---------- */
-:root[data-wafu][data-tone='nasa'] :is(.topbar, .dashboard, .settings-panel, .trade-modal) :is(button, input, select, textarea, label, div, section, article, dl, p, span.wafu-perf-legend-item):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, [class*='healthRing']) { border-radius: 0; }
+:root[data-wafu][data-tone='nasa'] :is(.topbar, .dashboard, .settings-panel, .modal-backdrop > *, .confirm-backdrop > *) :is(button, input, select, textarea, label, div, section, article, dl, p, span.wafu-perf-legend-item):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, [class*='healthRing']) { border-radius: 0; }
 :root[data-wafu][data-tone='nasa']:not([data-desktop]) .toast { border-radius: 0; box-shadow: 0 0 0 3px var(--nasa-white), 0 0 0 4px var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] :is(.primary-button, .secondary-button, .toolbar-io-button) { white-space: nowrap; }
 :root[data-wafu][data-tone='nasa'] .topbar-notice .wafu-notify-toggle { color: var(--wa-ink); background: var(--nasa-hull); border: 1px solid var(--nasa-seam); }
@@ -265,6 +280,12 @@
 
 /* 匯入與匯出: the date row as a seamed plate with stencilled labels. */
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp { background: var(--nasa-white); border: 0; border-radius: 0; box-shadow: var(--nasa-seams); }
-:root[data-wafu][data-tone='nasa'] .settings-data-stamp > div + div { border-left-color: var(--nasa-seam); }
+:root[data-wafu][data-tone='nasa'] .settings-data-stamp > div:not(:first-child) { border-left-color: var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dt { font: var(--nasa-label); letter-spacing: .1em; }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dd { font-stretch: 112%; font-weight: 700; }
+
+/* ---------- The desktop app (app/desktop.css): what is chosen is a black plate with white type, as on the website ---------- */
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) { padding: 0; background: var(--nasa-white); border-radius: 0; box-shadow: inset 0 0 0 1px var(--nasa-ink); }
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button { border: 0; border-radius: 0; }
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button:is(.on, .active, .selected) { color: var(--nasa-white); background: var(--nasa-ink); box-shadow: none; }
+:root[data-desktop][data-wafu][data-tone='nasa'] .trade-modal :is(.market-choice, .compact-choice > div) button.active { color: var(--nasa-white); background: var(--nasa-ink); box-shadow: none; }

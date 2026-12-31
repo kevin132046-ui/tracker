@@ -1,5 +1,5 @@
 # Desktop app (desktop/): builds the site once, then packages and smoke-tests it on Linux, Windows and macOS.
-# Pull requests that touch the desktop app get the installers as workflow artifacts. A desktop-v* tag
+# Pull requests that touch the desktop app get each installer as a download of its own on the run's page. A desktop-v* tag
 # publishes them as a GitHub Release: push the tag, or publish a release with a new desktop-v* tag on
 # GitHub's Releases page (the installers are then added to that release).
 name: Desktop
@@ -100,18 +100,30 @@ jobs:
           # A temp folder with Chinese characters and a space, like many user folders.
           mkdir -p "/tmp/目錄 測試"
           xvfb-run -a -s "-screen 0 1440x900x24" env TMPDIR="/tmp/目錄 測試" release/linux-unpacked/optionflow --no-sandbox --smoke-test="$PWD/release/smoke-linux.png"
-      - name: Smoke test (Windows)
+      - name: Install, unpack and smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $shot = Join-Path $PWD 'release\smoke-windows.png'
+          $ErrorActionPreference = 'Stop'
           # A temp folder with Chinese characters and a space, like many Windows user folders.
           $tmp = Join-Path $env:RUNNER_TEMP '目錄 測試'
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
           $env:TEMP = $tmp; $env:TMP = $tmp
-          $app = Start-Process -FilePath 'release\win-unpacked\OptionFlow.exe' -ArgumentList "--smoke-test=$shot" -Wait -PassThru
-          if ($app.ExitCode -ne 0) { Write-Error "Smoke test failed with exit code $($app.ExitCode)"; exit 1 }
-          if (-not (Test-Path $shot)) { Write-Error 'No screenshot was written'; exit 1 }
+          function Test-App($folder, $shot) {
+            $exe = Get-ChildItem $folder -Recurse -Filter OptionFlow.exe | Select-Object -First 1
+            if (-not $exe) { throw "No OptionFlow.exe in $folder" }
+            $app = Start-Process -FilePath $exe.FullName -ArgumentList "--smoke-test=$shot" -Wait -PassThru
+            if ($app.ExitCode -ne 0) { throw "$($exe.FullName) failed the smoke test with exit code $($app.ExitCode)" }
+            if (-not (Test-Path $shot)) { throw "$($exe.FullName) wrote no picture" }
+            Write-Host "Started $($exe.FullName)"
+          }
+          # Both downloads as a user has them: the installer run, then what it installed started ...
+          $setup = Start-Process -FilePath (Get-Item release\OptionFlow-Setup-*.exe).FullName -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "The installer ended with exit code $($setup.ExitCode)" }
+          Test-App (Join-Path $env:LOCALAPPDATA 'Programs') (Join-Path $PWD 'release\smoke-windows-installed.png')
+          # ... and the version without an installer unpacked and started from its folder.
+          Expand-Archive (Get-Item release\OptionFlow-Portable-*.zip).FullName -DestinationPath (Join-Path $tmp 'portable')
+          Test-App (Join-Path $tmp 'portable') (Join-Path $PWD 'release\smoke-windows-portable.png')
 
       - name: Install from the disk image and smoke test (macOS)
         if: runner.os == 'macOS'
@@ -125,32 +137,88 @@ jobs:
           mkdir -p "$RUNNER_TEMP/目錄 測試"
           TMPDIR="$RUNNER_TEMP/目錄 測試" /Applications/OptionFlow.app/Contents/MacOS/OptionFlow --smoke-test="$PWD/release/smoke-macos.png"
 
-      - uses: actions/upload-artifact@v4
+      # One download per file, as it is (not zipped again, and named after the file): the Windows installer and
+      # the version that needs no installing are two choices, not one bundle.
+      - name: Upload the Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
         with:
-          name: optionflow-${{ matrix.name }}
-          path: |
-            desktop/release/*.AppImage
-            desktop/release/*.deb
-            desktop/release/*.exe
-            desktop/release/*.zip
-            desktop/release/*.dmg
-            desktop/release/smoke-*.png
+          path: desktop/release/OptionFlow-Setup-*.exe
+          archive: false
           if-no-files-found: error
           retention-days: 14
+      - name: Upload the Windows version without an installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          path: desktop/release/OptionFlow-Portable-*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the disk image
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          path: desktop/release/OptionFlow-*.dmg
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the .deb
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          path: desktop/release/OptionFlow-*.deb
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the AppImage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          path: desktop/release/OptionFlow-*.AppImage
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the smoke test's picture
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-picture-${{ matrix.name }}
+          path: desktop/release/smoke-*.png
+          if-no-files-found: error
+          retention-days: 14
+
+  downloads:
+    name: Every download is there
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: OptionFlow-*
+          path: out
+          merge-multiple: true
+          skip-decompress: true
+      - name: Check
+        run: |
+          find out -type f -printf '%s %p\n' | sort -k2
+          for name in 'OptionFlow-Setup-*.exe' 'OptionFlow-Portable-*.zip' 'OptionFlow-*-mac-arm64.dmg' 'OptionFlow-*-mac-x64.dmg' 'OptionFlow-*.deb' 'OptionFlow-*.AppImage'; do
+            test "$(find out -maxdepth 1 -type f -name "$name" -size +50M | wc -l)" = 1 || { echo "Not exactly one $name"; exit 1; }
+          done
 
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: package
+    needs: downloads
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          pattern: optionflow-*
+          pattern: OptionFlow-*
           path: out
           merge-multiple: true
+          skip-decompress: true
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,17 +226,36 @@ jobs:
           cat > notes.md <<'EOF'
           OptionFlow 桌面版：和網站同一份程式，資料存在你自己的電腦。
 
-          - **Windows**（Windows 10／11，x64）：下載 `OptionFlow-Setup-*.exe` 安裝；或下載 `OptionFlow-*-x64.zip`，解壓縮後直接執行 `OptionFlow.exe`。安裝檔沒有程式碼簽章，第一次開啟時如果出現 SmartScreen，按「其他資訊 → 仍要執行」。
-          - **Mac**（macOS 15 以上）：Apple 晶片（M1 之後）下載 `OptionFlow-*-mac-arm64.dmg`，Intel 下載 `OptionFlow-*-mac-x64.dmg`；打開後把 OptionFlow 拖到「應用程式」。沒有 Apple 的開發者簽章，第一次打開會被擋下：先按「完成」，再到「系統設定 → 隱私權與安全性」往下捲，按「仍要打開」。之後就能直接開。
-          - **Linux**（x64，Ubuntu 22.04／Debian 12 以上，需要 glibc 2.35）：Ubuntu／Debian 建議安裝 `*.deb`。也可以用 `*.AppImage`：執行 `chmod +x` 之後開啟；Ubuntu 22.04 以上要先安裝 `libfuse2`（24.04 是 `libfuse2t64`），Ubuntu 24.04 的 AppArmor 可能擋下 AppImage 的沙箱，這時請改用 `.deb`。
+          | 你的電腦 | 下載哪一個 |
+          | --- | --- |
+          | **Windows 安裝版**（建議） | `OptionFlow-Setup-*.exe`：會建立捷徑，也能從「設定 → 應用程式」移除 |
+          | **Windows 免安裝版** | `OptionFlow-Portable-*.zip`：解壓縮後執行裡面的 `OptionFlow.exe` |
+          | **Mac，Apple 晶片**（M1 之後） | `OptionFlow-*-mac-arm64.dmg` |
+          | **Mac，Intel** | `OptionFlow-*-mac-x64.dmg` |
+          | **Linux，Ubuntu／Debian** | `OptionFlow-*-amd64.deb` |
+          | **Linux，其他** | `OptionFlow-*-x86_64.AppImage` |
+
+          - **Windows**（Windows 10／11，x64）：安裝版和免安裝版擇一就好，內容一樣，用的也是同一份資料，換著用不會不見。檔案沒有程式碼簽章，第一次開啟時如果出現 SmartScreen，按「其他資訊 → 仍要執行」。
+          - **Mac**（macOS 15 以上）：打開後把 OptionFlow 拖到「應用程式」。沒有 Apple 的開發者簽章，第一次打開會被擋下：先按「完成」，再到「系統設定 → 隱私權與安全性」往下捲，按「仍要打開」。之後就能直接開。
+          - **Linux**（x64，Ubuntu 22.04／Debian 12 以上，需要 glibc 2.35）：`*.AppImage` 要先執行 `chmod +x` 再開啟；Ubuntu 22.04 以上要先安裝 `libfuse2`（24.04 是 `libfuse2t64`），Ubuntu 24.04 的 AppArmor 可能擋下 AppImage 的沙箱，這時請改用 `.deb`。
           - 要從網站版搬資料過來：在網站的「設定 → 資料 → 匯出完整備份」匯出，再到桌面版選「從備份還原」。
           - 資料只存在這台電腦。App 內的伺服器只在 127.0.0.1 上聽，並且只接受 App 視窗自己發出的請求；同一台電腦上的其他程式或使用者連進來也讀不到資料。
+          - **還在用 0.2.2 以前的版本，請更新**：舊版的這道保護有漏洞，同一台電腦上的其他程式或瀏覽器裡開著的網頁有辦法繞過去；0.2.3 起已經堵住。更新後資料會直接沿用。
           EOF
           title="OptionFlow 桌面版 ${GITHUB_REF_NAME#desktop-v}"
+          # Each file with the words the release page shows for it.
+          files=()
+          add() { for file in out/$1; do files+=("$file#$2"); done; }
+          add 'OptionFlow-Setup-*.exe' 'Windows 安裝版（.exe）'
+          add 'OptionFlow-Portable-*.zip' 'Windows 免安裝版（.zip，解壓縮就能用）'
+          add 'OptionFlow-*-mac-arm64.dmg' 'Mac，Apple 晶片（.dmg）'
+          add 'OptionFlow-*-mac-x64.dmg' 'Mac，Intel（.dmg）'
+          add 'OptionFlow-*.deb' 'Linux，Ubuntu／Debian（.deb）'
+          add 'OptionFlow-*.AppImage' 'Linux，其他（.AppImage）'
           # A release published on GitHub's Releases page already exists: fill it in instead of creating it.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md
-            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber out/*.AppImage out/*.deb out/*.exe out/*.zip out/*.dmg
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}"
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md out/*.AppImage out/*.deb out/*.exe out/*.zip out/*.dmg
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md "${files[@]}"
           fi

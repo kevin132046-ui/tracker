@@ -13,6 +13,7 @@
   --wa-ink: #f3e9d8; --wa-ink-rgb: 243 233 216; --wa-ink-2: #d9c9ae; --wa-ink-2-rgb: 217 201 174;
   --wa-muted: #a8977b; --wa-muted-rgb: 168 151 123;
   --wa-gold: #e6b778; --wa-gold-rgb: 230 183 120; --wa-gold-soft: rgb(230 183 120 / .14);
+  --wa-chart-2: #7fa8dc; /* here gold is the accent as well, so a chart's second line is the dusk outside */
   --wa-up: #a3d394; --wa-up-rgb: 163 211 148; --wa-up-soft: rgb(163 211 148 / .13);
   --wa-down: #ec937c; --wa-down-rgb: 236 147 124; --wa-down-soft: rgb(236 147 124 / .13);
   --wa-seal: #e07a5f;
@@ -37,7 +38,7 @@
   color-scheme: light;
   --wa-bg: #f2eadc; --wa-bg-rgb: 242 234 220;
   --wa-panel: rgb(251 246 236 / .93); --wa-panel-solid: #fbf6ec; --wa-panel-hi: rgb(255 251 244 / .98);
-  --wa-raise: rgb(90 60 30 / .045); --wa-raise-rgb: 90 60 30;
+  --wa-raise: rgb(90 60 30 / .045); --wa-raise-rgb: 90 60 30; --wa-well: rgb(90 60 30 / .05);
   --wa-line: rgb(110 80 40 / .18); --wa-line-2: rgb(110 80 40 / .3); --wa-line-2-rgb: 110 80 40;
   --wa-ink: #2b241c; --wa-ink-rgb: 43 36 28; --wa-ink-2: #4a4034; --wa-ink-2-rgb: 74 64 52;
   --wa-muted: #786a56; --wa-muted-rgb: 120 106 86;
@@ -61,6 +62,7 @@
 }
 /* A ledger's thin double rule on panels and cards. */
 :root[data-tone='washi'] .panel, :root[data-tone='washi'] .metric-card { box-shadow: 0 1px 0 #fff inset, 0 12px 26px -20px rgb(70 50 20 / .4); outline: 1px solid var(--wa-line); outline-offset: -6px; }
+:root[data-wafu][data-tone='washi'] { --wa-bar-ground: radial-gradient(rgb(120 90 50 / .06) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--wa-bg); } /* the paper's grain */
 :root[data-tone='washi'] .topbar { box-shadow: 0 1px 0 rgb(255 255 255 / .7) inset; }
 /* Dark-tinted wells read as smudges on paper: lighten them. */
 :root[data-tone='washi'] .macro-market-card, :root[data-tone='washi'] .wafu-gains-wrap, :root[data-tone='washi'] .wafu-perf-tip { background: rgb(255 252 246 / .7); }
@@ -90,6 +92,9 @@
 
 /* 文字大小 (設定 → 外觀): the page content scales evenly, layout included, so proportions hold.
    大 is the default; 標準 is the original size. */
+:root { --text-zoom: 1; }
+:root[data-text-scale='large'] { --text-zoom: 1.2; }
+:root[data-text-scale='xlarge'] { --text-zoom: 1.32; }
 :root[data-text-scale='large'] .dashboard { zoom: 1.2; }
 :root[data-text-scale='xlarge'] .dashboard { zoom: 1.32; }
 
@@ -126,15 +131,10 @@
 :root[data-tone='washi'] .hero .as-of { padding: 10px 14px; background: rgb(251 246 236 / .82); border-radius: 12px; backdrop-filter: blur(6px); }
 :root[data-tone='washi'] .hero .as-of, :root[data-tone='washi'] .hero .as-of p, :root[data-tone='washi'] .clock-stack-heading > span { color: var(--wa-ink-2); }
 :root[data-tone='washi'] .hero-sub, :root[data-tone='washi'] .wafu-hero-sub { color: var(--wa-ink-2); text-shadow: 0 1px 0 rgb(255 255 255 / .6); }
-/* Jumps (cards, rail) land below the sticky top bar; on phones also below the section rail that sticks
-   under it (together 144px). The panels sit in the dashboard, which 大／特大 zoom, and the margin is
-   zoomed with them, hence one phone value per text size. */
+/* Jumps (cards, rail) land below the sticky top bar; on tablets and phones also below the strip that sticks
+   under it. The panels sit in the dashboard, which 大／特大 zoom, and the margin is zoomed with them. */
 :root[data-wafu] :is(#positions, #allocation, #returns, #overview, #market-regime, #six-metrics, #exposure) { scroll-margin-top: 96px; }
-@media (max-width: 720px) {
-  :root[data-wafu] :is(#positions, #allocation, #returns, #overview, #market-regime, #six-metrics, #exposure) { scroll-margin-top: 152px; }
-  :root[data-wafu][data-text-scale='large'] :is(#positions, #allocation, #returns, #overview, #market-regime, #six-metrics, #exposure) { scroll-margin-top: 127px; }
-  :root[data-wafu][data-text-scale='xlarge'] :is(#positions, #allocation, #returns, #overview, #market-regime, #six-metrics, #exposure) { scroll-margin-top: 116px; }
-}
+@media (max-width: 1180px) { :root[data-wafu]:not([data-desktop]) :is(#positions, #allocation, #returns, #overview, #market-regime, #six-metrics, #exposure) { scroll-margin-top: calc((var(--bar) + var(--strip) + 8px) / var(--text-zoom)); } }
 
 /* Placeholder while a settings card's code loads (first open only). */
 .settings-card-loading { min-height: 140px; border-radius: var(--wa-r-lg, 14px); background: linear-gradient(90deg, var(--wa-raise), rgb(var(--wa-raise-rgb) / .09), var(--wa-raise)) 0 0 / 200% 100%; animation: settings-card-shimmer 1.2s linear infinite; }

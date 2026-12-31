@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 
 export type ManualQuoteRow = {
   id: number;
@@ -57,7 +58,7 @@ export default function ManualQuotes({ rows, onSave, onClose }: {
     <section className="wafu-mq" role="dialog" aria-modal="true" aria-labelledby="wafu-mq-title">
       <header>
         <div><p className="eyebrow">Manual quotes</p><h2 id="wafu-mq-title">手動報價</h2></div>
-        <button type="button" className="wafu-research-close" onClick={onClose} aria-label="關閉手動報價" disabled={saving}>×</button>
+        <button type="button" className="wafu-research-close" onClick={onClose} aria-label="關閉手動報價" disabled={saving}><Icon name="close" /></button>
       </header>
       <p className="wafu-mq-note">無法由 API 取得報價的部位（如選擇權）可在這裡一次輸入現價；只會儲存有改動的列，並改為手動報價。</p>
       {rows.some((row) => row.auto) && <label className="wafu-mq-toggle"><input type="checkbox" checked={showAuto} onChange={(event) => setShowAuto(event.target.checked)} />也顯示自動報價的股票</label>}

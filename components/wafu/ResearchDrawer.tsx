@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import Icon from '@/components/Icon';
 import { useDesktop } from '@/lib/desktop';
 
 export type ResearchTab = 'technical' | 'fundamentals' | 'dcf' | 'lots';
@@ -53,7 +54,7 @@ export default function ResearchDrawer({ symbol, company, summary, tab, onTab, o
           <h2 id="wafu-research-title"><span className="wafu-research-kicker">個股研究</span><span className="wafu-research-symbol">{symbol}</span></h2>
           <p className="wafu-research-sub"><span>{company}</span>{summary.map((part) => <span key={part.text} className={part.tone ?? ''}>{part.text}</span>)}</p>
         </div>
-        <button type="button" ref={closeRef} className="wafu-research-close" onClick={onClose} aria-label="關閉個股研究">×</button>
+        <button type="button" ref={closeRef} className="wafu-research-close" onClick={onClose} aria-label="關閉個股研究"><Icon name="close" /></button>
       </header>
       {onSymbol && chips.length > 1 && <nav className="wafu-research-switch" aria-label="切換個股">
         {chips.map((chip) => {

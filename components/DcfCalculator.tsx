@@ -2,8 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Icon from '@/components/Icon';
 import styles from './DcfCalculator.module.css';
 import type { AiEntryContext } from '@/components/AiTradeEntry';
+import { TickerSeal } from '@/components/wafu/HankoTile';
 import type { AiCompanyInfo } from '@/lib/company-ai';
 import { askCompanyAi, cachedCompanyAi, companyAiProviderName } from '@/lib/company-ai';
 import type { AiProvider } from '@/lib/earnings';
@@ -139,8 +141,10 @@ function money(value: number, currency: Currency) {
   }).format(value);
 }
 
-function NumberField({ label, value, suffix, step = '0.1', min, max, note, onChange }: {
+function NumberField({ label, unit, value, suffix, step = '0.1', min, max, note, onChange }: {
   label: string;
+  /** What one stands for, after the label: kept in one piece when the label takes two lines. */
+  unit?: string;
   /** A line under the input (the AI's reason for a pre-filled value). */
   note?: ReactNode;
   value: number;
@@ -160,7 +164,7 @@ function NumberField({ label, value, suffix, step = '0.1', min, max, note, onCha
     input.value = String(next);
     onChange(next);
   };
-  return <label className={styles.field}><span>{label}</span><span className={styles.inputShell}><input
+  return <label className={styles.field}><span>{label}{unit && <i className={styles.unit}>（{unit}）</i>}</span><span className={styles.inputShell}><input
     key={String(value)}
     type="number"
     defaultValue={value}
@@ -402,24 +406,23 @@ export default function DcfCalculator({ initialTicker = 'MSFT', onClose, ai = nu
   return <section className={styles.workspace} id="valuation" aria-labelledby="dcf-title">
     <header className={styles.header}>
       <div className={styles.identity}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/logo?ticker=${encodeURIComponent(assumptions.ticker || 'MSFT')}&v=6`} alt="" width="58" height="58" decoding="async" draggable={false} />
+        <TickerSeal ticker={assumptions.ticker || 'MSFT'} kind="stock" corner={assumptions.currency === 'JPY' ? 'JP' : 'US'} size={56} />
         <div><p>Valuation workspace</p><h2 id="dcf-title">DCF 內在價值試算</h2><span>以自由現金流、WACC 與永續成長率估算企業價值</span></div>
       </div>
       <div className={styles.headerActions}><div className={styles.tickerControl}><label>Ticker<input value={assumptions.ticker} onChange={(event) => set('ticker', event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === 'Enter') void loadCompany(assumptions.ticker); }} /></label><div role="group" aria-label="估值幣別"><button type="button" className={assumptions.currency === 'USD' ? styles.active : ''} onClick={() => switchCurrency('USD')}>USD</button><button type="button" className={assumptions.currency === 'JPY' ? styles.active : ''} onClick={() => switchCurrency('JPY')}>JPY</button></div></div><button type="button" className={styles.loadButton} disabled={companyLoading} onClick={() => void loadCompany(assumptions.ticker)}>{companyLoading ? '讀取中…' : '自動帶入資料'}</button>{onClose && <button type="button" className={styles.closeButton} onClick={onClose}>關閉估值表</button>}</div>
     </header>
 
-    <div className={styles.scenarioBar}><div><label>情境名稱<input value={scenarioName} onChange={(event) => setScenarioName(event.target.value)} /></label><button type="button" disabled={scenarioSaving} onClick={() => void saveScenario()}>{scenarioSaving ? '保存中…' : '儲存情境'}</button></div><div className={styles.savedScenarios}>{scenarios.length ? scenarios.slice(0, 6).map((scenario) => <span key={scenario.id}><button type="button" onClick={() => loadScenario(scenario)}>{scenario.name}<small>{scenario.ticker}</small></button><button type="button" aria-label={`刪除 ${scenario.name}`} onClick={() => void deleteScenario(scenario.id)}>×</button></span>) : <em>尚未保存估值情境</em>}</div></div>
+    <div className={styles.scenarioBar}><div><label>情境名稱<input value={scenarioName} onChange={(event) => setScenarioName(event.target.value)} /></label><button type="button" disabled={scenarioSaving} onClick={() => void saveScenario()}>{scenarioSaving ? '保存中…' : '儲存情境'}</button></div><div className={styles.savedScenarios}>{scenarios.length ? scenarios.slice(0, 6).map((scenario) => <span key={scenario.id}><button type="button" onClick={() => loadScenario(scenario)}>{scenario.name}<small>{scenario.ticker}</small></button><button type="button" aria-label={`刪除 ${scenario.name}`} onClick={() => void deleteScenario(scenario.id)}><Icon name="close" /></button></span>) : <em>尚未保存估值情境</em>}</div></div>
     {(companyMessage || companyName) && <p className={styles.dataStatus}><b>{companyName || assumptions.ticker}</b>{aiSource && <em className={styles.aiBadge}>AI 查詢・請核對</em>}{companyMessage}
       {aiSource && aiSource.sources.length > 0 && <span className={styles.aiSources}>{aiSource.sources.slice(0, 3).map((source, index) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.title || `來源 ${index + 1}`}</a>)}</span>}
-      {ai && companyGap && !aiAsk?.loading && <span className={styles.aiActions}><button type="button" onClick={() => void askAi('openai')}>✦ 用 ChatGPT {companyGap.fields === 'all' ? '查詢' : '補齊缺值'}</button><button type="button" className={styles.aiAlt} onClick={() => void askAi('anthropic')}>改用 Claude</button></span>}
+      {ai && companyGap && !aiAsk?.loading && <span className={styles.aiActions}><button type="button" onClick={() => void askAi('openai')}><Icon name="ai" inline />{companyGap.fields === 'all' ? '用 ChatGPT 查詢' : '用 ChatGPT 補齊缺值'}</button><button type="button" className={styles.aiAlt} onClick={() => void askAi('anthropic')}>改用 Claude</button></span>}
       {aiAsk?.loading && <span className={styles.aiWorking} role="status">正在用 {companyAiProviderName(aiAsk.provider)} 上網查詢…（約 20–60 秒）</span>}
       {aiAsk?.error && <span className={styles.aiError} role="alert">{aiAsk.error}</span>}{companyUpdatedAt && <small>資料時間 {new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(companyUpdatedAt))}</small>}</p>}
 
     <div className={styles.summaryGrid}>
       <article><span>每股內在價值</span><strong>{result ? money(result.intrinsicValue, assumptions.currency) : '—'}</strong><small>Base case</small></article>
       <article><span>目前價格</span><strong>{money(assumptions.currentPrice, assumptions.currency)}</strong><small>{assumptions.ticker || '尚未選擇標的'}</small></article>
-      <article className={result && (result.upside ?? 0) >= 0 ? styles.positive : styles.negative}><span>潛在報酬</span><strong>{result?.upside === null || result?.upside === undefined ? '—' : `${result.upside >= 0 ? '+' : ''}${(result.upside * 100).toFixed(1)}%`}</strong><small>內在價值相對現價</small></article>
+      <article className={result && (result.upside ?? 0) >= 0 ? styles.positive : styles.negative}><span>潛在報酬</span><strong>{result?.upside === null || result?.upside === undefined ? '—' : `${result.upside >= 0 ? '+' : '−'}${Math.abs(result.upside * 100).toFixed(1)}%`}</strong><small>內在價值相對現價</small></article>
       <article><span>安全邊際買入價</span><strong>{result ? money(result.buyBelow, assumptions.currency) : '—'}</strong><small>{assumptions.marginOfSafety}% margin of safety</small></article>
     </div>
 
@@ -428,15 +431,15 @@ export default function DcfCalculator({ initialTicker = 'MSFT', onClose, ai = nu
         <div className={styles.sectionHeading}><div><b>01</b><span><strong>基期資料</strong><small>所有金額使用十億元，股數使用十億股。</small></span></div></div>
         <div className={styles.fieldGrid}>
           <NumberField label="目前股價" value={assumptions.currentPrice} step="0.01" min={0} suffix={assumptions.currency} onChange={(value) => set('currentPrice', value)} />
-          <NumberField label={`TTM 自由現金流（${unit}）`} value={assumptions.freeCashFlow} min={0} onChange={(value) => set('freeCashFlow', value)} />
-          <NumberField label="稀釋後股數（十億股）" value={assumptions.shares} min={0} onChange={(value) => set('shares', value)} />
-          <NumberField label={`淨現金／（淨負債）（${unit}）`} value={assumptions.netCash} onChange={(value) => set('netCash', value)} />
+          <NumberField label="TTM 自由現金流" unit={unit} value={assumptions.freeCashFlow} min={0} onChange={(value) => set('freeCashFlow', value)} />
+          <NumberField label="稀釋後股數" unit="十億股" value={assumptions.shares} min={0} onChange={(value) => set('shares', value)} />
+          <NumberField label="淨現金／（淨負債）" unit={unit} value={assumptions.netCash} onChange={(value) => set('netCash', value)} />
         </div>
         <div className={styles.sectionHeading}><div><b>02</b><span><strong>預測與折現</strong><small>百分比欄位輸入 9 代表 9%。</small></span></div></div>
         {ai && <div className={styles.aiForecast}>
           <div className={styles.aiActions}>
             {!dcfAi?.loading && <>
-              <button type="button" onClick={() => void askForecast(ai.defaultProvider, Boolean(suggestion))}>✦ {suggestion ? '重新請 AI 判斷' : savedForecast ? 'AI 預填（7 天內已查過，不另計費）' : `AI 預填（${companyAiProviderName(ai.defaultProvider)}）`}</button>
+              <button type="button" onClick={() => void askForecast(ai.defaultProvider, Boolean(suggestion))}><Icon name="ai" inline />{suggestion ? '重新請 AI 判斷' : savedForecast ? 'AI 預填（7 天內已查過，不另計費）' : `AI 預填（${companyAiProviderName(ai.defaultProvider)}）`}</button>
               <button type="button" className={styles.aiAlt} onClick={() => void askForecast(otherProvider, Boolean(suggestion))}>改用 {companyAiProviderName(otherProvider)}</button>
               {(suggestion || touched.size > 0) && <button type="button" className={styles.aiAlt} onClick={resetForecast}>改回預設值</button>}
             </>}
@@ -473,7 +476,7 @@ export default function DcfCalculator({ initialTicker = 'MSFT', onClose, ai = nu
             {result?.projections.map((item) => <div key={item.year}><i style={{ height: barHeight(item.fcf) }} /><span>Y{item.year}</span><b>{item.fcf.toFixed(1)}</b></div>)}
             {!result && <p>請先修正左側假設，預測圖會自動恢復。</p>}
           </div>
-          <dl className={styles.bridge}><div><dt>預測期 FCF 現值</dt><dd>{result ? `${result.forecastPresentValue.toFixed(1)} ${unit}` : '—'}</dd></div><div><dt>終值現值</dt><dd>{result ? `${result.terminalPresentValue.toFixed(1)} ${unit}` : '—'}</dd></div><div><dt>企業價值</dt><dd>{result ? `${result.enterpriseValue.toFixed(1)} ${unit}` : '—'}</dd></div><div><dt>股權價值</dt><dd>{result ? `${result.equityValue.toFixed(1)} ${unit}` : '—'}</dd></div></dl>
+          <dl className={styles.bridge}>{([['預測期 FCF 現值', result?.forecastPresentValue], ['終值現值', result?.terminalPresentValue], ['企業價值', result?.enterpriseValue], ['股權價值', result?.equityValue]] as const).map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{amount === undefined ? '—' : <>{amount.toFixed(1)} <i className={styles.unit}>{unit}</i></>}</dd></div>)}</dl>
         </article>
 
         <article className={styles.resultCard}>

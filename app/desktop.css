@@ -4,11 +4,36 @@
  * menus, sheets and a settings window. Colours are the chosen 和風 theme's. The website is not affected.
  */
 :root[data-desktop] {
-  --desk-bar: 52px; --desk-side: 256px; --desk-lights: 88px;
-  --desk-font: -apple-system, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', system-ui, sans-serif;
+  --desk-bar: 52px; --desk-row: 30px; --desk-icon: 18px;
+  --light-d: 12px; --light-gap: 8px; --desk-lights: calc(3 * (var(--light-d) + var(--light-gap)) + 25px);
+  --desk-font: var(--wa-f-body);
   --desk-fill: rgb(var(--wa-raise-rgb) / .08);
 }
-:root[data-desktop][data-desk-sidebar='off'] { --desk-side: 0px; }
+
+/* ---------- One scale of type for the whole window ----------
+ * Five sizes for everything there is to read: S notes and labels, M text and controls, L titles, XL and XXL headings and
+ * figures. 文字大小 sets them, and with them the rows, the icons, the sidebar and the window's buttons. lib/type-scale.ts
+ * puts every size in the styles on one of the steps, so a 13px below is M, whatever M is.
+ * The page, the sheets, 設定 and AI 助理 are drawn larger as a whole (--z), spacing included; inside them a step is
+ * divided by --z, so that it comes out at the same size as in the sidebar and the title bar. */
+:root[data-desktop] { --z: 1; --s: 12px; --m: 13px; --l: 16px; --xl: 20px; --xxl: 28px; --side: 256px; }
+:root[data-desktop][data-text-scale='large'] { --z: 1.15385; --s: 13px; --m: 15px; --l: 18px; --xl: 24px; --xxl: 32px; --side: 280px; --desk-row: 34px; --desk-icon: 20px; --light-d: 14px; --light-gap: 9px; }
+:root[data-desktop][data-text-scale='xlarge'] { --z: 1.30769; --s: 15px; --m: 17px; --l: 20px; --xl: 27px; --xxl: 36px; --desk-bar: 56px; --side: 312px; --desk-row: 38px; --desk-icon: 22px; --light-d: 16px; --light-gap: 10px; }
+:root[data-desktop] { --t-s: var(--s); --t-m: var(--m); --t-l: var(--l); --t-xl: var(--xl); --t-xxl: var(--xxl); }
+:root[data-desktop] :is(.dashboard, .modal-backdrop > *, .confirm-backdrop > *, .settings-panel, .wafu-assistant) {
+  zoom: var(--z);
+  --t-s: calc(var(--s) / var(--z)); --t-m: calc(var(--m) / var(--z)); --t-l: calc(var(--l) / var(--z)); --t-xl: calc(var(--xl) / var(--z)); --t-xxl: calc(var(--xxl) / var(--z));
+}
+/* Figures in the face of the text beside them (its numerals are all of one width). Only pasted tables, which line up by character, stay monospaced; so does NASA, whose labels are. */
+:root[data-desktop][data-wafu]:not([data-tone='nasa']) { --wa-f-mono: var(--wa-f-body); }
+:root[data-desktop] .import-paste-text { --wa-f-mono: 'IBM Plex Mono', ui-monospace, Consolas, 'Noto Sans TC', monospace; }
+/* A ticker's seal is a drawing: its characters keep the sizes they were cut in. */
+:root[data-desktop] .hanko { --t-s: initial; --t-m: initial; --t-l: initial; --t-xl: initial; --t-xxl: initial; }
+/* Where the page starts beside the sidebar. Handed to the parts that need it and not inherited, or every opening and closing of the
+   sidebar would restyle the whole page. */
+@property --desk-side { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:root[data-desktop] :is(.desk-toolbar, .wafu-notify-panel, .page-frame, .holiday-notice) { --desk-side: var(--side); }
+:root[data-desktop][data-desk-sidebar='off'] :is(.desk-toolbar, .wafu-notify-panel, .page-frame, .holiday-notice) { --desk-side: 0px; }
 :root[data-desktop], :root[data-desktop] body { height: 100%; overflow: hidden; }
 :root[data-desktop] body { cursor: default; user-select: none; }
 :root[data-desktop] :is(input, textarea, .wafu-assistant p, .digest-body, .notes-field) { user-select: text; }
@@ -32,32 +57,32 @@
 .desk-lead > button { pointer-events: auto; }
 .desk-title { flex: 1 1 0; min-width: 60px; margin: 0 8px; overflow: hidden; white-space: nowrap; pointer-events: none; }
 .desk-title > * { display: block; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.desk-title b { font-size: 15px; font-weight: 600; }
+.desk-title b { font-size: 16px; font-weight: 600; }
 .desk-title span { color: var(--wa-muted); font-size: 12px; }
-.desk-icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.desk-tool, .desk-toolbar .wafu-notify-toggle { flex: none; display: grid; place-items: center; width: 32px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
-:root[data-wafu] .desk-toolbar .wafu-notify-toggle { width: 32px; height: 28px; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; anchor-name: --desk-bell; }
+.desk-tool, .desk-toolbar .wafu-notify-toggle { flex: none; display: grid; place-items: center; width: calc(var(--desk-icon) + 14px); height: calc(var(--desk-icon) + 10px); padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
+:root[data-wafu] .desk-toolbar .wafu-notify-toggle { width: calc(var(--desk-icon) + 14px); height: calc(var(--desk-icon) + 10px); color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; anchor-name: --desk-bell; }
 /* 通知 hangs from its button, but in a narrow window it stops at the sidebar instead of going behind it. */
-:root[data-desktop] .desk-toolbar .wafu-notify-panel { position: fixed; top: calc(var(--desk-bar) - 4px); right: auto; left: max(var(--desk-side) + 10px, anchor(--desk-bell right) - 460px); width: min(460px, 100vw - var(--desk-side) - 20px); }
+:root[data-desktop] .desk-toolbar .wafu-notify-panel { position: fixed; top: calc(var(--desk-bar) - 4px); right: auto; left: max(var(--desk-side) + 10px, anchor(--desk-bell right) - 460px * var(--z)); width: min(460px * var(--z), 100vw - var(--desk-side) - 20px); }
 .desk-tool:hover:not(:disabled), :root[data-wafu] .desk-toolbar .wafu-notify-toggle:is(:hover, [aria-expanded='true']) { color: var(--wa-ink); background: var(--desk-fill); }
 .desk-tool:active:not(:disabled), .desk-tool.is-on { color: var(--wa-ink); background: rgb(var(--wa-raise-rgb) / .14); }
 .desk-tool:disabled { opacity: .35; }
-.desk-tool.is-busy .desk-icon { animation: desk-turn 1s linear infinite; }
+.desk-tool.is-busy .ic { animation: desk-turn 1s linear infinite; }
 @keyframes desk-turn { to { transform: rotate(360deg); } }
-.desk-search { flex: 0 1 200px; min-width: 60px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 4px; color: var(--wa-muted); background: var(--desk-fill); border-radius: 7px; }
+.desk-search { flex: 0 1 220px; min-width: 60px; height: calc(var(--desk-icon) + 10px); display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 4px; color: var(--wa-muted); background: var(--desk-fill); border-radius: 7px; }
 .desk-search input { width: 100%; min-width: 0; padding: 0; color: var(--wa-ink); font: 13px var(--desk-font); background: none; border: 0; outline: 0; }
 .desk-search:focus-within { box-shadow: 0 0 0 3px rgb(var(--wa-accent-rgb) / .5); }
 
 /* ---------- Window buttons: at the right, minimise, maximise, close ---------- */
 /* Above the opening animation, so the window can always be closed. */
+/* Their colours as a Mac shows them on screen, each with an edge of its own colour (black would soil it). */
 .desk-lights { position: fixed; z-index: 1100; top: 0; right: 0; height: var(--desk-bar); display: flex; align-items: center; gap: 0; padding-right: 10px; }
-.desk-lights button { position: relative; display: grid; place-items: center; width: 21px; height: 28px; padding: 0; color: rgb(0 0 0 / .62); background: none; border: 0; }
-.desk-lights button::before { content: ''; position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .25); }
-.desk-lights .is-min { --light: #febc2e; } .desk-lights .is-max { --light: #28c840; } .desk-lights .is-close { --light: #ff5f57; }
-.desk-lights svg { position: relative; width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
+.desk-lights button { position: relative; display: grid; place-items: center; width: calc(var(--light-d) + var(--light-gap)); height: 28px; padding: 0; color: color-mix(in srgb, var(--light) 42%, #000); background: none; border: 0; }
+.desk-lights button::before { content: ''; position: absolute; width: var(--light-d); height: var(--light-d); border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--light) 80%, #000); }
+.desk-lights .is-min { --light: #f5bf4f; } .desk-lights .is-max { --light: #61c554; } .desk-lights .is-close { --light: #ed6a5e; }
+.desk-lights svg { position: relative; width: calc(var(--light-d) - 5px); height: calc(var(--light-d) - 5px); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
 .desk-lights:hover svg, .desk-lights button:focus-visible svg { opacity: 1; }
 .desk-lights button:active::before { filter: brightness(.8); }
-:root[data-desk-blur] .desk-lights:not(:hover) button { --light: #6b6e76; }
+:root[data-desk-blur] .desk-lights:not(:hover) button { --light: color-mix(in srgb, var(--wa-ink) 26%, var(--wa-bg)); }
 
 /* ---------- Round corners on Windows 10: desktop/round.mjs cuts them and draws the outer side of the edge ---------- */
 :root[data-desk-round] { --desk-edge: color-mix(in srgb, rgb(var(--wa-line-2-rgb)) 30%, var(--wa-bg)); }
@@ -72,21 +97,19 @@
 .desk-grips [data-edge='bottom right'] { inset: auto 0 0 auto; width: 14px; height: 14px; cursor: nwse-resize; }
 
 /* ---------- Sidebar ---------- */
-.desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: 256px; display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: var(--wa-panel-solid); border-right: 1px solid var(--wa-line); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.desk-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: var(--side); display: flex; flex-direction: column; color: var(--wa-ink); font: 13px/1.4 var(--desk-font); background: var(--wa-panel-solid); border-right: 1px solid var(--wa-line); transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 :root[data-desk-sidebar='off'] .desk-sidebar { translate: -100% 0; visibility: hidden; transition: translate .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; }
-.desk-sidebar-bar { flex: none; height: var(--desk-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; font-size: 14px; }
+.desk-sidebar-bar { flex: none; height: var(--desk-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; font-size: 16px; }
 .desk-sidebar nav { flex: 1; min-height: 0; overflow: auto; padding: 2px 10px 12px; }
-.desk-sidebar h3 { margin: 14px 8px 4px; color: var(--wa-muted); font: 600 11px/1.4 var(--desk-font); letter-spacing: 0; }
-.desk-sidebar nav button { width: 100%; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: 6px; }
-.desk-sidebar nav button .desk-icon { color: var(--wa-accent); }
+.desk-sidebar h3 { margin: 14px 8px 4px; color: var(--wa-muted); font: 600 12px/1.4 var(--desk-font); letter-spacing: 0; }
+.desk-sidebar nav button { width: 100%; height: var(--desk-row); display: flex; align-items: center; gap: 8px; padding: 0 8px; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: 6px; }
 .desk-sidebar nav button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk-sidebar nav small { font-size: 12px; font-variant-numeric: tabular-nums; }
-.desk-sidebar nav [aria-current='page'], .desk-sidebar nav [aria-current='page'] :is(.desk-icon, small) { color: var(--wa-on-accent); }
-.desk-sidebar nav [aria-current='page'] { background: var(--wa-accent); font-weight: 500; }
+.desk-sidebar nav [aria-current='page'], .desk-sidebar nav [aria-current='page'] small { color: var(--wa-on-accent); }
+.desk-sidebar nav [aria-current='page'] { --ic-dot: currentColor; background: var(--wa-accent); font-weight: 500; }
 :root[data-desk-blur] .desk-sidebar nav [aria-current='page'] { background: rgb(var(--wa-raise-rgb) / .16); }
-:root[data-desk-blur] .desk-sidebar nav [aria-current='page'], :root[data-desk-blur] .desk-sidebar nav [aria-current='page'] :is(.desk-icon, small) { color: var(--wa-ink); }
+:root[data-desk-blur] .desk-sidebar nav [aria-current='page'], :root[data-desk-blur] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-ink); }
 .desk-foot { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 18px 8px 10px; border-top: 1px solid var(--wa-line); }
-.desk-foot > .desk-tool { height: 32px; }
 .desk-status { display: grid; gap: 4px; }
 .desk-status .market-pill { margin: 0; font-size: 12px; }
 
@@ -94,29 +117,37 @@
  * Nothing on the page may cost work at every frame: no blurs over the moving backdrop, no light that
  * repaints a whole page under the pointer, and the endless animations rest while the window is behind. */
 :root[data-desktop][data-wafu] .panel:hover { background-image: none; }
-:root[data-desk-blur] :is(.wafu-bd-beam, .wafu-bd-lantern, .crest-mark .cm-turn, .wafu-perf-end, .wafu-notify-icon, .market-pill > span) { animation-play-state: paused !important; }
+:root[data-desk-blur] :is(.wafu-bd-beam, .wafu-bd-lantern, .wafu-perf-end, .wafu-notify-icon, .market-pill > span) { animation-play-state: paused !important; }
 
 /* ---------- Content: one view at a time ---------- */
-:root[data-desktop][data-wafu] .page-frame { position: fixed; inset: var(--desk-bar) 0 0 var(--desk-side); width: auto; margin: 0; display: block; overflow: auto; }
-@media (min-width: 1100px) { :root[data-desktop] .page-frame:has(~ .wafu-assistant-backdrop) { right: 380px; } }
+:root[data-desktop][data-wafu] .page-frame { position: fixed; inset: var(--desk-bar) 0 0 var(--desk-side); width: auto; margin: 0; display: block; overflow: auto; scrollbar-gutter: stable; }
+@media (min-width: 1100px) { :root[data-desktop] .page-frame:has(~ .wafu-assistant-backdrop) { right: calc(340px + 40px * var(--z)); } }
 :root[data-desktop] .dashboard { padding: 22px 22px 36px; container: desk / inline-size; }
 /* As many cards in a row as fit in the room that is left, not by the window's width: sidebar and AI pane take their share. */
 @container desk (max-width: 780px) { :root[data-desktop] .metric-grid { grid-template-columns: repeat(2, 1fr); } }
 @container desk (max-width: 350px) { :root[data-desktop] .metric-grid { grid-template-columns: 1fr; } }
 :root[data-desktop] .holiday-notice { position: fixed; z-index: 29; top: var(--desk-bar); left: var(--desk-side); right: 0; width: auto; margin: 0; }
 :root[data-desktop] .shell > .holiday-notice ~ .page-frame { top: calc(var(--desk-bar) + 58px); }
-:root[data-desk-view='overview'] .dashboard > :not(#overview, .metric-grid, #returns, .wafu-pair-grid),
-:root[data-desk-view='positions'] .dashboard > :not(#positions),
-:root[data-desk-view='returns'] .dashboard > :not(#returns, #six-metrics),
-:root[data-desk-view='market'] .dashboard > :not(#market-regime, .wafu-pair-grid),
-:root[data-desk-view='risk'] .dashboard > :not(#exposure),
-:root[data-desk-view='broker'] .dashboard > :not(#broker-hub),
-:root[data-desk-view='stock'] .dashboard > :not(.wafu-research-backdrop) { display: none !important; }
+/* One view at a time. The other blocks stay laid out (data-kept, lib/desktop.ts), clipped to nothing and out of the flow, so coming
+   back to one costs only its painting. Not with content-visibility, which has taken the whole window down. Every block is named,
+   id by id: a switch then restyles these blocks and not the whole page. */
+:root[data-desktop] .dashboard { position: relative; }
+:root[data-desktop] :is(.positions-panel, .stock-analysis-panel, .macro-market-section) { content-visibility: visible; }
+:root[data-desk-view='overview'] :is(#market-regime, #six-metrics, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='positions'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='returns'] :is(#overview, .metric-grid, .wafu-pair-grid, #market-regime, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='market'] :is(#overview, .metric-grid, #returns, #six-metrics, #exposure, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='risk'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #positions, #broker-hub, .wafu-research-backdrop),
+:root[data-desk-view='broker'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #positions, .wafu-research-backdrop),
+:root[data-desk-view='stock'] :is(#overview, .metric-grid, #returns, .wafu-pair-grid, #market-regime, #six-metrics, #exposure, #positions, #broker-hub) {
+  position: absolute !important; inset: 0 22px auto !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding-block: 0 !important; border-block-width: 0 !important; overflow: clip !important; contain: layout paint !important; box-shadow: none !important;
+  &:not([data-kept]) { display: none !important; }
+}
 :root[data-desktop] .content-grid.wafu-pair-grid { grid-template-columns: minmax(0, 1fr); }
 :root[data-desk-view='overview'] .macro-panel, :root[data-desk-view='market'] .allocation-panel { display: none; }
 /* The window's title names the view, so its only block does not repeat it. */
-:root[data-desk-view='positions'] .positions-toolbar > div:first-child,
-:root[data-desk-view='positions'] .positions-toolbar :is(.search, .toolbar-actions > .primary-button) { display: none; }
+:root[data-desktop] .positions-toolbar > div:first-child,
+:root[data-desktop] .positions-toolbar :is(.search, .toolbar-actions > .primary-button) { display: none; }
 :root[data-desktop] :is(.metric-card-link, .panel, .primary-button, .secondary-button):is(:hover, :active) { transform: none; }
 
 /* A stock's page (the website's drawer) */
@@ -126,11 +157,108 @@
 :root[data-desktop] .wafu-research-head { padding: 0 0 12px; }
 :root[data-desktop] .wafu-research-sub { font-size: 13.5px; }
 :root[data-desktop] .wafu-research-body { overflow: visible; padding: 16px 0 0; }
-/* Segmented controls */
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) { display: inline-flex; align-self: flex-start; gap: 0; margin: 0; padding: 2px; overflow: visible; background: var(--desk-fill); border: 0; border-radius: 8px; }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button { height: 26px; min-height: 0; padding: 0 14px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: none; border: 0; border-radius: 6px; box-shadow: none; }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs button.on, .positions-toolbar .view-switch button.active) { background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .positions-toolbar .view-switch) button::after { display: none; }
+/* ---------- 總覽: the picture can be changed on the picture, and the line beside the name stays legible on any ---------- */
+:root[data-desktop] .hero { position: relative; }
+:root[data-desktop] .hero-picture { position: absolute; z-index: 2; left: 0; bottom: 0; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: color-mix(in srgb, var(--wa-panel-solid) 84%, transparent); border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--wa-line-2); }
+:root[data-desktop] .hero-picture:hover { background: var(--wa-panel-solid); }
+:root[data-desktop] .hero-picture .ic { width: 16px; height: 16px; }
+@container desk (max-width: 640px) { :root[data-desktop] .hero-picture { inset: 0 auto auto 0; } }
+:root[data-desktop] .wafu-hero-sub { text-shadow: 0 0 2px var(--wa-bg), 0 0 5px var(--wa-bg), 0 0 9px var(--wa-bg); }
+
+/* ---------- Controls: one height and one size of type on every page ----------
+ * Buttons, fields and segmented controls that stand in a row are --ctl high. */
+:root[data-desktop] { --ctl: 32px; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) { display: inline-flex; flex-wrap: nowrap; align-self: center; gap: 0; height: var(--ctl); margin: 0; padding: 2px; overflow: visible; background: var(--desk-fill); border: 0; border-radius: 8px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button { flex: 0 0 auto; height: auto; min-height: 0; min-width: 0; padding: 0 13px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button:is(.on, .active, .selected) { background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button::after { display: none; }
+:root[data-desktop][data-wafu] .wafu-research-tabs { align-self: flex-start; }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .primary-button, .secondary-button, .filter-row > button, .column-picker-trigger, .filter-sub > button, .technical-close, .technical-overlay-switches > button, .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .exposure-custom-row select, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lots-heading > button, .stock-lot-actions > button, .stock-lot-row input, .stock-lot-money, .cf-form :is(input, select), .cf-edit-row :is(input, select), .allocation-history-controls input) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+/* Each kind of button has one look: what a page is there for in the accent, everything else in ink on a quiet ground, what deletes in red. */
+:root[data-desktop] { --btn-r: 8px; --btn-bg: var(--desk-fill); --btn-over: rgb(var(--wa-raise-rgb) / .15); --btn-edge: inset 0 0 0 1px var(--wa-line); }
+:root[data-desktop][data-tone='concrete'] { --btn-r: 1px; --btn-bg: var(--cc-lit); --btn-over: #f7f5f1; --btn-edge: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-desktop][data-tone='nasa'] { --btn-r: 0px; --btn-bg: var(--nasa-white); --btn-over: var(--nasa-hull); --btn-edge: inset 0 0 0 1px var(--nasa-ink); }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .secondary-button, .column-picker-trigger, .technical-close:not(.is-active), .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lot-actions > button:not(.lot-save, .delete), .metric-card-action > span) { color: var(--wa-ink); background: var(--btn-bg); border: 0; border-radius: var(--btn-r); box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .secondary-button, .column-picker-trigger, .technical-close:not(.is-active), .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lot-actions > button:not(.lot-save, .delete), .metric-card-action > span):hover { color: var(--wa-ink); background: var(--btn-over); }
+:root[data-desktop][data-wafu] .dashboard :is(.primary-button, .stock-lots-heading > button, .stock-lot-actions > button, .technical-close) { border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] .dashboard .metric-card-action > span { font-weight: 500; }
+:root[data-desktop][data-wafu] .dashboard .cf-kind { height: var(--ctl); padding: 2px; }
+:root[data-desktop][data-wafu] .dashboard .cf-kind > button { min-height: 0; font-size: 13px; }
+:root[data-desktop] .filter-row button span { padding-block: 1px; }
+/* 持倉: what is shown at the left, what can be done with it at the right. */
+:root[data-desktop] .positions-toolbar { padding: 20px 28px 14px; }
+:root[data-desktop][data-wafu] .toolbar-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+:root[data-desktop] .toolbar-io { display: flex; gap: 8px; margin-left: auto; }
+/* Cards in rows; the last row fills the width too. 存提款 has five: all in one row, or three and two. */
+:root[data-desktop] :is(.option-risk-strip dl, .cf-summary) { display: flex; flex-wrap: wrap; }
+:root[data-desktop] .option-risk-strip dl > div { flex: 1 1 calc(25% - 8px); min-width: 150px; }
+:root[data-desktop] .cf-summary > article { flex: 1 1 calc(33% - 10px); min-width: 150px; }
+@container desk (width > 840px) { :root[data-desktop] .cf-summary > article { flex-basis: calc(20% - 10px); } }
+:root[data-desktop] .cf-form .cf-sync { min-height: var(--ctl); }
+/* 風險: however few the groups are, they share the width. */
+:root[data-desktop] .exposure-legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+/* The controls of a panel stand at its top edge. */
+:root[data-desktop] .macro-panel .panel-heading { align-items: flex-start; }
+:root[data-desktop][data-wafu] .panel-heading > .segmented { align-self: flex-start; }
+/* 總覽: the button stands under the text of its card. */
+:root[data-desktop] .metric-card-link .metric-card-action { justify-content: flex-start; margin-top: 12px; padding: 0; }
+/* 收益: the chart takes the width, the figures stand under it. Side by side, a page this wide leaves a hole under the chart. */
+@container desk (width <= 1100px) { :root[data-desktop] .wafu-perf-body { grid-template-columns: minmax(0, 1fr); } }
+/* 持倉配置: the dates in one line, no box around them; the ring and its list beside each other. */
+:root[data-desktop][data-wafu] .allocation-panel .allocation-history-controls { align-items: center; margin-top: 16px; padding: 0; background: none; border: 0; box-shadow: none; }
+:root[data-desktop] .allocation-history-controls label { display: flex; align-items: center; gap: 10px; }
+@container desk (width > 720px) {
+  :root[data-desktop][data-wafu] .allocation-content { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  :root[data-desktop][data-wafu] .allocation-content .legend { grid-template-columns: minmax(0, 1fr); }
+}
+:root[data-desktop] .option-risk-strip dd small { overflow: visible; white-space: normal; }
+/* The two lists use the width there is; a very narrow window folds a holding on to three lines, its figures with their names. */
+:root[data-desktop][data-wafu] :is(.visual-head, .visual-position-row) { min-width: 0; grid-template-columns: minmax(180px, 2.7fr) minmax(88px, 1fr) minmax(88px, 1fr) minmax(136px, 1.35fr) minmax(94px, 1fr) minmax(60px, .8fr); gap: 12px; }
+:root[data-desktop] .visual-positions { padding-inline: 20px; overflow-x: clip; }
+/* A holding takes three lines: its name with the company, what is held, and where the quote comes from; the extra figures stand under the others. */
+:root[data-desktop][data-wafu] .position-data-status { margin: 0; padding: 1px 0 1px 3px; background: none; }
+:root[data-desktop] .visual-quantity-name { display: none; }
+:root[data-desktop][data-wafu] .visual-asset-copy { flex: 1; flex-flow: row wrap; align-items: baseline; gap: 1px 8px; margin: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > * { margin: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > span { flex: 1 1 0; min-width: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > small { flex: 1 0 100%; }
+@container desk (width > 760px) {
+  :root[data-desktop][data-wafu] .visual-position-row { row-gap: 5px; padding-block: 10px; }
+  :root[data-desktop][data-wafu] .has-fields > .visual-asset { grid-row: 1 / span 2; }
+  :root[data-desktop][data-wafu] .has-fields > :not(.visual-asset) { align-self: start; }
+  :root[data-desktop][data-wafu] .has-fields > .wafu-vstrip { grid-column: 2 / -1; gap: 2px 18px; margin: 0; padding: 0; border: 0; }
+}
+:root[data-desktop][data-wafu] .visual-price-flow { min-height: 0; }
+@container desk (max-width: 760px) {
+  :root[data-desktop][data-wafu] .visual-head { display: none; }
+  :root[data-desktop][data-wafu] .visual-position-row { grid-template-areas: "asset asset gain" "value prices move" "weight weight weight"; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; padding-block: 14px; }
+  :root[data-desktop] .visual-asset { grid-area: asset; } :root[data-desktop] .visual-value { grid-area: value; } :root[data-desktop] .visual-price-flow { grid-area: prices; }
+  :root[data-desktop] .visual-market-move { grid-area: move; align-self: center; } :root[data-desktop] .visual-gain { grid-area: gain; padding-top: 5px; text-align: left; } :root[data-desktop] .visual-position-row > .wafu-vstrip { grid-column: 1 / -1; margin-top: 0; padding-left: 0; }
+  :root[data-desktop][data-wafu] :is(.visual-value > span, .visual-price-flow > .visual-price-now span, .visual-weight span) { display: block; margin-bottom: 2px; color: var(--wa-muted); font-size: 11px; }
+  :root[data-desktop][data-wafu] .visual-weight { grid-area: weight; flex-direction: row-reverse; align-items: center; gap: 12px; }
+  :root[data-desktop][data-wafu] .visual-weight > div { flex: none; display: flex; align-items: baseline; gap: 8px; } :root[data-desktop][data-wafu] .visual-weight > b { flex: 1; } :root[data-desktop][data-wafu] .visual-weight span { margin: 0; }
+}
+
+/* ---------- A stock's page: its blocks stand on the page's own panel, no box in a box; from one stock to the next nothing fades in ---------- */
+:root[data-desktop] .wafu-research-body > * { animation: none; }
+:root[data-desktop][data-wafu] .wafu-research .technical-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 0 0 16px; background: none; }
+:root[data-desktop] .technical-quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; }
+:root[data-desktop] .technical-quote > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-desktop][data-wafu] .technical-quote > strong { font-size: 28px; line-height: 1.2; }
+:root[data-desktop] .technical-quote > small { font-size: 12px; }
+:root[data-desktop] .technical-actions { flex-wrap: wrap; }
+:root[data-desktop][data-wafu] .wafu-research .technical-grid { gap: 14px; padding: 16px 0 0; background: none; }
+:root[data-desktop][data-wafu] .wafu-research .price-card { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-research .technical-chart-controls { margin: 0 0 14px; padding: 0; background: none; border: 0; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-research .technical-note { padding: 14px 0 0; background: none; border: 0; }
+:root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel { box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel::before, :root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel::after { display: none; }
+/* One heading for each block, in ink; the accent is for what can be pressed or is chosen. */
+:root[data-desktop] .wafu-research :is(.eyebrow, .technical-card-heading > div:first-child > span) { display: none; }
+:root[data-desktop] .wafu-research :is(.technical-card-heading, .stock-lots-heading) { align-items: flex-start; }
+:root[data-desktop][data-wafu] .wafu-research :is(h3, .technical-card-heading strong, .technical-quote > strong, .stock-lot-summary strong, .stock-lot-identity strong, .stock-lot-readonly strong, .stock-lot-row input):not(.positive, .negative) { color: var(--wa-ink); }
+:root[data-desktop] .stock-lot-readonly strong { min-height: var(--ctl); }
+:root[data-desktop][data-wafu] .wafu-research .stock-lots-section { padding: 0; background: none; border-top: 0; }
 
 /* ---------- The trade list ---------- */
 .desk-list { outline: 0; }
@@ -139,13 +267,46 @@
 .desk-list tr[aria-selected='true'] .status { background: none; }
 :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desk-blur] .desk-list tr[aria-selected='true'] > td { background: rgb(var(--wa-raise-rgb) / .16) !important; }
 :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td, :root[data-desktop] .desk-list:not(:focus, :focus-within) tr[aria-selected='true'] > td :is(strong, span, small, i, button) { color: var(--wa-ink) !important; }
+/* Eleven columns in the width of the page: labels in S, close rows, 狀態 as a lamp, and the two actions as icons. */
+:root[data-desktop] .desk-list > table { min-width: 0; }
+/* The rows with the longest figures stand in for the ones not drawn yet: they count for the width of the columns and take no height. */
+.trade-row-sizer { visibility: collapse; }
+:root[data-desktop] .desk-list th { padding: 9px 6px; font-size: 12px; letter-spacing: .02em; }
+:root[data-desktop] .desk-list td { padding: 9px 6px; font-size: 13px; }
+:root[data-desktop] .desk-list :is(th, td):first-child { padding-left: 20px; }
+:root[data-desktop] .desk-list :is(th, td):last-child { padding-right: 14px; }
+:root[data-desktop] .desk-list .symbol-cell { gap: 9px; }
+:root[data-desktop][data-wafu] .desk-list .status { gap: 6px; padding: 0; background: none; box-shadow: none; border: 0; font-size: 12px; }
+:root[data-desktop][data-wafu] .desk-list .price-button { height: 26px; gap: 6px; padding: 0 8px; }
+:root[data-desktop] .desk-list .row-actions { gap: 2px; }
+:root[data-desktop][data-wafu] .desk-list .row-action-button { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] .desk-list .row-action-button:hover { color: var(--wa-ink); background: var(--desk-fill); }
+:root[data-desktop][data-wafu] .desk-list .row-action-button.delete:hover { color: var(--wa-down); }
+:root[data-desktop] .desk-list .row-action-button .ic { width: 17px; height: 17px; }
+/* When the columns no longer fit (components/desktop/DeskTradeList.tsx measures), a trade folds onto a few lines, every figure under its name; the names in the header stay, to sort by. */
+:root[data-desktop] .desk-list[data-fold] :is(table, thead, tbody) { display: block; }
+:root[data-desktop] .desk-list[data-fold] .trade-row-sizer { display: none; }
+:root[data-desktop] .desk-list[data-fold] thead tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 20px; }
+:root[data-desktop][data-wafu] .desk-list[data-fold] th { padding: 0; background: none; border: 0; }
+:root[data-desktop] .desk-list[data-fold] thead tr { background: rgb(var(--wa-raise-rgb) / .05); border-bottom: 1px solid var(--wa-line); }
+:root[data-desktop] .desk-list[data-fold] th[data-col='actions'] { display: none; }
+:root[data-desktop] .desk-list[data-fold] tr[data-trade-id] { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(112px, 20%), 1fr)); gap: 10px 14px; padding: 12px 20px 14px; border-bottom: 1px solid var(--wa-line); }
+:root[data-desktop][data-wafu] .desk-list[data-fold] tr[data-trade-id] > td { min-width: 0; padding: 0; background: none !important; border: 0; box-shadow: none; }
+:root[data-desktop] .desk-list[data-fold] td[data-label]:not([data-col='ticker'], [data-col='actions'], [data-col='status'])::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--wa-muted); font-size: 11px; font-weight: 400; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='ticker'] { grid-column: 1 / -1; padding-right: 170px !important; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='actions'] { position: absolute; top: 14px; right: 16px; }
+:root[data-desktop] .desk-list[data-fold] td[data-col='status'] { position: absolute; top: 20px; right: 92px; }
+:root[data-desktop] .desk-list[data-fold] tr[aria-selected='true'] { background: var(--wa-accent); }
+:root[data-desktop] .desk-list[data-fold] tr[aria-selected='true'] > td::before { color: inherit !important; }
+:root[data-desktop] .desk-list[data-fold]:not(:focus, :focus-within) tr[aria-selected='true'], :root[data-desk-blur] .desk-list[data-fold] tr[aria-selected='true'] { background: rgb(var(--wa-raise-rgb) / .16); }
+:root[data-desktop] .desk-list[data-fold]:has(th:nth-child(13)) tr[data-trade-id] { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 .desk-sort { padding: 0; color: inherit; font: inherit; letter-spacing: inherit; background: none; border: 0; white-space: nowrap; }
 .desk-sort:hover { color: var(--wa-ink); }
-.desk-sort i { display: inline-block; min-width: 1em; font-style: normal; text-align: center; }
+.desk-sort i { display: inline-block; min-width: 15px; }
 
 /* ---------- Menus ---------- */
-.desk-menu { position: fixed; z-index: 1000; min-width: 210px; max-height: calc(100vh - 16px); overflow: auto; padding: 5px; color: var(--wa-ink); font: 13px/1.3 var(--desk-font); background: var(--wa-panel-solid); border-radius: 8px; outline: 0; box-shadow: inset 0 0 0 1px var(--wa-line-2), 0 12px 36px rgb(0 0 0 / .45); }
-.desk-menu button { width: 100%; min-height: 24px; display: flex; align-items: center; padding: 0 10px 0 4px; color: inherit; font: inherit; text-align: left; white-space: nowrap; background: none; border: 0; border-radius: 5px; }
+.desk-menu { position: fixed; z-index: 1000; min-width: calc(210px * var(--z)); max-height: calc(100vh - 16px); overflow: auto; padding: 5px; color: var(--wa-ink); font: 13px/1.3 var(--desk-font); background: var(--wa-panel-solid); border-radius: 8px; outline: 0; box-shadow: inset 0 0 0 1px var(--wa-line-2), 0 12px 36px rgb(0 0 0 / .45); }
+.desk-menu button { width: 100%; min-height: calc(24px * var(--z)); display: flex; align-items: center; padding: 0 10px 0 4px; color: inherit; font: inherit; text-align: left; white-space: nowrap; background: none; border: 0; border-radius: 5px; }
 .desk-menu button > i { flex: none; width: 17px; font-style: normal; text-align: center; }
 .desk-menu button > span { flex: 1; }
 .desk-menu kbd { margin-left: 26px; color: var(--wa-muted); font: inherit; }
@@ -153,7 +314,7 @@
 .desk-menu button:is(:hover, :focus):not(:disabled) kbd { color: inherit; }
 .desk-menu button:disabled { opacity: .4; }
 .desk-menu hr { margin: 5px 10px; border: 0; border-top: 1px solid var(--wa-line); }
-.desk-menu h4 { margin: 4px 10px 3px 21px; color: var(--wa-muted); font: 600 11px/1.4 var(--desk-font); }
+.desk-menu h4 { margin: 4px 10px 3px 21px; color: var(--wa-muted); font: 600 12px/1.4 var(--desk-font); }
 .desk-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 8px 6px; }
 .desk-tiles button { min-height: 32px; justify-content: center; padding: 0; }
 .desk-tiles button > i { position: relative; width: 27px; height: 19px; border: 1.4px solid currentColor; border-radius: 3px; }
@@ -167,10 +328,117 @@
 :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) { background: rgb(0 0 0 / .36); backdrop-filter: none; animation: desk-fade .14s; }
 /* Below the toolbar, so that a large sheet stays clear of the window buttons. */
 :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .confirm-backdrop.import-backdrop, .confirm-backdrop.digest-backdrop) { padding: calc(var(--desk-bar) + 10px) 22px 18px; }
-:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { max-height: calc(100vh - var(--desk-bar) - 28px); border-radius: 12px; animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
+:root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { max-height: calc((100vh - var(--desk-bar) - 28px) / var(--z)); border-radius: 12px; animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
 :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > :is(.desk-look, .delete-confirm) { overflow-y: auto; }
 @keyframes desk-fade { from { opacity: 0; } }
 @keyframes desk-sheet { from { opacity: 0; transform: scale(.95); } }
+/* One head and one foot for every sheet: its title and a close button; the buttons that end it at the right. */
+:root[data-desktop][data-wafu] :is(.trade-modal, .import-modal, .roc-breakdown-modal, .digest-modal, .filing-modal, .dividend-adjustment-modal, .wafu-mq) > header { flex: none; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 10px 8px 20px; background: none; border-bottom: 1px solid var(--wa-line); }
+:root[data-desktop] :is(.trade-modal, .import-modal, .roc-breakdown-modal, .digest-modal, .filing-modal, .dividend-adjustment-modal, .wafu-mq, .column-picker-panel, .delete-confirm) .eyebrow { display: none; }
+:root[data-desktop][data-wafu] :is(.trade-modal, .import-modal, .roc-breakdown-modal, .digest-modal, .filing-modal, .dividend-adjustment-modal, .wafu-mq) > header h2 { margin: 0; font: 600 16px/1.4 var(--desk-font); letter-spacing: 0; }
+:root[data-desktop][data-wafu] :is(.trade-modal, .import-modal, .roc-breakdown-modal, .digest-modal, .filing-modal, .dividend-adjustment-modal, .wafu-mq, .column-picker-panel, .desk-look) > header > button:is(.close-button, .wafu-research-close, .column-picker-close) { flex: none; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; color: var(--wa-muted); font-size: 18px; line-height: 1; background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.trade-modal, .import-modal, .roc-breakdown-modal, .digest-modal, .filing-modal, .dividend-adjustment-modal, .wafu-mq, .column-picker-panel, .desk-look) > header > button:is(.close-button, .wafu-research-close, .column-picker-close):hover { color: var(--wa-ink); background: var(--desk-fill); }
+:root[data-desktop][data-wafu] .filing-modal > header > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+:root[data-desktop][data-wafu] .wafu-mq { padding-top: 0; }
+:root[data-desktop][data-wafu] .wafu-mq > header { margin-inline: -22px; }
+:root[data-desktop][data-wafu] :is(.editor-actions, .import-footer) { min-height: 52px; padding: 9px 20px; }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.primary-button, .secondary-button, .cancel-button, .confirm-delete-button, .editor-delete-button, .import-selection-actions button) { min-height: var(--ctl); height: var(--ctl); padding: 0 16px; font-size: 13px; font-weight: 500; line-height: 1.2; letter-spacing: 0; border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.secondary-button, .cancel-button, .import-selection-actions button) { color: var(--wa-ink); background: var(--btn-bg); border: 0; box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.secondary-button, .cancel-button, .import-selection-actions button):hover { background: var(--btn-over); }
+:root[data-desktop] .import-section-heading h3 { color: var(--wa-ink); font-size: 15px; }
+
+/* A question before something is deleted: icon, question, what it does, two buttons. */
+:root[data-desktop][data-wafu] .delete-confirm { width: min(380px, 100%); padding: 22px 22px 20px; }
+:root[data-desktop] .delete-confirm-icon { width: 38px; height: 38px; margin-bottom: 12px; font-size: 18px; }
+:root[data-desktop][data-wafu] .delete-confirm h2 { margin: 0 0 6px; color: var(--wa-ink); font: 600 16px/1.4 var(--desk-font); letter-spacing: 0; }
+:root[data-desktop] .delete-confirm > p { font-size: 13px; }
+:root[data-desktop] .wafu-mq-input { height: var(--ctl); }
+:root[data-desktop][data-wafu] .column-picker-panel > header strong { color: var(--wa-ink); font-size: 16px; }
+:root[data-desktop][data-wafu] .column-picker-panel { gap: 10px; padding: 14px 16px 16px; }
+:root[data-desktop] .column-picker-presets { gap: 5px; }
+:root[data-desktop][data-wafu] .column-picker-presets button { min-height: 28px; padding: 0 9px; }
+:root[data-desktop] .column-picker-group { padding-top: 6px; }
+:root[data-desktop] .column-picker-option { min-height: 28px; padding: 3px 6px; }
+
+/* 新增交易: a form with its labels in one column, controls --ctl high, and what it all comes to at the right. */
+:root[data-desktop] .trade-modal { --label: 74px; container: sheet / inline-size; width: min(1080px, 100%); }
+:root[data-desktop]:lang(en) .trade-modal { --label: 104px; }
+:root[data-desktop] .editor-title-row > span { padding: 2px 7px; font-size: 12px; letter-spacing: 0; text-transform: none; border-radius: 4px; }
+:root[data-desktop] .editor-layout { grid-template-columns: minmax(0, 1fr) 264px; }
+:root[data-desktop][data-wafu] .trade-modal .editor-fields { padding: 16px 20px 6px; }
+:root[data-desktop] .trade-modal .editor-section { padding-bottom: 16px; margin-bottom: 14px; }
+:root[data-desktop] .trade-modal .editor-section:last-child { padding-bottom: 10px; margin-bottom: 0; }
+:root[data-desktop][data-wafu] .trade-modal .editor-section-heading { gap: 10px; margin-bottom: 12px; }
+:root[data-desktop][data-wafu] .trade-modal .editor-section-heading > span { width: 24px; height: 24px; }
+:root[data-desktop] .trade-modal .editor-section-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+:root[data-desktop][data-wafu] .trade-modal .editor-section-heading h3 { font: 600 15px/1.4 var(--desk-font); letter-spacing: 0; }
+:root[data-desktop][data-wafu] .trade-modal .editor-section-heading p { margin: 0; font-size: 12px; }
+/* A floated legend is laid out like any other child, so label and control stand in one row. */
+:root[data-desktop] .trade-modal .choice-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 0 0 9px; }
+:root[data-desktop][data-wafu] .trade-modal .choice-field > legend, :root[data-desktop][data-wafu] .trade-modal .strategy-shortcuts > span { float: left; flex: none; width: var(--label); margin: 0; padding: 0; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+:root[data-desktop][data-wafu] .trade-modal :is(.market-choice, .compact-choice > div) { flex: none; display: flex; grid-template-columns: none; gap: 0; height: var(--ctl); padding: 2px; background: var(--desk-fill); border: 0; border-radius: 8px; }
+:root[data-desktop][data-wafu] .trade-modal :is(.market-choice, .compact-choice > div) button { min-height: 0; min-width: 84px; padding: 0 14px; color: var(--wa-ink); font: 500 13px var(--desk-font); letter-spacing: 0; background: none; border-radius: 6px; }
+:root[data-desktop][data-wafu] .trade-modal :is(.market-choice, .compact-choice > div) button.active { color: var(--wa-ink); background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+:root[data-desktop] .trade-modal .editor-market-switch > small { flex: 1; min-width: 160px; margin: 0 0 0 12px; font-weight: 400; }
+:root[data-desktop][data-wafu] .trade-modal .trade-type-picker { flex: 1; min-width: 0; }
+:root[data-desktop][data-wafu] .trade-modal .trade-type-picker button { min-height: 44px; flex-direction: row; align-items: center; gap: 9px; padding: 4px 9px; }
+:root[data-desktop][data-wafu] .trade-modal .trade-type-picker button > i { width: 24px; height: 24px; }
+:root[data-desktop] .trade-modal .trade-type-picker small { margin-top: 0; }
+:root[data-desktop][data-wafu] .trade-modal .strategy-shortcuts, :root[data-desktop][data-wafu] .trade-modal .strategy-shortcuts + .strategy-shortcuts { margin: 0 0 9px; gap: 6px 6px; }
+:root[data-desktop][data-wafu] .trade-modal .strategy-shortcuts > span { margin-right: -6px; }
+:root[data-desktop][data-wafu] .trade-modal .strategy-shortcuts button { min-height: 28px; font-weight: 500; }
+:root[data-desktop][data-wafu] .trade-modal .form-grid { align-items: start; gap: 10px 14px; margin-top: 12px; }
+:root[data-desktop] .trade-modal .form-grid label { gap: 5px; }
+:root[data-desktop][data-wafu] .trade-modal :is(.form-grid label, .form-grid label > .field-label-row, .notes-field, .combo-what, .combo-head) { font-size: 12px; font-weight: 400; letter-spacing: 0; }
+:root[data-desktop][data-wafu] .trade-modal :is(.form-grid input, .money-input) { min-height: var(--ctl); height: var(--ctl); padding-block: 0; font-size: 13px; }
+:root[data-desktop][data-wafu] .trade-modal .money-input input { min-height: 0; height: 100%; }
+:root[data-desktop][data-wafu] .trade-modal .form-grid input { padding-inline: 10px; }
+:root[data-desktop][data-wafu] .trade-modal .form-grid .date-picker-control input { padding-right: 34px; }
+:root[data-desktop][data-wafu] .trade-modal .date-picker-trigger { right: 3px; bottom: 3px; width: 26px; height: 26px; border: 0; }
+:root[data-desktop] .trade-modal .date-picker-trigger svg { width: 16px; height: 16px; }
+:root[data-desktop][data-wafu] .trade-modal .combo-row { grid-template-columns: var(--label) repeat(3, minmax(0, 1fr)); align-items: center; gap: 0 14px; margin: 0; }
+:root[data-desktop] .trade-modal .combo-legs { gap: 6px; margin-top: 14px; }
+:root[data-desktop] .combo-leg > b { font-size: 13px; }
+:root[data-desktop] .combo-head > span:not(:first-child) { padding-left: 0; }
+:root[data-desktop] .trade-modal .strike-chip-row { gap: 7px; margin-top: 10px; padding: 9px 10px; border-color: var(--wa-line-2); }
+:root[data-desktop] .trade-modal .strike-chip-label { font-size: 12px; font-weight: 400; }
+:root[data-desktop] .trade-modal .strike-chips button { min-height: 28px; padding: 0 9px; font-size: 13px; }
+:root[data-desktop] .trade-modal .collateral-helper { margin-top: 10px; padding: 6px 10px; font-size: 12px; }
+:root[data-desktop] .trade-modal .collateral-helper button { min-height: 26px; }
+:root[data-desktop] .trade-modal .editor-choice-row { gap: 24px; margin-top: 12px; }
+:root[data-desktop] .trade-modal .compact-choice { flex: none; margin: 0; }
+:root[data-desktop] .trade-modal .notes-field { gap: 5px; margin-top: 12px; }
+:root[data-desktop][data-wafu] .trade-modal .notes-field textarea { min-height: 58px; padding: 7px 10px; font-size: 13px; }
+:root[data-desktop] .trade-modal .editor-summary { padding: 16px 18px; border-top: 0; }
+:root[data-desktop] .trade-modal .summary-sticky { position: sticky; top: 16px; display: block; }
+:root[data-desktop][data-wafu] .trade-modal .editor-summary h3 { margin-bottom: 6px; font: 600 15px/1.4 var(--desk-font); letter-spacing: 0; }
+:root[data-desktop] .trade-modal .summary-symbol { margin-bottom: 0; padding: 8px 0 10px; }
+:root[data-desktop][data-wafu] .trade-modal .summary-symbol > span { width: 34px; height: 34px; font-size: 16px; }
+:root[data-desktop] .trade-modal .summary-price-pair { margin-bottom: 0; padding: 9px 0; }
+:root[data-desktop] .trade-modal .summary-price-pair strong { margin-top: 2px; }
+:root[data-desktop][data-wafu] .trade-modal .summary-result { margin-top: 4px; padding: 9px 0 10px; }
+:root[data-desktop][data-wafu] .trade-modal .summary-result span { letter-spacing: 0; }
+:root[data-desktop] .trade-modal .summary-result strong { margin-top: 2px; }
+:root[data-desktop] .trade-modal .editor-summary dl { margin-top: 6px; }
+:root[data-desktop][data-wafu] .trade-modal .editor-summary dl div { padding: 4px 0; }
+:root[data-desktop][data-wafu] .trade-modal .option-summary { margin-top: 8px; padding-top: 0; border-top: 1px dashed var(--wa-line-2); }
+:root[data-desktop] .trade-modal .option-summary-note { margin-top: 6px; font-weight: 400; text-wrap: pretty; }
+:root[data-desktop] .trade-modal .summary-tip { display: none; }
+/* Folded by the width of the sheet itself: first the type buttons lose their second line and four fields stand two by two, then the preview goes below. */
+@container sheet (max-width: 900px) {
+  :root[data-desktop] .trade-modal .trade-type-picker small { display: none; }
+  :root[data-desktop][data-wafu] .trade-modal .trade-type-picker button { min-height: 34px; justify-content: center; gap: 6px; padding: 4px; white-space: nowrap; }
+  :root[data-desktop][data-wafu] .trade-modal .trade-type-picker button > i { width: 20px; height: 20px; }
+  :root[data-desktop] .trade-modal :is(.date-fields, .price-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container sheet (max-width: 740px) {
+  :root[data-desktop] .editor-layout { grid-template-columns: minmax(0, 1fr); }
+  :root[data-desktop][data-wafu] .trade-modal .editor-summary { border-left: 0; border-top: 1px dashed var(--wa-line-2); }
+  :root[data-desktop] .trade-modal .summary-sticky { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 28px; }
+  :root[data-desktop] .trade-modal .summary-sticky > :is(h3, .option-summary) { grid-column: 1 / -1; }
+  :root[data-desktop] .trade-modal .option-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+}
+
 .desk-look { width: min(520px, 100%); padding: 18px 20px 20px; color: var(--wa-ink); font: 13px/1.5 var(--desk-font); background: var(--wa-panel-solid); border: 1px solid var(--wa-line-2); outline: 0; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }
 .desk-look header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .desk-look header > div { flex: 1; min-width: 0; } .desk-look header b { display: block; font-size: 16px; } .desk-look header span { color: var(--wa-muted); }
@@ -183,8 +451,10 @@
 .toast-undo { padding: 0 0 0 6px; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
 
 /* ---------- AI 助理: a pane at the right ---------- */
-:root[data-desktop] .wafu-assistant-backdrop { inset: var(--desk-bar) 0 0 auto; z-index: 28; width: 380px; background: none; }
+:root[data-desktop] .wafu-assistant-backdrop { inset: var(--desk-bar) 0 0 auto; z-index: 28; width: calc(340px + 40px * var(--z)); background: none; }
 :root[data-desktop] .wafu-assistant { width: 100%; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-assistant-close { width: 30px; height: 30px; background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-assistant-close:hover { background: var(--desk-fill); }
 @media (max-width: 1099.98px) { :root[data-desktop] .wafu-assistant { box-shadow: -18px 0 40px -14px rgb(0 0 0 / .4); } }
 
 /* ---------- 設定: a window of its own over the page, moved by its title ---------- */
@@ -192,10 +462,10 @@
 :root[data-desktop][data-wafu] .settings-panel { pointer-events: auto; position: relative; width: min(820px, 100%); height: min(620px, 100%); display: grid; grid-template: auto minmax(0, 1fr) / 180px minmax(0, 1fr); overflow: hidden; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--wa-line-2), 0 26px 80px rgb(0 0 0 / .55); animation: desk-sheet .2s cubic-bezier(.2, .9, .3, 1.08); }
 :root[data-desktop][data-wafu] .settings-panel > header { position: static; grid-area: 1 / 2; align-items: center; padding: 14px 16px 10px 22px; background: none; border: 0; backdrop-filter: none; }
 :root[data-desktop] .settings-panel > header .eyebrow { display: none; }
-:root[data-desktop][data-wafu] .settings-panel > header h2 { margin: 0; font: 600 15px/1.4 var(--desk-font); letter-spacing: 0; }
-/* A window button: round also in the tones that square every other button. */
-:root[data-desktop][data-wafu] .settings-close { position: relative; width: 13px; height: 13px; margin-right: 2px; padding: 0; color: transparent; font: 700 11px/13px var(--desk-font); background: #ff5f57; border: 0; border-radius: 50% !important; }
-:root[data-desktop] .settings-close:hover { color: rgb(0 0 0 / .62); }
+:root[data-desktop][data-wafu] .settings-panel > header h2 { margin: 0; font: 600 16px/1.4 var(--desk-font); letter-spacing: 0; }
+/* A window button like the window's own: round also in the tones that square every other button. */
+:root[data-desktop][data-wafu] .settings-close { --light: #ed6a5e; position: relative; width: calc(var(--light-d) / var(--z)); height: calc(var(--light-d) / var(--z)); margin-right: 2px; padding: 0; color: transparent; font: 700 12px/calc(var(--light-d) / var(--z)) var(--desk-font); background: var(--light); border: 0; border-radius: 50% !important; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--light) 80%, #000); }
+:root[data-desktop] .settings-close:hover { color: color-mix(in srgb, var(--light) 42%, #000); }
 :root[data-desktop] .settings-close::before { content: ''; position: absolute; inset: -8px; }
 :root[data-desktop][data-wafu] .settings-tabs { grid-area: 1 / 1 / span 2; flex-direction: column; gap: 2px; margin: 0; padding: 16px 10px; background: rgb(var(--wa-raise-rgb) / .05); border: 0; border-right: 1px solid var(--wa-line); border-radius: 0; }
 :root[data-desktop][data-wafu] .settings-tabs button { flex: none; height: 32px; min-height: 0; padding: 0 12px; color: var(--wa-ink); font: 13px var(--desk-font); text-align: left; background: none; border-radius: 6px; }
@@ -203,47 +473,76 @@
 :root[data-desktop][data-wafu] .settings-tabs button.on::after { display: none; }
 :root[data-desktop] .settings-body { grid-area: 2 / 2; align-content: start; overflow: auto; padding: 6px 22px 26px; }
 :root[data-desktop] .settings-body > * { animation: none; }
-/* One face and one set of sizes on every tab: 16 titles and amounts, 13 text and controls, 12 notes and labels.
- * Only the characters drawn as icons keep the display face. */
-:root[data-desktop][data-wafu] .settings-panel :not(.settings-feature-icon, .wafu-swatch) { font-family: var(--wa-f-body); }
+/* A tone may shade what is behind (app/wafu-concrete.css); this window leaves it as it is. */
+:root[data-desktop][data-wafu][data-tone] .settings-backdrop { background: none; }
+/* One face and one set of sizes on every tab: 16 titles and amounts, 13 text and controls, 12 notes and labels. */
+:root[data-desktop][data-wafu] .settings-panel * { font-family: var(--wa-f-body); }
 :root[data-desktop] .settings-body * { font-size: 13px !important; }
 :root[data-desktop] .settings-body :is(h3, .settings-data-stamp dd, .dividend-cash-preview strong) { font-size: 16px !important; }
 :root[data-desktop] .settings-body :is(small, .settings-feature-heading p, .settings-feature-status, .settings-feature-actions > span, .settings-data-stamp dt, .ai-key-badge, .wafu-intro-note, .ai-settings-status, .ai-free-tier-note, .earnings-ai-hint, .dividend-settings-error, .settings-disclaimer, .settings-disclaimer *) { font-size: 12px !important; }
-:root[data-desktop] .settings-body .settings-feature-icon { font-size: 20px !important; }
 :root[data-desktop][data-wafu] .settings-body :is(input, select, textarea, .free-quota-line) { font-weight: 400; }
 /* In the light tones the browser's own parts, such as an empty tick box or the calendar button, are light too. */
 :root[data-desktop]:is([data-tone='washi'], [data-tone='nasa'], [data-tone='concrete']) :is(input, select, textarea) { color-scheme: light; }
+/* Its controls are as high as those of the pages, and look like them: --btn-* above. */
+:root[data-desktop][data-wafu] .settings-body :is(.primary-button, .secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-batch > button, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .settings-danger-button, .exposure-settings-reset) { height: var(--ctl); min-height: 0; padding: 0 14px; font-weight: 500; letter-spacing: 0; border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] .settings-body :is(.secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .exposure-settings-reset) { color: var(--wa-ink); background: var(--btn-bg); border: 0; box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] .settings-body :is(.secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .exposure-settings-reset):hover:enabled { background: var(--btn-over); }
+:root[data-desktop][data-wafu] .settings-body .dividend-credit-on > button.active { color: var(--wa-accent); background: rgb(var(--wa-accent-rgb) / .14); }
+:root[data-desktop][data-wafu] .settings-body :is(input:not([type='checkbox'], [type='range'], [type='color']), select) { height: var(--ctl); min-height: 0; color: var(--wa-ink); }
+:root[data-desktop][data-wafu] .wafu-intro-choices { flex-wrap: wrap; height: auto; min-height: var(--ctl); }
+:root[data-desktop][data-wafu] .wafu-intro-choices > button { height: calc(var(--ctl) - 4px); }
+/* A switch as small as a switch is, with its word before it. */
+:root[data-desktop][data-wafu] .settings-toggle { --knob: var(--wa-panel-solid); flex: none; width: auto; height: 20px; min-height: 0; padding: 0 44px 0 0; color: var(--wa-muted); background: none; border-radius: 0; box-shadow: none; }
+:root[data-desktop][data-wafu] .settings-toggle.is-on { color: var(--wa-ink); background: none; }
+:root[data-desktop][data-wafu] .settings-toggle i { left: auto; right: 0; width: 36px; height: 20px; background: rgb(var(--wa-raise-rgb) / .18); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--wa-line-2); transform: none; transition: background .2s; }
+:root[data-desktop][data-wafu] .settings-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--wa-ink-2); border-radius: 50%; transition: transform .2s cubic-bezier(.22, .88, .36, 1); }
+:root[data-desktop][data-wafu] .settings-toggle.is-on i { background: var(--wa-accent); box-shadow: none; }
+:root[data-desktop][data-wafu] .settings-toggle.is-on i::after { background: var(--wa-on-accent); transform: translateX(16px); }
+:root[data-desktop][data-wafu]:is([data-tone='concrete'], [data-tone='nasa']) .settings-toggle i { border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu]:is([data-tone='concrete'], [data-tone='nasa']) .settings-toggle i::after { border-radius: 0; }
 /* Rows with a switch: the same space above and below, and the note uses the width there is. */
 :root[data-desktop] .settings-body .settings-feature-actions { padding: 12px 0; }
 :root[data-desktop] .settings-body .settings-feature-actions:last-child { padding-bottom: 0; }
 :root[data-desktop] .settings-body .settings-feature-actions > span { flex: 1; max-width: none; }
 :root[data-desktop] .settings-body :is(.wafu-intro-row + .settings-feature-actions, .dividend-settings-error) { margin-top: 14px; }
 :root[data-desktop] .wafu-theme-option small { word-break: keep-all; }
-@media (prefers-reduced-motion: reduce) { .desk-sidebar, .desk-tool .desk-icon, :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .settings-panel), :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { transition: none; animation: none; } }
+/* Nothing moves for ever: one endless animation has the whole window drawn sixty times a second for as long as it is open. */
+:root[data-desktop][data-wafu] :is(.wafu-notify.has-unread .wafu-notify-icon, .market-pill > span) { animation-iteration-count: 3; }
+:root[data-desktop] .wafu-perf-end { animation: wafu-perf-spin 2.4s cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .desk-sidebar, .desk-tool .ic, :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop, .settings-panel), :root[data-desktop] :is(.modal-backdrop, .confirm-backdrop) > * { transition: none; animation: none; } }
 
 /* ---------- Where the site's own styles need a stronger word ---------- */
 :root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-on-accent) !important; }
 :root[data-desktop][data-wafu][data-desk-blur] .desk-sidebar nav [aria-current='page'] small { color: var(--wa-ink) !important; }
-:root[data-desktop] .desk-status .market-pill.market-pill { display: inline-flex; width: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
+:root[data-desktop] .desk-status .market-pill.market-pill { display: inline-flex; width: auto; height: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
+:root[data-desktop] .desk-status .market-pill.market-pill > span { width: 8px; height: 8px; background: none; border: 1.5px solid var(--wa-muted); border-radius: 50%; box-shadow: none; animation: none; }
+:root[data-desktop] .desk-status .market-pill.market-pill.is-open > span { background: var(--wa-up); border-color: var(--wa-up); }
+:root[data-desktop] .desk-status .market-pill.market-pill:is(.is-pre, .is-post) > span { background: var(--wa-gold); border-color: var(--wa-gold); }
 :root[data-desktop][data-wafu] .desk-list tr[aria-selected='true'] > td :is(.price-button, .symbol-cell-button, .symbol-cell-button *, [class*='seal'], [class*='seal'] *) { color: inherit !important; background: none; border-color: currentColor; box-shadow: none; }
 :root[data-desktop][data-wafu] .delete-confirm { background: var(--wa-panel-solid); }
-:root[data-desktop] .delete-confirm > p { margin-bottom: 22px; }
+:root[data-desktop] .delete-confirm > p { margin-bottom: 18px; }
 :root[data-desktop][data-wafu] .toast .toast-undo { color: inherit; }
 /* Rows that a phone swipes or squeezes go on to a second line in a narrow window. */
 :root[data-desktop] :is(.filter-row, .technical-card-heading) { flex-wrap: wrap; row-gap: 8px; }
 :root[data-desktop] .technical-card-heading h3 { white-space: nowrap; }
-:root[data-desktop] .cf-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+:root[data-desktop] .roc-breakdown-modal table.roc-breakdown-table { min-width: 0; }
+/* The preview of an import has sixteen columns: the window is as wide as it can be, and they stand closer. */
+:root[data-desktop] .import-modal { width: min(1320px, 100%); }
+:root[data-desktop] .import-modal table.import-preview-table { min-width: 0; }
+:root[data-desktop] .import-preview-table :is(th, td) { padding: 8px 6px; }
+:root[data-desktop] .import-preview-table td.import-messages { min-width: 190px; }
+@media (max-width: 1300px) { :root[data-desktop] .import-preview-table :is(th, td) { white-space: normal; } :root[data-desktop] .import-preview-table td.import-messages { min-width: 120px; } }
+:root[data-desktop] .roc-breakdown-table :is(th, td) { padding-inline: 10px; }
 :root[data-desktop][data-wafu] .wafu-research { padding: 18px 20px 20px; background: var(--wa-panel); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); }
-:root[data-desktop][data-wafu] .wafu-research-body > .technical-panel { margin: 0; }
 
 .desk-symbol { display: flex; align-items: center; gap: 6px; }
 .desk-chart { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }
 .desk-chart:hover { color: var(--wa-accent); background: var(--desk-fill); }
-.desk-chart svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.desk-chart .ic { width: 17px; height: 17px; }
 /* A stock in the sidebar: symbol and company, today's line, price and today's change */
-.desk-sidebar nav .desk-stock { height: 44px; gap: 8px; font-variant-numeric: tabular-nums; }
+.desk-sidebar nav .desk-stock { height: calc(var(--desk-row) + 14px); gap: 8px; font-variant-numeric: tabular-nums; }
 .desk-sidebar .desk-stock b, .desk-sidebar .desk-stock small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; line-height: 1.35; }
-.desk-sidebar .desk-stock small { color: var(--wa-muted); font-size: 11.5px; font-weight: 400; }
+.desk-sidebar .desk-stock small { color: var(--wa-muted); font-size: 12px; font-weight: 400; }
 .desk-sidebar .desk-stock small.positive { color: var(--wa-up); }
 .desk-sidebar .desk-stock small.negative { color: var(--wa-down); }
 /* Where it gets tight the line gives way first; the company's name is cut, the symbol never. */
@@ -251,9 +550,8 @@
 .desk-sidebar .desk-stock > span:first-child small { width: 0; min-width: 100%; }
 .desk-spark { flex: 0 1 54px; min-width: 20px; height: 26px; }
 :root[data-desktop][data-wafu] .desk-spark .price-sparkline { display: block; width: 100%; height: 26px; }
-.desk-sidebar nav .desk-stock .desk-price { flex: none; min-width: 68px; text-align: right; }
+.desk-sidebar nav .desk-stock .desk-price { flex: none; min-width: 5.200em; text-align: right; }
 :root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] .price-sparkline :is(.sparkline-line, .sparkline-baseline) { stroke: var(--wa-on-accent) !important; }
 :root[data-desktop][data-wafu] .desk-sidebar nav [aria-current='page'] .price-sparkline .sparkline-fill { fill: none !important; }
 :root[data-desktop][data-wafu][data-desk-blur] .desk-sidebar nav [aria-current='page'] .price-sparkline :is(.sparkline-line, .sparkline-baseline) { stroke: var(--wa-ink) !important; }
-@media (max-width: 900px) { :root[data-desktop] { --desk-side: 228px; } .desk-sidebar { width: 228px; } }
-@media (max-width: 900px) { :root[data-desktop][data-desk-sidebar='off'] { --desk-side: 0px; } }
+@media (max-width: 900px) { :root[data-desktop][data-text-scale] { --side: 228px; } }

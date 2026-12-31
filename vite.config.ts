@@ -2,6 +2,7 @@ import { sites } from '@openai/sites-vite-plugin';
 import vinext from 'vinext';
 import { defineConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
+import { scaleType } from './lib/type-scale';
 
 const SITE_CREATOR_DATABASE_ID = 'cd1b13e7-b85b-4023-88a6-8522153c5a82';
 
@@ -59,6 +60,7 @@ export default defineConfig(async () => {
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
     plugins: [
+      { name: 'type-scale', enforce: 'pre', transform: (code: string, id: string) => (/\.css(\?|$)/.test(id) && !id.includes('node_modules') ? { code: scaleType(code), map: null } : undefined) },
       vinext(),
       sites(),
       cloudflare({

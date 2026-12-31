@@ -106,7 +106,7 @@
 .error small { max-width: 520px; color: var(--wa-muted); font-size: 11px; line-height: 1.55; }
 .error small.aiError { color: var(--wa-down); }
 .errorActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.error button.aiButton { color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border-color: var(--wa-accent); }
+.error button.aiButton { --ic-dot: currentColor; color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border-color: var(--wa-accent); }
 .error button.aiAlt { color: var(--wa-ink-2); background: none; border-color: var(--wa-line); }
 .aiBanner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 27px 16px; padding: 10px 14px; color: var(--wa-ink-2); background: rgb(var(--wa-accent-rgb, 157 188 240) / .08); border: 1px dashed var(--wa-accent); border-radius: 10px; font-size: 11.5px; line-height: 1.5; }
 .aiBanner b { color: var(--wa-accent); font-size: 12px; letter-spacing: .04em; }
@@ -122,3 +122,16 @@
 :global([data-tone='concrete']) .chartBar { rx: 1px; }
 :global([data-tone='concrete']) :is(.chartBarActive, .tooltipBox) { filter: none; }
 :global([data-tone='concrete']) .tooltipBox { stroke: var(--wa-ink-2); rx: 1px; }
+
+/* 桌面版 (app/desktop.css): the page of a stock is the panel; the blocks start at the edge of the tabs, every control is --ctl high,
+ * and the way back is in the window's own bar. */
+:global(:root[data-desktop]) .section { background: none; border-top: 0; }
+:global(:root[data-desktop]) .header { align-items: flex-start; padding: 0 0 16px; }
+:global(:root[data-desktop]) :is(.header p, .historyHeader p) { display: none; }
+:global(:root[data-desktop]) :is(.header, .error, .aiBanner) button { height: var(--ctl); min-height: 0; padding: 0 14px; font-size: 13px; font-weight: 500; border-radius: var(--btn-r); }
+:global(:root[data-desktop]) :is(.header button, .error button:not(.aiButton), .aiBanner button) { color: var(--wa-ink); background: var(--btn-bg); border: 0; box-shadow: var(--btn-edge); }
+:global(:root[data-desktop]) :is(.header button, .error button:not(.aiButton), .aiBanner button):hover { color: var(--wa-ink); background: var(--btn-over); }
+:global(:root[data-desktop]) .header button.returnButton { display: none; }
+:global(:root[data-desktop]) .grid { padding: 0 0 14px; }
+:global(:root[data-desktop]) :is(.loading, .error, .aiBanner) { margin-inline: 0; }
+:global(:root[data-desktop]) .section footer { padding-inline: 0; background: none; }

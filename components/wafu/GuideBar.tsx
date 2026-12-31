@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Icon, { type IconName } from '@/components/Icon';
 import { next as nextTrack, toggle as toggleMusic, useMusic } from '@/lib/wafu/music';
 import { playSfx } from '@/lib/wafu/sfx';
 import type { WafuTheme } from '@/lib/wafu/theme';
 
 export type GuideSection = { id: string; label: string };
-export type GuideAction = { id: string; label: string; icon: string; run: () => void };
+export type GuideAction = { id: string; label: string; icon: IconName; run: () => void };
 
 /**
  * 底部引導條 (like the bar at the bottom of an iPhone): swipe left or right to move between the
@@ -100,7 +101,7 @@ export default function GuideBar({ theme, sections, current, onGo, actions }: {
         <span className="wafu-quick-grip" aria-hidden="true" />
         <div className="wafu-quick-grid">
           {actions.map((action, order) => <button key={action.id} type="button" style={{ ['--k' as string]: order }} onClick={() => { setSheet(false); action.run(); }}>
-            <i aria-hidden="true">{action.icon}</i><span>{action.label}</span>
+            <i aria-hidden="true"><Icon name={action.icon} /></i><span>{action.label}</span>
           </button>)}
         </div>
         <div className="wafu-quick-sections">
@@ -108,8 +109,8 @@ export default function GuideBar({ theme, sections, current, onGo, actions }: {
         </div>
         {music.tracks.length > 0 && <div className="wafu-quick-music">
           <span className="wafu-quick-music-title"><small>背景音樂</small><b>{music.current?.title ?? music.tracks[0].title}</b></span>
-          <button type="button" onClick={toggleMusic} aria-label={music.playing ? '暫停' : '播放'}>{music.playing ? '❚❚' : '▶'}</button>
-          {music.tracks.length > 1 && <button type="button" onClick={nextTrack} aria-label="下一首">⏭</button>}
+          <button type="button" onClick={toggleMusic} aria-label={music.playing ? '暫停' : '播放'}><Icon name={music.playing ? 'pause' : 'play'} /></button>
+          {music.tracks.length > 1 && <button type="button" onClick={nextTrack} aria-label="下一首"><Icon name="next" /></button>}
         </div>}
       </div>
     </div>}

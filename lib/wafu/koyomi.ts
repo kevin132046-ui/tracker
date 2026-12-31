@@ -1,6 +1,6 @@
 /**
- * 暦 details for the 和風 header (from the prototype): the current 二十四節氣 and the traditional
- * two-hour 刻, both on Japan time.
+ * 暦 details for the 和風 header (from the prototype): the current 二十四節氣, on Japan time, and the
+ * traditional two-hour 刻 of the clock it stands under.
  */
 const sekki: ReadonlyArray<readonly [number, number, string]> = [
   [1, 5, '小寒'], [1, 20, '大寒'], [2, 4, '立春'], [2, 19, '雨水'], [3, 5, '驚蟄'], [3, 20, '春分'],
@@ -11,9 +11,9 @@ const sekki: ReadonlyArray<readonly [number, number, string]> = [
 const jikan = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
 function tokyo(timestamp: number) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(timestamp));
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }).formatToParts(new Date(timestamp));
   const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
-  return { month: get('month'), day: get('day'), hour: get('hour') % 24 };
+  return { month: get('month'), day: get('day') };
 }
 
 /** The solar term in effect (approximate fixed dates, good to a day). */
@@ -25,7 +25,6 @@ export function sekkiOf(timestamp: number) {
 }
 
 /** 子の刻 (23:00–01:00) … 亥の刻 (21:00–23:00). */
-export function jikanOf(timestamp: number) {
-  const { hour } = tokyo(timestamp);
+export function jikanOf(hour: number) {
   return `${jikan[Math.floor(((hour + 1) % 24) / 2)]}の刻`;
 }

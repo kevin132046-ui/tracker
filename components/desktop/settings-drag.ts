@@ -1,8 +1,9 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
-/** Where 設定 was left; it opens there again until the app is closed. */
+/** Where 設定 was left, in the window's pixels; it opens there again until the app is closed. */
 const place = { x: 0, y: 0 };
-const put = (panel: HTMLElement) => { panel.style.translate = `${place.x}px ${place.y}px`; };
+// 文字大小 enlarges the panel (--z), and with it the distance it is moved by.
+const put = (panel: HTMLElement) => { panel.style.translate = `calc(${place.x}px / var(--z)) calc(${place.y}px / var(--z))`; };
 
 /** Desktop app, ref of the 設定 window: opens where it was left. */
 export const placeSettings = (panel: HTMLElement | null) => { if (panel) put(panel); };

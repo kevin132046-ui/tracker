@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { CsvTrade } from '@/lib/trade-csv';
 import { tradesToCsv } from '@/lib/trade-csv';
 import { applyTradeChanges, type BatchChanges } from '@/lib/trade-batch';
@@ -126,7 +127,7 @@ export default function TradeReconcileDialog({ trades, today, onClose, onApplied
     <section className="import-modal recon-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header>
         <div><p className="eyebrow">Data check</p><h2 id={titleId}>整理選擇權紀錄</h2></div>
-        <button type="button" className="close-button" onClick={onClose} disabled={busy} aria-label="關閉">×</button>
+        <button type="button" className="close-button" onClick={onClose} disabled={busy} aria-label="關閉"><Icon name="close" /></button>
       </header>
       <div className="import-body">
         {!units.length

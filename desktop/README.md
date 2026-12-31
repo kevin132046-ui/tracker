@@ -67,7 +67,7 @@ Linux 以 root 執行 Electron 時要加 `--no-sandbox`（例如在容器裡）�
 ```bash
 cd desktop
 npm run dist:linux   # release/ 裡產生 AppImage 與 deb
-npm run dist:win     # 在 Windows 上產生安裝檔（NSIS）與免安裝 zip
+npm run dist:win     # 在 Windows 上產生安裝版（Setup .exe）與免安裝版（Portable .zip）
 npm run dist:mac     # 在 Mac 上產生 .dmg，給和這台同一種晶片的 Mac
 ```
 
@@ -75,5 +75,5 @@ Mac 版只有臨時（ad-hoc）簽章，沒有 Apple 開發者憑證，也沒有
 
 網站建置（`../dist`）和內建背景會放進安裝檔的 `resources/`，workerd 執行檔則從 `app.asar` 解開，才能被啟動。
 
-正式發佈交給 `.github/workflows/desktop.yml`：PR 動到 `desktop/` 時會打包並跑煙霧測試（安裝檔放在 workflow 的 artifacts）；推送 `desktop-v*` 標籤時另外建立 GitHub Release。
+正式發佈交給 `.github/workflows/desktop.yml`：PR 動到 `desktop/` 時會打包並跑煙霧測試（每個檔案在那次執行的頁面上各有自己的下載）；推送 `desktop-v*` 標籤時另外建立 GitHub Release。
 

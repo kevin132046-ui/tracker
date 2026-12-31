@@ -48,10 +48,37 @@
 :root[data-wafu] .side-nav .wafu-nav-halo { display: none; }
 :root[data-wafu] .side-nav :is(a, .settings-nav-button, .background-trigger):focus-visible { outline: 2px solid var(--sw); outline-offset: -2px; }
 
-/* Rows become columns on tablets and phones. */
+/* Rows become columns on tablets and phones; the page scrolls under the strip, so it is opaque.
+   Every button is at least as wide as its own words: no label lies on the next one, in any language. */
 @media (max-width: 1180px) {
+  :root[data-wafu] .side-nav { max-width: 100%; background: var(--wa-bar-ground); }
+  :root[data-wafu] .side-nav > *, :root[data-wafu] .side-nav .background-trigger { flex: 1 0 auto; width: auto; }
+  :root[data-wafu] .side-nav :is(a, .settings-nav-button, .background-trigger) { justify-content: center; padding-inline: clamp(5px, 5vw - 32px, 12px); }
   :root[data-wafu] .side-nav > :is(a, .settings-nav-button)::after { left: auto; top: 10px; bottom: 10px; right: 0; width: 1px; height: auto; }
   :root[data-wafu] .side-nav :is(a.active, .settings-nav-button.active), :root[data-wafu] .side-nav :is(a.active, .settings-nav-button.active):hover { box-shadow: inset 0 -3px 0 var(--sw); }
+}
+
+@media (max-width: 720px) {
+  :root[data-wafu] .side-nav :is(.background-control, .background-trigger) { min-width: 0; }
+  .side-nav:has(.background-mode-switch) ~ .dashboard { --strip: 98px; } /* a picture of one's own adds a second row */
+  :root[data-tone='nasa'] .side-nav:has(.background-mode-switch) ~ .dashboard { --strip: 118px; }
+}
+/* The longer words of Japanese and English: tighter, then without the icons, and on a phone under small ones. */
+@media (max-width: 1180px) {
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, .settings-nav-button, .background-control, .background-trigger) { min-width: 0; }
+  :root[data-wafu]:lang(en) .side-nav :is(a, button) > span { letter-spacing: .02em; }
+}
+@media (min-width: 721px) and (max-width: 820px) { :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, .settings-nav-button, .background-trigger)::before { display: none; } }
+@media (min-width: 721px) and (max-width: 940px) { :root[data-wafu]:is(:lang(ja), :lang(en)) .background-control:has(.background-mode-switch) .background-trigger > span { display: none; } } /* 原始／圖片 stand beside it */
+@media (min-width: 521px) and (max-width: 720px) { :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, button):not(.wafu-nav-ai) .wafu-nav-glyph { display: none; } }
+@media (max-width: 520px) {
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, .settings-nav-button, .background-trigger) { grid-auto-flow: row; gap: 3px; padding-inline: 2px; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, .settings-nav-button, .background-trigger)::before { display: none; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, .settings-nav-button, .background-trigger) .wafu-nav-glyph { display: grid; width: 20px; height: 20px; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav .wafu-nav-glyph > * { width: 20px; height: 20px; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav :is(a, button) > span { font-size: clamp(8.5px, 2.6vw, 11px); letter-spacing: 0; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav .background-mode-switch { gap: 1px; padding: 2px; }
+  :root[data-wafu]:is(:lang(ja), :lang(en)) .side-nav .background-mode-switch button { padding: 0 1px; font-size: clamp(8px, 2.3vw, 10px); }
 }
 
 /* The mobile home bar keeps its own look; its icons take the item colours too. */

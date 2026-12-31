@@ -2,6 +2,7 @@
 
 import type { FormEvent } from 'react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import { useDesktop } from '@/lib/desktop';
 import type { EarningsReminder } from '@/lib/earnings';
 import type { CustomEvent, ExposureInput, GroupMode } from '@/lib/exposure';
@@ -210,7 +211,7 @@ function ExposurePanel({ inputs, earnings, cashLike, unrealized, todayKey, color
           </div>
           <button type="button" className={`exposure-toggle ${includeCash ? 'is-on' : ''}`} role="switch" aria-checked={includeCash} onClick={() => setIncludeCash((value) => !value)}><i aria-hidden="true" />含類現金</button>
         </>}
-        <button type="button" className="exposure-open" aria-expanded={open} aria-controls={`${panelId}-body`} onClick={toggleOpen}>{open ? '收合' : '展開'}<span aria-hidden="true">▾</span></button>
+        <button type="button" className="exposure-open" aria-expanded={open} aria-controls={`${panelId}-body`} onClick={toggleOpen}>{open ? '收合' : '展開'}<span aria-hidden="true"><Icon name="down" inline /></span></button>
       </div>
     </div>
 
@@ -297,7 +298,7 @@ function ExposurePanel({ inputs, earnings, cashLike, unrealized, todayKey, color
                   <small>{item.timing === 'pre' ? '盤前' : item.timing === 'post' ? '盤後' : item.daysAway === 0 ? '今天' : `${item.daysAway} 天後`}</small>
                 </div>
                 <span className="exposure-weight">{percent(item.share)}</span>
-                {item.kind === 'custom' && <button type="button" className="exposure-remove" aria-label={`刪除 ${item.ticker} ${item.label}`} onClick={() => removeEvent(item.key.slice(2))}>×</button>}
+                {item.kind === 'custom' && <button type="button" className="exposure-remove" aria-label={`刪除 ${item.ticker} ${item.label}`} onClick={() => removeEvent(item.key.slice(2))}><Icon name="close" /></button>}
               </li>)}
             </ul> : <p className="exposure-note">{eventWindowDays} 天內沒有持股的財報或自訂事件。</p>}
             {eventFormOpen ? <form className="exposure-event-form" onSubmit={addEvent}>
@@ -308,7 +309,7 @@ function ExposurePanel({ inputs, earnings, cashLike, unrealized, todayKey, color
               </select></label>
               <label htmlFor={`${panelId}-ev-label`}>名稱<input id={`${panelId}-ev-label`} required maxLength={maxEventLabelLength} placeholder="例如 新品發表" value={eventDraft.label} onChange={(event) => setEventDraft({ ...eventDraft, label: event.target.value })} /></label>
               <div className="exposure-pop-actions"><button type="button" onClick={() => setEventFormOpen(false)}>取消</button><button type="submit" className="exposure-primary">新增</button></div>
-            </form> : heldTickers.length > 0 && <button type="button" className="exposure-add" onClick={() => setEventFormOpen(true)}>＋ 自訂事件</button>}
+            </form> : heldTickers.length > 0 && <button type="button" className="exposure-add" onClick={() => setEventFormOpen(true)}><Icon name="add" inline />自訂事件</button>}
           </section>
         </div>
 

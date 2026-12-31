@@ -85,6 +85,7 @@ const prefsLeftOut = new Set([
   'optionflow-assistant-session',
   'optionflow-ai-models',
   'optionflow-op-photo',
+  'optionflow-op-clip',
   'optionflow-custom-background',
   'optionflow-pending-background',
   'optionflow-pending-background-mode',

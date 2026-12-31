@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import CrestMark from '@/components/wafu/CrestMark';
+import Emblem from '@/components/wafu/Emblem';
 import NavIcon from '@/components/wafu/NavIcon';
 import type { WafuTheme } from '@/lib/wafu/theme';
 
@@ -48,7 +49,7 @@ export default function HomeBar({ theme, active, settingsOpen, assistant, onSect
     {item('overview', '總覽', <NavIcon name="overview" />, () => onSection('overview'))}
     {item('positions', '持倉', <NavIcon name="positions" />, () => onSection('positions'))}
     {item('returns', '收益', <NavIcon name="returns" />, () => onSection('returns'))}
-    {assistant && item('ai', 'AI', <CrestMark theme={theme} size={24} spin={assistant.open} />, assistant.toggle, { 'aria-haspopup': 'dialog', 'aria-expanded': assistant.open })}
+    {assistant && item('ai', 'AI', <Emblem theme={theme} size={24} />, assistant.toggle, { 'aria-haspopup': 'dialog', 'aria-expanded': assistant.open })}
     {item('settings', '設定', <NavIcon name="settings" />, onSettings, { 'aria-haspopup': 'dialog' })}
     <div className="wafu-homebar-more" ref={moreRef}>
       {item('more', '更多', more, () => setMoreOpen((open) => !open), { 'aria-haspopup': 'menu', 'aria-expanded': moreOpen })}

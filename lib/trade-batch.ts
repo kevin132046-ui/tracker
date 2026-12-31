@@ -29,11 +29,12 @@ export function chunkChanges<T>(changes: BatchChanges<T>): Array<BatchChanges<T>
   return chunks;
 }
 
-/** One /api/trades/batch request (at most maxBatchOperations changes, applied together or not at all). */
-export async function postTradeBatch<T>(chunk: BatchChanges<T>, changeTag?: TradesChangeTag) {
+/** One /api/trades/batch request (at most maxBatchOperations changes, applied together or not at all); returns the updated and new trades. */
+export async function postTradeBatch<T>(chunk: BatchChanges<T>, changeTag?: TradesChangeTag): Promise<Array<T & { id: number }>> {
   const response = await fetch('/api/trades/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...chunk, changeTag }) });
-  const payload = await response.json().catch(() => ({})) as { error?: string };
+  const payload = await response.json().catch(() => ({})) as { error?: string; trades?: Array<T & { id: number }> };
   if (!response.ok) throw new Error(payload.error ?? `儲存失敗（${response.status}）`);
+  return payload.trades ?? [];
 }
 
 /** Sends the changes in chunks; reports progress after each request. Stops at the first failure. */

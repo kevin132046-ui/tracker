@@ -5,34 +5,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import DeskMenu from '@/components/desktop/DeskMenu';
 import type { DeskMenuItem, DeskMenuState } from '@/components/desktop/DeskMenu';
 import WindowLights from '@/components/desktop/WindowLights';
+import Icon from '@/components/Icon';
 import SearchInput from '@/components/wafu/SearchInput';
 import type { DeskView } from '@/lib/desk-nav';
 import { currentEntry, deskViews, symbolOf } from '@/lib/desk-nav';
-import { deskEntry, runDesktop, shortcut, stepDesk, useDeskNav } from '@/lib/desktop';
+import { deskEntry, dropViews, fenceViews, runDesktop, shortcut, stepDesk, useDeskNav } from '@/lib/desktop';
+import { warmTechnical } from '@/lib/technical-data';
 import { toggle as toggleMusic, useMusic } from '@/lib/wafu/music';
 
-const icons = {
-  sidebar: <><rect x="2" y="3" width="13" height="11" rx="2" /><path d="M6.5 3v11" /></>,
-  back: <path d="m10.500 3.500-5 5 5 5" />,
-  forward: <path d="m6.500 3.500 5 5-5 5" />,
-  refresh: <><path d="M14 8.500a5.500 5.500 0 1 1-1.700-4" /><path d="M14 2v3.500h-3.500" /></>,
-  add: <path d="M8.500 3v11M3 8.500h11" />,
-  more: <><circle cx="8.500" cy="8.500" r="6" /><path d="M5.800 8.500h.01M8.500 8.500h.01M11.200 8.500h.01" strokeWidth="2" /></>,
-  ai: <path d="M8.500 2.500 10 7l4.500 1.500L10 10l-1.500 4.500L7 10 2.500 8.500 7 7Z" />,
-  search: <><circle cx="7.500" cy="7.500" r="4.500" /><path d="m11 11 3.500 3.500" /></>,
-  settings: <><path d="M7.33 3.64 7.51 1.87 9.49 1.87 9.67 3.64 11.11 4.24 12.49 3.11 13.89 4.51 12.76 5.89 13.36 7.33 15.13 7.51 15.13 9.49 13.36 9.67 12.76 11.11 13.89 12.49 12.49 13.89 11.11 12.76 9.67 13.36 9.49 15.13 7.51 15.13 7.33 13.36 5.89 12.76 4.51 13.89 3.11 12.49 4.24 11.11 3.64 9.67 1.87 9.49 1.87 7.51 3.64 7.33 4.24 5.89 3.11 4.51 4.51 3.11 5.89 4.24Z" /><circle cx="8.500" cy="8.500" r="2.100" /></>,
-  overview: <><rect x="2.500" y="2.500" width="5" height="5" rx="1" /><rect x="9.500" y="2.500" width="5" height="5" rx="1" /><rect x="2.500" y="9.500" width="5" height="5" rx="1" /><rect x="9.500" y="9.500" width="5" height="5" rx="1" /></>,
-  positions: <path d="M6 4h9M6 8.500h9M6 13h9M2.500 4h.01M2.500 8.500h.01M2.500 13h.01" />,
-  returns: <path d="M2.500 13 6.500 8l3 2.500 5-7M11 3.500h3.500V7" />,
-  market: <path d="M2 9h3l2-5 3 9 2-4h3" />,
-  risk: <path d="M8.500 2 14 4.500v4c0 3.200-2.300 5.300-5.500 6.500C5.300 13.800 3 11.700 3 8.500v-4Z" />,
-  broker: <path d="M2.500 7 8.500 3l6 4ZM4 7.500V13M8.500 7.500V13M13 7.500V13M2.500 14.500h12" />,
-};
-const Icon = ({ name }: { name: keyof typeof icons }) => <svg className="desk-icon" viewBox="0 0 17 17" aria-hidden="true">{icons[name]}</svg>;
-
 const sidebarKey = 'optionflow-desk-sidebar';
-/** --desk-side in app/desktop.css. */
-const sidebarWidth = 256;
 const dialogs = '.modal-backdrop, .confirm-backdrop, .settings-backdrop, .wafu-assistant-backdrop';
 const popover = ':is([aria-haspopup], [role="combobox"])[aria-expanded="true"]';
 /** The window Esc is meant for; none while an open list, calendar or the notices take the key. */
@@ -103,8 +84,10 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
     if (sidebar) delete root.dataset.deskSidebar; else root.dataset.deskSidebar = 'off';
     if (shownSidebar.current === sidebar) return;
     shownSidebar.current = sidebar;
+    dropViews();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    document.querySelectorAll('.page-frame, .desk-lead').forEach((part) => part.animate({ translate: [`${sidebar ? -sidebarWidth : sidebarWidth}px 0`, '0 0'] }, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+    const width = document.querySelector<HTMLElement>('.desk-sidebar')?.offsetWidth ?? 0;
+    document.querySelectorAll('.page-frame, .desk-lead').forEach((part) => part.animate({ translate: [`${sidebar ? -width : width}px 0`, '0 0'] }, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
   }, [sidebar]);
   // The window's buttons and selections go grey while another window is in front.
   useEffect(() => {
@@ -147,7 +130,10 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
   });
   useEffect(() => {
     // Decided before anything else hears the key: a dialog that closes itself must not take the one below along.
-    const aim = (event: KeyboardEvent) => { if (event.key === 'Escape') escaping.current = topWindow(); };
+    const aim = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') escaping.current = topWindow();
+      if (event.key === 'Tab') fenceViews();
+    };
     const listen = (event: KeyboardEvent) => onKey.current(event);
     window.addEventListener('keydown', aim, true);
     window.addEventListener('keydown', listen);
@@ -197,6 +183,9 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
     next?.focus();
     next?.click();
   };
+  // Resting on a stock looks like it is about to be opened: its figures are fetched meanwhile.
+  const resting = useRef(0);
+  const rest = (stock: string) => { window.clearTimeout(resting.current); resting.current = window.setTimeout(() => warmTechnical(stock), 120); };
   const title = symbol ?? deskViews.find(([id]) => id === entry as DeskView)?.[1] ?? '';
 
   return <>
@@ -206,7 +195,7 @@ export default function DeskChrome({ actions, stocks, broker, subtitle, companyO
         <h3>投資組合</h3>
         {views.map(([id, label]) => <button key={id} type="button" aria-current={entry === id ? 'page' : undefined} onClick={() => actions.open(id)}><Icon name={id} /><span>{label}</span></button>)}
         {stocks.length > 0 && <h3>個股</h3>}
-        {stocks.map((stock) => <button key={stock.symbol} type="button" className="desk-stock" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
+        {stocks.map((stock) => <button key={stock.symbol} type="button" className="desk-stock" aria-current={symbol === stock.symbol ? 'page' : undefined} onClick={() => actions.open(`$${stock.symbol}`)} onPointerEnter={() => rest(stock.symbol)} onPointerLeave={() => window.clearTimeout(resting.current)} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, items: actions.stockMenu(stock.symbol) }); }}>
           <span><b>{stock.symbol}</b><small>{stock.option ? '選擇權' : stock.company}</small></span>
           <i className="desk-spark">{stock.chart}</i>
           <span className="desk-price"><b>{stock.price || '—'}</b><small className={stock.change === null ? '' : stock.change >= 0 ? 'positive' : 'negative'}>{stock.change === null ? '—' : `${stock.change >= 0 ? '+' : '−'}${Math.abs(stock.change * 100).toFixed(2)}%`}</small></span>

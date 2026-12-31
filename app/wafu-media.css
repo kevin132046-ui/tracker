@@ -93,12 +93,14 @@
 .wafu-media-theme h4 { margin: 0 0 8px; font-family: var(--wa-f-display); font-size: 14px; color: var(--wa-ink); }
 .wafu-media-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .wafu-media-thumb { width: 52px; height: 38px; flex: none; display: grid; place-items: center; overflow: hidden; color: var(--wa-muted); background: rgb(var(--wa-raise-rgb) / .05); border: 1px solid var(--wa-line); border-radius: var(--wa-r); }
+.wafu-media-thumb > video { width: 100%; height: 100%; object-fit: cover; }
 .wafu-media-thumb > span { width: 100%; height: 100%; display: grid; place-items: center; background-size: cover; background-position: center; }
 .wafu-media-thumb.is-sil { background: #d9cfb7; }
 .wafu-media-thumb.is-sil > span[style] { background: #1c1712; mask-size: contain; mask-position: center; mask-repeat: no-repeat; -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; }
 .wafu-media-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .wafu-media-info b { font-size: 13px; color: var(--wa-ink); }
 .wafu-media-info small { color: var(--wa-muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wafu-media-info small.is-hint { white-space: normal; }
 .wafu-media-row button { flex: none; padding: 5px 11px; font-size: 12.5px; color: var(--wa-accent); background: transparent; border: 1px solid var(--wa-accent); border-radius: var(--wa-r); cursor: pointer; }
 .wafu-media-row button.is-quiet { color: var(--wa-muted); border-color: var(--wa-line-2); }
 .wafu-media-row button:disabled { opacity: .5; cursor: default; }
@@ -178,8 +180,6 @@ span.wafu-notify-icon, span.wafu-notify-icon > svg { display: block; }
 :root[data-perf='lite'] .wafu-bd-photo { animation: none; translate: none; will-change: auto; }
 :root[data-perf='lite'] .wafu-bd-beam, :root[data-perf='lite'] .wafu-bd-lantern { animation: none; will-change: auto; }
 :root[data-perf='lite'] .wafu-nav-halo, :root[data-perf='lite'] .wafu-homebar-halo { animation: none; }
-:root[data-perf='lite'][data-wafu] .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(var(--wa-bg-rgb) / .94); }
-:root[data-perf='lite'][data-home-bar] .wafu-homebar { backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-perf='lite'] .wafu-notify.has-unread .wafu-notify-icon { animation: none; }
 /* Shuffle: lit while on. */
 .wafu-music-shuffle { display: grid; place-items: center; }

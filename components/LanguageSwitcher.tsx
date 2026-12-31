@@ -140,6 +140,24 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['月選擇權到期', '月次オプション満期', 'Monthly option expiry'], ['週選', '週次', 'Weekly'], ['月選', '月次', 'Monthly'], ['距今', '残り', 'from today'], ['已過', '経過', 'passed'], ['非交易日', '非取引日', 'Non-trading day'], ['清除', 'クリア', 'Clear'],
   ['選擇權快速策略', 'オプションのクイック戦略', 'Option quick strategies'], ['快速策略', 'クイック戦略', 'Quick strategies'],
   ['賣 PUT', 'PUT 売り', 'Sell PUT'], ['賣 CALL', 'CALL 売り', 'Sell CALL'], ['買 PUT', 'PUT 買い', 'Buy PUT'], ['買 CALL', 'CALL 買い', 'Buy CALL'],
+  // 組合策略 (components/ComboEntry): longest phrases first, since each replacement works on part of the text.
+  ['多腿組合策略', '複数レッグの戦略', 'Multi-leg strategies'], ['組合策略', '複合戦略', 'Combinations'], ['PUT 價差加 CALL 價差，共四腿', 'PUT スプレッド＋CALL スプレッド（4 レッグ）', 'A PUT spread and a CALL spread, four legs'],
+  ['同一個履約價的 PUT 與 CALL', '同じ行使価格の PUT と CALL', 'A PUT and a CALL at one strike'], ['較低的 PUT 與較高的 CALL', '低い PUT と高い CALL', 'A lower PUT and a higher CALL'],
+  ['兩個不同履約價的 PUT，一賣一買', '行使価格の異なる PUT を売り・買い 1 つずつ', 'Two PUTs at different strikes, one sold and one bought'], ['兩個不同履約價的 CALL，一賣一買', '行使価格の異なる CALL を売り・買い 1 つずつ', 'Two CALLs at different strikes, one sold and one bought'],
+  ['賣出跨式', 'ストラドル売り', 'Short straddle'], ['買進跨式', 'ストラドル買い', 'Long straddle'], ['賣出勒式', 'ストラングル売り', 'Short strangle'], ['買進勒式', 'ストラングル買い', 'Long strangle'],
+  ['賣出 PUT 價差', 'PUT スプレッド売り', 'Short PUT spread'], ['買進 PUT 價差', 'PUT スプレッド買い', 'Long PUT spread'], ['賣出 CALL 價差', 'CALL スプレッド売り', 'Short CALL spread'], ['買進 CALL 價差', 'CALL スプレッド買い', 'Long CALL spread'],
+  ['賣出鐵兀鷹', 'アイアンコンドル売り', 'Short iron condor'], ['買進鐵兀鷹', 'アイアンコンドル買い', 'Long iron condor'],
+  ['跨式', 'ストラドル', 'Straddle'], ['勒式', 'ストラングル', 'Strangle'], ['PUT 價差', 'PUT スプレッド', 'PUT spread'], ['CALL 價差', 'CALL スプレッド', 'CALL spread'], ['鐵兀鷹', 'アイアンコンドル', 'Iron condor'],
+  ['填好每一腿的成交價，就會算出淨收或淨付的權利金。', '各レッグの約定価格を入力すると、受払プレミアムの合計を計算します。', 'Enter the fill price of every leg to see the net premium.'],
+  ['履約價的高低和一般', '行使価格の並びが通常の', 'The strikes run the other way round than in a usual '], ['相反，請再確認。', 'と逆です。ご確認ください。', '; please check them.'],
+  ['每組淨收', '1 組あたり受取', 'Net credit per set'], ['每組淨付', '1 組あたり支払', 'Net debit per set'], ['目前每組', '現在 1 組あたり', 'Now, per set'], ['平倉每組', '決済時 1 組あたり', 'Closing, per set'], [' 組 =', ' 組 =', ' sets ='],
+  ['兩腿同一個履約價', '両レッグとも同じ行使価格', 'one strike for both legs'], ['填入 賣 PUT', '入力先：PUT 売り', 'fills in: Sell PUT'], ['填入 賣 CALL', '入力先：CALL 売り', 'fills in: Sell CALL'], ['填入 買 PUT', '入力先：PUT 買い', 'fills in: Buy PUT'], ['填入 買 CALL', '入力先：CALL 買い', 'fills in: Buy CALL'], ['目前價', '現在値', 'Price now'], ['正常交易時段', '通常取引', 'regular session'], ['個股', '銘柄', 'Stocks'], ['同左', '左と同じ', 'same'], ['組成', '構成', 'Leg'], ['組數', '組数', 'Sets'],
+  ['手續費（合計）', '手数料（合計）', 'Fees (total)'], ['擔保（合計）', '担保（合計）', 'Collateral (total)'], ['自動計算', '自動計算', 'automatic'], ['自動 ', '自動 ', 'auto '],
+  ['買進的一腿已涵蓋風險，不需另外的擔保', '買いレッグがリスクを補うため、追加の担保は不要です', 'The bought leg covers the risk; no extra collateral'],
+  ['會存成 ', '保存先：', 'Saved as '], ['，備註標上', '、メモに', ', tagged in the notes as '], ['最大虧損', '最大損失', 'Max loss'], ['到期時不賺不賠的股價（已計入手續費）', '満期時に損益ゼロとなる株価（手数料込み）', 'Share price at expiry with neither gain nor loss (fees included)'],
+  ['以到期時計算；提早平倉或被指派，結果會不同。', '満期時点の計算です。途中決済や割当では結果が変わります。', 'Worked out at expiry; closing early or assignment gives a different result.'],
+  ['請填寫每一腿的履約價', '各レッグの行使価格を入力してください', 'Enter the strike of every leg'], ['請填寫每一腿的成交價', '各レッグの約定価格を入力してください', 'Enter the fill price of every leg'],
+  ['請填寫每一腿的平倉價（到期歸零填 0）', '各レッグの決済価格を入力してください（満期で無価値なら 0）', 'Enter the closing price of every leg (0 if it expired worthless)'], ['同一種選擇權的兩腿要用不同的履約價', '同じ種類の 2 レッグには異なる行使価格が必要です', 'Two legs of the same kind need different strikes'],
   ['履約價快選', '行使価格クイック選択', 'Strike picks'], ['輸入 Ticker 後會顯示現價附近的履約價', 'Ticker を入力すると現在値付近の行使価格を表示します', 'Strikes near the price show after you enter a ticker'], ['現價附近的履約價', '現在値付近の行使価格', 'Strikes near the price'],
   ['賣出 PUT 擔保：履約價', 'PUT 売りの担保：行使価格', 'Short PUT collateral: strike'], ['自動填入擔保', '担保を自動入力', 'Fill in collateral'], ['已套用', '適用済み', 'Applied'],
   ['損益兩平', '損益分岐点', 'Breakeven'], ['最大獲利', '最大利益', 'Max profit'], ['無上限', '上限なし', 'Unlimited'], ['若到期歸零的年化報酬', '満期で価値ゼロの場合の年率リターン', 'Annualized return if it expires worthless'], ['隱含波動率', 'インプライド・ボラティリティ', 'Implied volatility'],
@@ -159,7 +177,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['快到期（7 天內）', 'まもなく満期（7 日以内）', 'Expiring soon (7 days)'], ['7 天內沒有到期的選擇權。', '7 日以内に満期のオプションはありません。', 'No options expire within 7 days.'], ['30 天內財報', '30 日以内の決算', 'Earnings within 30 days'], ['30 天內沒有已知的財報日。', '30 日以内に判明している決算日はありません。', 'No known earnings dates within 30 days.'],
   ['30 天內財報與事件', '30 日以内の決算とイベント', 'Earnings and events within 30 days'], ['30 天內沒有已知的財報日或自訂事件。', '30 日以内に判明している決算日やカスタムイベントはありません。', 'No known earnings dates or custom events within 30 days.'], ['（依主題）', '（テーマ別）', ' (by theme)'], ['（依產業）', '（業種別）', ' (by sector)'],
   ['主題、自訂事件和類現金清單存在網站資料庫，所有裝置共用，每日彙總也會用到。', 'テーマ、カスタムイベント、現金同等リストはサイトのデータベースに保存され、全端末で共有されます。デイリーダイジェストでも使われます。', 'Themes, custom events and the cash-like list are kept in the site database, shared by every device and used by the daily digest.'],
-  ['持倉相關新聞', '保有銘柄のニュース', 'News on holdings'], ['來源 ↗', '出典 ↗', 'Source ↗'], ['上網搜尋已關閉', 'ウェブ検索はオフです', 'Web search is off'], ['伺服器沒有設定 OpenAI 金鑰或模型', 'サーバーに OpenAI のキーまたはモデルがありません', 'No OpenAI key or model on the server'], ['沒有找到值得一提的新聞', '目立ったニュースはありませんでした', 'Nothing notable found'], ['新聞暫時查不到', 'ニュースを一時的に取得できません', 'News unavailable right now'],
+  ['持倉相關新聞', '保有銘柄のニュース', 'News on holdings'], ['來源', '出典', 'Source'], ['上網搜尋已關閉', 'ウェブ検索はオフです', 'Web search is off'], ['伺服器沒有設定 OpenAI 金鑰或模型', 'サーバーに OpenAI のキーまたはモデルがありません', 'No OpenAI key or model on the server'], ['沒有找到值得一提的新聞', '目立ったニュースはありませんでした', 'Nothing notable found'], ['新聞暫時查不到', 'ニュースを一時的に取得できません', 'News unavailable right now'],
   ['今天的搜尋費已達上限，這次不搜尋', '本日の検索費が上限に達したため検索しません', 'Today\'s search cost reached the cap; no search this time'], ['預付餘額偏低，這次不搜尋', 'プリペイド残高が少ないため検索しません', 'Prepaid balance is low; no search this time'],
   ['和前一個交易日相同', '前営業日と同じ', 'same as the previous session'], ['這次讀不到市場定調。', '今回は相場の基調を取得できませんでした。', 'Market regime unavailable this time.'], ['集中度', '集中度', 'Concentration'], ['最大分組 ', '最大グループ ', 'Largest group '], ['沒有可計算的持倉。', '計算できる保有がありません。', 'No positions to measure.'],
   ['免費額度正常：清單上的模型沒有被收費', '無料枠は正常：対象モデルへの課金なし', 'free tier working: no charges on listed models'], ['免費額度內卻被收費：', '無料枠内なのに課金：', 'billed inside the free allowance: '], ['沒有 OpenAI 管理金鑰，無法核對費用', 'OpenAI 管理キーがないため料金を確認できません', 'No OpenAI admin key; charges not checked'], ['這次沒有核對費用。', '今回は料金を確認していません。', 'Charges were not checked this time.'],
@@ -197,12 +215,13 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['在桔梗與時雨之上換顏色與質感：燈籠是暖色夜晚，和紙是白天的紙本帳簿，NASA 是 70 年代航太設備的白色外殼（面板、接縫、小標籤，紅色只留給新增交易），清水是日光下的清水模牆（模板縫、螺栓孔、牆上的開口與一池靜水）。暖色自動會在 06:00–18:00 用和紙、其餘時間用燈籠。版面與功能不變。', '桔梗と時雨の上に色と質感を重ねます：燈籠は暖色の夜、和紙は昼の紙の帳簿、NASA は 70 年代の宇宙機器の白い外装（パネル、継ぎ目、小さなラベル、赤は新規取引だけ）、清水は日差しの中の打ち放しコンクリートの壁（型枠の目地、セパ穴、壁の開口と静かな水面）。暖色自動は 06:00–18:00 に和紙、それ以外は燈籠。レイアウトと機能は変わりません。', 'A palette over 桔梗 and 時雨: Lantern is a warm night, Washi a paper ledger by day, NASA the white shell of 1970s spacecraft hardware (panels, seams, small labels; red only for New trade), 清水 a wall of fair-faced concrete in daylight (formwork seams, tie holes, an opening over still water). Warm auto uses Washi 06:00–18:00 and Lantern otherwise. Layout and features stay the same.'],
   ['桔梗與時雨兩個主題：明朝字體、角色光環與和紙質感。兩者只差外觀，資料與功能完全相同；選擇保存在這個瀏覽器。', '桔梗と時雨の 2 つのテーマ：明朝体、キャラクターの光輪、和紙の質感。違うのは見た目だけで、データと機能は同じです。選択はこのブラウザに保存されます。', 'Two themes, 桔梗 and 時雨: Mincho type, the characters\' halos and a washi-paper feel. Only the look differs; data and features are the same. The choice is saved in this browser.'],
   ['隨機', 'ランダム', 'Random'],
-  ['和風背景與音樂', '和風の背景と音楽', 'Japanese-style backdrop & music'], ['每個主題可以放自己的背景圖、開場剪影與背景音樂。檔案只存在你的 Cloudflare R2，不會進 GitHub。', 'テーマごとに背景画像、オープニングの影絵、BGM を設定できます。ファイルはあなたの Cloudflare R2 だけに保存され、GitHub には入りません。', 'Each theme can have its own backdrop, opening silhouette and music. Files are kept only in your Cloudflare R2, never on GitHub.'],
+  ['和風背景與音樂', '和風の背景と音楽', 'Japanese-style backdrop & music'], ['桔梗和時雨各有自己的背景圖、開場畫面和背景音樂。', '桔梗と時雨は、それぞれ背景画像、オープニングの絵、BGM を持てます。', '桔梗 and 時雨 each have their own backdrop, opening picture and music. '], ['檔案只存在你的 Cloudflare R2，不會進 GitHub。', 'ファイルはあなたの Cloudflare R2 だけに保存され、GitHub には入りません。', 'Files are kept only in your Cloudflare R2, never on GitHub.'], ['檔案只存在這台電腦。', 'ファイルはこのパソコンだけに保存されます。', 'Files are kept only on this computer.'],
   ['顯示背景圖', '背景画像を表示', 'Show the backdrop picture'], ['光影特效（桔梗的光束、時雨的落雪與燈籠）', '光の演出（桔梗の光の筋、時雨の雪と灯籠）', 'Light effects (桔梗\'s beam, 時雨\'s snow and lantern)'], ['頂欄音樂播放器', 'ヘッダーの音楽プレーヤー', 'Music player in the top bar'], ['開場與介面音效', 'オープニングと操作の効果音', 'Opening and interface sounds'],
   ['無法讀取已上傳的檔案：', 'アップロード済みファイルを読み込めません：', 'Cannot read the uploaded files: '], ['開場剪影', 'オープニングの影絵', 'Opening silhouette'], ['背景音樂', 'BGM', 'Music'], ['背景圖', '背景画像', 'Backdrop'],
-  ['會縮到 2400 px 並轉成 JPEG', '2400 px に縮小して JPEG に変換', 'Resized to 2400 px and saved as JPEG'], ['去背 PNG 最好；一般圖片以邊緣顏色自動去背', '切り抜き PNG が最適。通常の画像は縁の色で自動切り抜き', 'A cut-out PNG works best; other pictures are cut out by their edge colour'],
-  ['映在障子上的影子', '障子に映る影', 'A shadow on the shoji'], ['染在暖簾上的白抜き圖樣', '暖簾に染め抜く白抜き模様', 'Dyed white into the noren'], ['未上傳', '未アップロード', 'Not uploaded'], ['個檔案', 'ファイル', ' files'],
-  ['可以直接選 zip 壓縮檔（例如和風素材.zip），或一次選多個檔案；依檔名放進對應欄位：含「桔梗」或「時雨」；含「剪影」的是剪影，音檔是背景音樂，其餘圖片是背景圖。', 'zip ファイル（和風素材.zip など）をそのまま選ぶか、複数のファイルをまとめて選択すると、名前で振り分けます：「桔梗」か「時雨」を含むこと。「剪影」を含むものは影絵、音声は BGM、その他の画像は背景画像になります。', 'Pick the zip (such as 和風素材.zip) or several files at once; each goes where its name says: it must contain 桔梗 or 時雨; 剪影 means a silhouette, audio is music, other pictures are backdrops.'],
+  ['會縮到 2400 px 並轉成 JPEG', '2400 px に縮小して JPEG に変換', 'Resized to 2400 px and saved as JPEG'], ['放在開場的名字旁（桔梗）或圓圈裡（時雨）；單色背景會自動去除', 'オープニングで名前の横（桔梗）か円の中（時雨）に出ます。単色の背景は自動で消えます', 'Stands by the name (桔梗) or inside the ring (時雨); a plain background is removed'], ['沒放背景圖時，墨裡映出這個影子；去背 PNG 最好', '背景画像がないとき、墨の中にこの影が映ります。切り抜き PNG が最適', 'Seen in the ink when there is no backdrop; a cut-out PNG works best'],
+  ['開場影片必須是 MP4 或 WebM', 'オープニング動画は MP4 か WebM にしてください', 'The opening film must be MP4 or WebM'], ['開場影片', 'オープニング動画', 'Opening film'], ['會動的開場背景；MP4 或 WebM，', '動くオープニング背景。MP4 か WebM、', 'A moving picture for the opening; MP4 or WebM, up to '],
+  ['未上傳', '未アップロード', 'Not uploaded'], ['開場圖標', 'オープニングのエンブレム', 'Opening emblem'], [' MB 內', ' MB まで', ' MB'], ['還可以放', 'あと', 'Room for'], ['個（每次開啟隨機選一張）', '枚追加できます（開くたびにランダム）', 'more (one at random each time)'], ['個（依序播放）', '曲追加できます（順に再生）', 'more (played in order)'], ['個檔案', 'ファイル', ' files'],
+  ['可以直接選 zip 壓縮檔（例如和風素材.zip），或一次選多個檔案；依檔名放進對應欄位：含「桔梗」或「時雨」；含「剪影」的是剪影，影片是開場影片，音檔是背景音樂，其餘圖片是背景圖。', 'zip ファイル（和風素材.zip など）をそのまま選ぶか、複数のファイルをまとめて選択すると、名前で振り分けます：「桔梗」か「時雨」を含むこと。「剪影」を含むものは影絵、動画はオープニング動画、音声は BGM、その他の画像は背景画像になります。', 'Pick the zip (such as 和風素材.zip) or several files at once; each goes where its name says: it must contain 桔梗 or 時雨; 剪影 means a silhouette, a video is the opening film, audio is music, other pictures are backdrops.'],
   ['解壓縮中：', '展開中：', 'Unzipping: '], ['無法解壓縮', '展開できません', 'Cannot unzip'], ['這不是可讀的 zip 壓縮檔。', '読み取れる zip ファイルではありません。', 'This is not a readable zip file.'], ['不支援 ZIP64 壓縮檔，請改用一般 zip。', 'ZIP64 には対応していません。通常の zip を使ってください。', 'ZIP64 is not supported; use a regular zip.'], ['zip 壓縮檔內容損壞。', 'zip ファイルが壊れています。', 'The zip file is damaged.'],
   ['一次上傳全部', 'まとめてアップロード', 'Upload all at once'], ['檔名看不出是桔梗或時雨，已略過：', '名前から桔梗か時雨か分からないためスキップ：', 'Skipped (name says neither 桔梗 nor 時雨): '], ['上傳中', 'アップロード中', 'Uploading'], ['失敗：', '失敗：', 'Failed: '],
   ['頂欄的通知集中顯示財報公布、財報日、美日休市、7 天內到期的選擇權與股息入帳，可逐則關閉或全部標為已讀。', 'ヘッダーの通知に、決算発表、決算日、日米の休場、7 日以内に満期のオプション、配当の入金をまとめて表示します。1 件ずつ閉じるか、すべて既読にできます。', 'The top-bar notifications gather results, earnings dates, US/JP closures, options expiring within 7 days and dividend payments; dismiss them one by one or mark all read.'],
@@ -225,7 +244,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['關閉後改回頁面上方的選單列；電腦版不受影響。', 'オフにすると上部のメニューバーに戻ります。PC 版には影響しません。', 'Off: the menu strip at the top returns. The desktop page is unaffected.'],
   ['iPhone／iPad：用 Safari 開啟 → 分享 → 加入主畫面。Android：Chrome 選單 → 安裝應用程式（或加到主畫面）。安裝後全螢幕開啟，資料與網頁版相同。', 'iPhone／iPad：Safari で開く → 共有 → ホーム画面に追加。Android：Chrome のメニュー → アプリをインストール（またはホーム画面に追加）。インストール後は全画面で開き、データは Web 版と同じです。', 'iPhone/iPad: open in Safari → Share → Add to Home Screen. Android: Chrome menu → Install app (or Add to Home screen). It then opens full screen with the same data as the website.'],
   ['安裝成手機 App', 'スマホアプリとしてインストール', 'Install as a phone app'], ['安裝 App', 'アプリをインストール', 'Install app'],
-  ['手機底部選單', 'スマホ下部メニュー', 'Phone bottom menu'], ['換背景圖片', '背景画像を変更', 'Change backdrop'], ['背景圖片', '背景画像', 'Backdrop picture'], ['主選單', 'メインメニュー', 'Main menu'], ['更多', 'その他', 'More'],
+  ['手機底部選單', 'スマホ下部メニュー', 'Phone bottom menu'], ['換背景圖片', '背景画像を変更', 'Change backdrop'], ['更換背景圖片', '背景画像を変更', 'Change backdrop'], ['換圖片', '画像を変更', 'Change picture'], ['背景圖片', '背景画像', 'Backdrop picture'], ['主選單', 'メインメニュー', 'Main menu'], ['更多', 'その他', 'More'],
   ['處理中…', '処理中…', 'Working…'], ['已上傳。', 'アップロードしました。', 'Uploaded.'], ['已移除。', '削除しました。', 'Removed.'], ['上傳失敗。', 'アップロードに失敗しました。', 'Upload failed.'], ['移除失敗。', '削除に失敗しました。', 'Remove failed.'],
   ['更換', '変更', 'Replace'], ['上傳', 'アップロード', 'Upload'], ['移除', '削除', 'Remove'],
   ['瀏覽器擋下自動播放，請再按一次播放。', 'ブラウザが自動再生を止めました。もう一度再生を押してください。', 'The browser blocked autoplay; press play again.'], ['音檔讀取失敗。', '音源を読み込めませんでした。', 'Could not load the track.'],
@@ -233,7 +252,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['播放中', '再生中', 'Playing'], ['已暫停', '一時停止中', 'Paused'], ['暫停', '一時停止', 'Pause'], ['播放', '再生', 'Play'], ['下一首', '次の曲', 'Next'], ['音量', '音量', 'Volume'],
   ['桔梗 · 背景音樂', '桔梗・BGM', '桔梗 · music'], ['時雨 · 背景音樂', '時雨・BGM', '時雨 · music'],
   ['開場動畫', 'オープニング', 'Opening'], ['每個分頁一次', 'タブごとに 1 回', 'Once per tab'], ['每次開啟', '毎回', 'Every time'], ['預覽開場', 'オープニングをプレビュー', 'Preview opening'],
-  ['裝置較慢時自動改用輕量開場（不顯示水墨）', '端末が遅いときは軽量版に自動で切り替える（水墨なし）', 'Use the lite opening on slow devices (no ink)'], ['這台裝置已改用輕量開場。', 'この端末は軽量版のオープニングを使用しています。', 'This device uses the lite opening.'], ['重新偵測', '再検出', 'Detect again'],
+  ['裝置較慢時自動改用輕量開場（雨、雪等裝飾停下）', '端末が遅いときは軽量版に自動で切り替える（雨や雪などの装飾を止める）', 'Use the lite opening on slow devices (rain, snow and other extras stop)'], ['這台裝置已改用輕量開場。', 'この端末は軽量版のオープニングを使用しています。', 'This device uses the lite opening.'], ['重新偵測', '再検出', 'Detect again'],
   // English only: labels and notes the Japanese list never covered.
   ['即時市場時間', 'リアルタイム市場時間', 'Live market time'], ['美東', '米東部', 'New York'], ['報價每 60 秒更新 · 上次', '価格は60秒ごとに更新 · 前回', 'Quotes refresh every 60 s · last'],
   ['筆未平倉持倉', '件の保有ポジション', 'open positions'], ['檔未平倉持倉', '銘柄を保有中', 'open positions'], ['筆有效平倉交易', '件の有効な決済取引', 'closed trades counted'], ['股票採買入成本；賣方選擇權採擔保金或履約價名目', '株式は取得原価、売りオプションは証拠金または権利行使価格の想定元本', 'Stocks at cost; short options at collateral or strike notional'],
@@ -283,7 +302,12 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['（列出模型不花 token）', '（モデル一覧の取得はトークンを消費しません）', ' (listing models costs no tokens)'], ['金鑰與模型清單檢查於', 'キーとモデル一覧の確認時刻', 'Keys and models checked at'],
   ['無法檢查金鑰：', 'キーを確認できません：', 'Cannot check keys: '], ['其他可用（會計費）', 'その他（課金されます）', 'Other models (billed)'], ['其他可用（不在免費額度，會被擋下）', 'その他（無料枠外のためブロック）', 'Other models (outside the free tier, blocked)'],
   ['免費額度內', '無料枠内', 'Free tier'], ['（依金鑰偵測）', '（キーから検出）', ' (detected from key)'], ['自備金鑰模式', '自前キーモード', 'Bring-your-own-key mode'], ['自備金鑰', '自前キー', 'Own keys'], ['待設定金鑰', 'キー未設定', 'Key needed'],
-  ['檢查中…', '確認中…', 'Checking…'], ['✓ 有效', '✓ 有効', '✓ Valid'], ['✗ 無效', '✗ 無効', '✗ Invalid'], ['✗ 權限不足', '✗ 権限不足', '✗ Not permitted'], ['✗ 額度或速率受限', '✗ 残高・レート制限', '✗ Quota or rate limited'], ['✗ 無法確認', '✗ 確認不可', '✗ Unknown'], ['（伺服器金鑰）', '（サーバーキー）', ' (server key)'],
+  ['請先取得有效的股票報價', '先に有効な株価を取得してください', 'Get a valid stock quote first'], ['請輸入有效價格', '有効な価格を入力してください', 'Enter a valid price'], ['請選擇有效的買入日期', '有効な購入日を選んでください', 'Choose a valid purchase date'], ['請輸入有效的買入均價', '有効な平均取得単価を入力してください', 'Enter a valid average cost'],
+  ['請輸入有效的股息入帳金額', '有効な配当入金額を入力してください', 'Enter a valid dividend amount'], ['請輸入有效的股票代號。', '有効な銘柄コードを入力してください。', 'Enter a valid ticker.'], ['請輸入有效成交價', '有効な約定価格を入力してください', 'Enter a valid fill price'], ['請選擇有效的開始與結束日期。', '有効な開始日と終了日を選んでください。', 'Choose valid start and end dates.'],
+  ['日圓匯率目前為估算值，取得有效匯率後才能產生清單', '円レートは現在推定値です。有効なレートを取得するとリストを作成できます', 'The yen rate is only an estimate now; the list needs a valid rate'], ['有無效的價格', '無効な価格があります', 'Some prices are invalid'], ['即時資料暫時延遲，目前顯示最近一次有效報價', 'リアルタイムデータが遅延中のため、直近の有効な価格を表示しています', 'Live data is delayed; showing the last valid quotes'],
+  ['OpenAI 管理金鑰無效或權限不足，無法確認今日用量。', 'OpenAI 管理キーが無効か権限不足のため、本日の使用量を確認できません。', "The OpenAI admin key is invalid or lacks permission, so today's usage is unknown."], ['尚未設定 OpenAI 管理金鑰（OPENAI_ADMIN_KEY），無法確認今日用量。', 'OpenAI 管理キー（OPENAI_ADMIN_KEY）が未設定のため、本日の使用量を確認できません。', "No OpenAI admin key (OPENAI_ADMIN_KEY) is set, so today's usage is unknown."],
+  ['OpenAI 管理金鑰無效或權限不足，讀不到費用。', 'OpenAI 管理キーが無効か権限不足のため、費用を読めません。', 'The OpenAI admin key is invalid or lacks permission, so costs cannot be read.'], ['暫時無法確認，請稍後再試。', '一時的に確認できません。しばらくしてからお試しください。', 'Cannot be checked right now; please try again later.'],
+  ['檢查中…', '確認中…', 'Checking…'], ['有效', '有効', 'Valid'], ['無效', '無効', 'Invalid'], ['權限不足', '権限不足', 'Not permitted'], ['額度或速率受限', '残高・レート制限', 'Quota or rate limited'], ['無法確認', '確認不可', 'Unknown'], ['（伺服器金鑰）', '（サーバーキー）', ' (server key)'],
   ['已通過 Cloudflare Access（可使用伺服器金鑰）。', 'Cloudflare Access 認証済み（サーバーキーを使用可）。', 'Signed in through Cloudflare Access (server keys available).'],
   ['未設定 OpenAI 管理金鑰，無法檢查免費額度：', 'OpenAI 管理キーが未設定のため無料枠を確認できません：', 'No OpenAI admin key, so the free tier cannot be checked: '], ['照常使用，用量由你的 OpenAI 帳戶計費。', 'は通常どおり使え、使用量はあなたの OpenAI アカウントに課金されます。', ' works as usual and is billed to your OpenAI account.'],
   // 完整備份與還原 (components/BackupCard).
@@ -331,7 +355,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['壓力情境', 'ストレスシナリオ', 'Stress scenarios'], ['等幅下跌', '一律下落', 'Equal drop'], ['非現金全部', '現金以外すべて', 'Everything but cash'], ['自訂：', 'カスタム：', 'Custom: '], ['占組合', 'ポートフォリオ比', 'Portfolio'],
   ['相當於未實現損益', '含み損益の', 'unrealized P&L'], ['未實現損益還剩', '含み損益の残り', 'unrealized left'], ['筆選擇權等待標的報價，尚未計入。', '件のオプションは原資産価格待ちのため未計上です。', ' options are waiting for the underlying price and are not counted yet.'],
   ['不含類現金時沒有其他部位。', '現金同等物を除くとポジションがありません。', 'Without cash-like there are no other positions.'], ['只有類現金時沒有可計算的情境。', '現金同等物だけではシナリオを計算できません。', 'With only cash-like there is no scenario to work out.'],
-  ['天內沒有持股的財報或自訂事件。', '日以内に保有銘柄の決算やカスタムイベントはありません。', ' days hold no earnings or custom events for your holdings.'], ['＋ 自訂事件', '＋ カスタムイベント', '+ Custom event'],
+  ['天內沒有持股的財報或自訂事件。', '日以内に保有銘柄の決算やカスタムイベントはありません。', ' days hold no earnings or custom events for your holdings.'], ['自訂事件', 'カスタムイベント', 'Custom event'],
   ['例如 新品發表', '例：新製品発表', 'e.g. product launch'], ['例如 AI 鏈', '例：AI 関連', 'e.g. AI chain'], ['盤前', 'プレマーケット', 'pre-market'], ['盤後', 'アフターマーケット', 'after-hours'], ['今天', '今日', 'today'], ['天後', '日後', ' days out'],
   ['的主題', 'のテーマ', ' theme'], ['只影響這個面板', 'このパネルだけに反映', 'Only this panel uses it'], ['新主題', '新しいテーマ', 'New theme'], ['加入', '追加', 'Add'], ['清除主題', 'テーマを外す', 'Clear theme'], ['完成', '完了', 'Done'],
   ['沒指定主題的代號沿用產業分類；主題會跟著完整備份一起保存。', 'テーマのない銘柄はセクター分類のまま。テーマはフルバックアップに含まれます。', 'Tickers without a theme keep their sector. Themes travel with the full backup.'],
@@ -383,7 +407,7 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
   ['歷史資料不足', '履歴データ不足', 'Not enough history'], ['基本面參考', 'ファンダメンタルズ参考', 'Fundamentals'], ['看盈餘預估有沒有跟著走弱', '利益予想も弱まっていないか確認', 'Check whether earnings estimates are weakening too'],
   ['S&P 500 前瞻營收、盈餘、利潤率', 'S&P 500 予想売上高・利益・利益率', 'S&P 500 forward revenues, earnings, margins'], ['S&P／MSCI 前瞻盈餘', 'S&P／MSCI 予想利益', 'S&P / MSCI forward earnings'], ['營業 EPS：前瞻與實際', '営業 EPS：予想と実績', 'Operating EPS: forward and actual'],
   ['EPS 預估（每週分析師共識）', 'EPS 予想（週次のアナリスト・コンセンサス）', 'EPS estimates (weekly analyst consensus)'], ['前瞻與年度營業利潤率', '予想と年間の営業利益率', 'Forward and annual operating margins'], ['S&P 500 營業 EPS（逐年共識預估）', 'S&P 500 営業 EPS（年ごとのコンセンサス予想）', 'S&P 500 operating EPS (annual consensus estimates)'],
-  ['前瞻盈餘：S&P 500、S&P 493 與七巨頭', '予想利益：S&P 500、S&P 493、マグニフィセント 7', 'Forward earnings: S&P 500, S&P 493 and the Magnificent 7'], ['打開圖表 ↗', 'チャートを開く ↗', 'Open charts ↗'], ['打開最新一期 PDF ↗', '最新号の PDF を開く ↗', 'Open the latest PDF ↗'],
+  ['前瞻盈餘：S&P 500、S&P 493 與七巨頭', '予想利益：S&P 500、S&P 493、マグニフィセント 7', 'Forward earnings: S&P 500, S&P 493 and the Magnificent 7'], ['打開圖表', 'チャートを開く', 'Open charts'], ['打開最新一期 PDF', '最新号の PDF を開く', 'Open the latest PDF'],
   [' · 上一期', ' · 前号', ' · previous issue'], ['前瞻 12 個月本益比', '予想 12 か月 PER', 'Forward 12-month P/E'], ['5 年均 ', '5 年平均 ', '5-yr avg '],
   [' · 10 年均 ', ' · 10 年平均 ', ' · 10-yr avg '], [' EPS 成長預估', ' EPS 成長予想', ' EPS growth estimate'], [' 預估 ', ' 予想 ', ' est. '],
   [' 盈餘優於預期', ' 予想を上回った企業', ' beat EPS estimates'], ['已公布 ', '発表済み ', 'Reported: '], ['% 公司', '% の企業', '% of companies'],
@@ -393,27 +417,22 @@ const translations: ReadonlyArray<readonly [string, string | null, string | null
 ];
 
 const column: Record<Language, 0 | 1 | 2> = { 'zh-TW': 0, 'ja-JP': 1, en: 2 };
-const pairCache = new Map<string, ReadonlyArray<readonly [string, string]>>();
+const pairCache = new Map<Language, ReadonlyArray<readonly [string, string]>>();
 
-/** Source → target pairs between two languages, longest source first so phrases win over their parts. */
-function pairsFor(from: Language, to: Language) {
-  const key = `${from}>${to}`;
-  const cached = pairCache.get(key);
+/** Chinese → another language, longest source first so phrases win over their parts. */
+function pairsFor(to: Language) {
+  const cached = pairCache.get(to);
   if (cached) return cached;
   const seen = new Set<string>();
   const pairs = translations.flatMap((entry) => {
-    const source = entry[column[from]];
+    const source = entry[0];
     const target = entry[column[to]];
-    if (!source || !target || source === target || seen.has(source)) return [];
-    // Japanese → Chinese only cleans up stray Japanese. Japanese with no kana (列, 未設定) is also
-    // ordinary Chinese and is left alone; and a pair whose result contains its own source would match
-    // again on every pass (未設定 → 尚未設定 → …) and make the text flicker.
-    if (from === 'ja-JP' && !/[\u3040-\u30ff]/.test(source)) return [];
-    if (target.includes(source)) return [];
+    // A pair whose result contains its own source would match again on every pass and make the text flicker.
+    if (!source || !target || seen.has(source) || target.includes(source)) return [];
     seen.add(source);
     return [[source, target] as const];
   }).sort((a, b) => b[0].length - a[0].length);
-  pairCache.set(key, pairs);
+  pairCache.set(to, pairs);
   return pairs;
 }
 
@@ -441,12 +460,10 @@ const attributeOriginals = new WeakMap<Element, Map<string, { source: string; wr
 /** New text for a value: from its recorded original while our last write is still in place. */
 function retranslate(current: string, record: { source: string; written: string } | undefined, language: Language) {
   const source = record && record.written === current ? record.source : current;
-  // Untouched text in Chinese still turns stray Japanese back, as before English existed.
-  const next = language === 'zh-TW' ? (record && record.written === current ? source : translateValue(source, pairsFor('ja-JP', 'zh-TW'))) : translateValue(source, pairsFor('zh-TW', language));
-  return { source, next };
+  return { source, next: language === 'zh-TW' ? source : translateValue(source, pairsFor(language)) };
 }
 
-const translatedAttributes = ['placeholder', 'aria-label', 'title'] as const;
+const translatedAttributes = ['placeholder', 'aria-label', 'title', 'data-label'] as const;
 
 function translateText(node: Text, language: Language) {
   const current = node.nodeValue ?? '';
@@ -491,23 +508,34 @@ export default function LanguageSwitcher() {
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const translated = useRef(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(storageKey);
     if (isLanguage(saved) && saved !== 'zh-TW') queueMicrotask(() => setLanguage(saved));
   }, []);
 
+  // Written only when a language is chosen, never while starting: until the saved one is read this shows Chinese, and in the
+  // desktop app the whole thing is mounted a second time right after.
+  const keep = (next: Language) => { window.localStorage.setItem(storageKey, next); setLanguage(next); };
+
   // The desktop app's 「⋯」 menu chooses the language from outside.
   useEffect(() => {
-    const pick = (event: Event) => { const next = (event as CustomEvent).detail; if (isLanguage(next)) setLanguage(next); };
+    const pick = (event: Event) => { const next = (event as CustomEvent).detail; if (isLanguage(next)) keep(next); };
     window.addEventListener('optionflow-language', pick);
     return () => window.removeEventListener('optionflow-language', pick);
   }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
-    window.localStorage.setItem(storageKey, language);
-    // The whole page once; after that only what changes (lib/i18n-changes.ts), on the next frame.
+    // The page is written in Chinese: showing that takes one walk, to put back what was translated, and none after it.
+    if (language === 'zh-TW') {
+      if (translated.current) translateRoot(document.body, language);
+      translated.current = false;
+      return undefined;
+    }
+    // Any other language: the whole page once; after that only what changes (lib/i18n-changes.ts), on the next frame.
+    translated.current = true;
     translateRoot(document.body, language);
     let frame = 0;
     const pending = createPendingChanges<Node>();
@@ -547,7 +575,7 @@ export default function LanguageSwitcher() {
   }, [language, open]);
 
   const choose = (next: Language) => {
-    setLanguage(next);
+    keep(next);
     setOpen(false);
     toggleRef.current?.focus();
   };

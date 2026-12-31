@@ -103,22 +103,40 @@
 :root[data-wafu] .donut-svg-label.ink-dark { stroke: rgb(251 246 236 / .5); }
 :root[data-wafu] .donut-segment-outline { stroke: var(--wa-ink); }
 
-/* ---------- Top bar (prototype): date with the solar term, a centred notice pill, a lantern for the market ---------- */
-:root[data-wafu] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
-:root[data-wafu] .topbar-notice { display: flex; justify-content: center; min-width: 0; }
-:root[data-wafu] .brand-sekki { color: var(--wa-muted); font-size: .86em; font-weight: 400; }
-/* The notice pill: wide screens only; narrower ones keep the round bell. */
+/* ---------- Top bar: date with the solar term, the notice, a lantern for the market ----------
+   Each part keeps room of its own at every width and in every language; nothing lies on anything else. What does
+   not fit steps aside in this order: the notice's words (its bell stays), the word OPTIONFLOW, the solar term
+   (it wraps out of the line), the year. */
+:root[data-wafu] .topbar { grid-template-columns: auto minmax(36px, 1fr) auto; gap: 16px; }
+:root[data-wafu] .topbar-notice { display: flex; justify-content: flex-end; min-width: 0; }
+.topbar :is(.primary-button, .secondary-button, .market-pill, .language-picker-toggle) { white-space: nowrap; }
+.topbar .brand { flex: none; }
+.brand-calendar > strong { display: flex; flex-wrap: wrap; align-items: baseline; height: 1.5em; line-height: 1.5; overflow: hidden; }
+.brand-date { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root[data-wafu] .brand-sekki { color: var(--wa-muted); font-size: .86em; font-weight: 400; white-space: pre; }
 .wafu-notify-roll { display: none; }
-@media (min-width: 1180px) {
-  :root[data-wafu] .topbar-notice .wafu-notify-toggle:has(.wafu-notify-roll) { display: flex; align-items: center; gap: 10px; width: min(560px, 100%); max-width: 560px; height: 36px; padding: 0 12px 0 14px; justify-content: space-between; border-radius: 999px; background: rgb(0 0 0 / .18); border-color: var(--wa-line); }
-  :root[data-wafu] .topbar-notice .wafu-notify:has(.wafu-notify-roll) { width: min(560px, 100%); }
+@media (max-width: 1290px) { :root:lang(en) .topbar .brand > span { display: none; } } /* its labels are the longest */
+@media (max-width: 1180px) { :root[data-wafu] .topbar { gap: 9px; } }
+@media (max-width: 920px) { .topbar .brand > span { display: none; } }
+@media (max-width: 480px) { :root[data-wafu] .topbar { grid-template-columns: auto minmax(32px, 1fr) auto; gap: 8px; } }
+@media (max-width: 359px) { .brand-era { display: none; } }
+/* The panel hangs centred under a lone bell (from its right edge it would leave the screen on the left), and from the right end of a pill. */
+@media (min-width: 641px) { :root[data-wafu] .topbar-notice .ntc-pop { right: calc(50% - 230px); } }
+/* On a wide screen the notice is a pill with its words, as long as they have room between the date and the buttons. */
+@media (min-width: 1181px) { :root[data-wafu] .topbar-notice { container: notice / inline-size; } }
+@container notice (min-width: 230px) {
+  :root[data-wafu] .topbar-notice .wafu-notify:has(.wafu-notify-roll) { width: min(560px, 100%); margin-inline: auto; }
+  :root[data-wafu] .topbar-notice .wafu-notify:has(.wafu-notify-roll) .ntc-pop { right: 0; }
+  :root[data-wafu] .topbar-notice .wafu-notify-toggle:has(.wafu-notify-roll) { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px 0 14px; justify-content: space-between; border-radius: 999px; background: rgb(0 0 0 / .18); border-color: var(--wa-line); }
   .wafu-notify-roll { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; color: var(--wa-ink-2); font-size: 12.5px; text-align: left; animation: wafu-notice-in .55s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .wafu-notify-roll :is(b, em, small) { flex: none; white-space: nowrap; }
   .wafu-notify-roll b { color: var(--wa-muted); font-weight: 400; }
-  .wafu-notify-roll em { flex: none; padding: 1px 7px; color: var(--wa-accent); background: var(--wa-accent-soft); border-radius: 999px; font-size: 11px; font-style: normal; }
-  .wafu-notify-roll span { overflow: hidden; color: var(--wa-ink); white-space: nowrap; text-overflow: ellipsis; }
-  .wafu-notify-roll small { flex: none; color: var(--wa-muted); font-size: 11px; }
+  .wafu-notify-roll em { padding: 1px 7px; color: var(--wa-accent); background: var(--wa-accent-soft); border-radius: 999px; font-size: 11px; font-style: normal; }
+  .wafu-notify-roll span { min-width: 0; overflow: hidden; color: var(--wa-ink); white-space: nowrap; text-overflow: ellipsis; }
+  .wafu-notify-roll small { color: var(--wa-muted); font-size: 11px; }
   .wafu-notify-lamp { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--wa-gold); box-shadow: 0 0 8px var(--wa-gold); }
 }
+@container notice (max-width: 330px) { .wafu-notify-roll small { display: none; } }
 @keyframes wafu-notice-in { from { opacity: 0; transform: translateY(8px); } }
 /* 市場燈籠: lit (with a vacuum-tube flicker) while the US market trades. */
 :root[data-wafu] .market-pill { height: 30px; padding: 0 11px; gap: 7px; color: var(--wa-ink-2); border: 1px solid var(--wa-line); border-radius: 999px; font-size: 12px; }
@@ -293,7 +311,9 @@
 }
 
 /* ---- 通知中心 (prototype): 財報 / 休市 / 其他 tabs, upcoming earnings, 財報解讀 ---- */
-.wafu-notify-panel.ntc-pop { width: min(460px, calc(100vw - 24px)); max-height: min(78vh, 720px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 12px; }
+@media (max-width: 640px) { .wafu-notify-panel.ntc-pop { width: auto; } }
+@media (min-width: 641px) { .wafu-notify-panel.ntc-pop { width: 460px; } }
+.wafu-notify-panel.ntc-pop { max-height: min(78vh, 720px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 12px; }
 .ntc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
 .ntc-head > b { font-family: var(--wa-f-display); font-size: 16px; letter-spacing: .06em; color: var(--wa-ink); }
 .ntc-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--wa-line); border-radius: 999px; background: rgb(0 0 0 / .18); }

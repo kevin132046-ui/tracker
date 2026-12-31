@@ -763,8 +763,9 @@ const HeaderMarketCalendar = memo(function HeaderMarketCalendar() {
     return () => window.clearInterval(timer);
   }, []);
   const status = timestamp === null ? null : marketCalendarStatus(timestamp);
+  const yearEnd = (status?.japaneseDate.indexOf('年') ?? -1) + 1; // 令和8年: left out where there is no room for it
   return <div className="brand-calendar" aria-live="polite">
-    <strong>{status?.japaneseDate ?? '日本日期讀取中'}{timestamp !== null && <small className="brand-sekki"> · {sekkiOf(timestamp)}</small>}</strong>
+    <strong><span className="brand-date">{status ? <><span className="brand-era">{status.japaneseDate.slice(0, yearEnd)}</span>{status.japaneseDate.slice(yearEnd)}</> : '日本日期讀取中'}</span>{timestamp !== null && <small className="brand-sekki"> · {sekkiOf(timestamp)}</small>}</strong>
     {status && (status.japanHoliday || status.japanClosedReason || status.usClosedReason) && <span className="market-calendar-tags">
       {status.japanHoliday && <em className="holiday-tag">日本祝日 · {status.japanHoliday}</em>}
       {status.japanClosedReason && <em>日股休市 · {status.japanClosedReason}</em>}

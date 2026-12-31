@@ -2,8 +2,10 @@
    behaviour when installed to the home screen (Android and iOS). */
 
 /* The page runs under the status bar when installed (viewport-fit=cover); the top bar pads itself. */
-.topbar { padding-top: env(safe-area-inset-top, 0px); height: calc(86px + env(safe-area-inset-top, 0px)); }
-@media (max-width: 720px) { .topbar { height: auto; padding-top: calc(10px + env(safe-area-inset-top, 0px)); } }
+:root { --bar: calc(86px + env(safe-area-inset-top, 0px)); --strip: 60px; } /* heights of the bar and of the strip under it */
+@media (max-width: 720px) { :root { --bar: calc(76px + env(safe-area-inset-top, 0px)); } }
+.topbar { padding-top: env(safe-area-inset-top, 0px); height: var(--bar); }
+@media (max-width: 720px) { .topbar { height: auto; min-height: var(--bar); padding-top: calc(10px + env(safe-area-inset-top, 0px)); } }
 .topbar { padding-left: max(clamp(20px, 4vw, 62px), env(safe-area-inset-left, 0px)); padding-right: max(clamp(20px, 4vw, 62px), env(safe-area-inset-right, 0px)); }
 @media (max-width: 720px) { .topbar { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); } }
 
@@ -21,6 +23,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* ---------- Bottom main menu ---------- */
 .wafu-homebar { display: none; }
 @media (max-width: 640px) {
+  :root[data-wafu][data-home-bar], :root[data-wafu][data-home-bar] .side-nav.side-nav ~ .dashboard { --strip: 0px; }
   :root[data-home-bar] .side-nav { display: none; }
   :root[data-home-bar] body { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
   :root[data-home-bar] .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
@@ -30,8 +33,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
     display: flex; align-items: stretch; justify-content: space-around;
     padding: 4px max(6px, env(safe-area-inset-left, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-right, 0px));
-    background: rgb(var(--wa-bg-rgb) / .9); border-top: 1px solid var(--wa-line-2);
-    backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    background: var(--wa-bar-ground, var(--wa-bg)); border-top: 1px solid var(--wa-line-2);
     transition: transform .2s ease;
   }
   /* Out of the way while typing (the keyboard would push it up over the field). */

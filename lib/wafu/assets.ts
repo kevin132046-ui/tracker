@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { WafuAsset, WafuAssets, WafuAssetSlot } from '@/lib/wafu/asset-slots';
+import { assetKind, rememberClip } from '@/lib/wafu/asset-slots';
 
 /**
  * The uploaded 和風 art and music, read once per page (only by 和風 components, so the classic page
@@ -42,6 +43,8 @@ async function send(method: 'PUT' | 'DELETE', slot: WafuAssetSlot, body?: Blob, 
   if (!response.ok) throw new Error(payload.error ?? `伺服器回應 ${response.status}`);
   if (method === 'PUT' && payload.asset) set({ assets: { ...state.assets, [slot]: payload.asset } });
   if (method === 'DELETE') { const assets = { ...state.assets }; delete assets[slot]; set({ assets }); }
+  // The next start loads the film with the page.
+  if (assetKind(slot) === 'clip') rememberClip(slot.startsWith('clip-kikyo') ? 'kikyo' : 'shigure', method === 'PUT' ? payload.asset?.url ?? null : null);
 }
 export const uploadWafuAsset = (slot: WafuAssetSlot, file: Blob, name?: string) => send('PUT', slot, file, name);
 export const deleteWafuAsset = (slot: WafuAssetSlot) => send('DELETE', slot);

@@ -7,13 +7,13 @@ import { cashFlowKey, cleanCashFlowNote, cashFlowKindLabels, cashFlowsToCsv, max
 import { downloadText, localDateKey } from '@/lib/download';
 import type { CsvTrade } from '@/lib/trade-csv';
 import { parseCsvTable, parseDate, parseNumber } from '@/lib/trade-csv';
+import { signTone } from '@/lib/sign-tone';
 
 const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const yen = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 0 });
 const dollars = (value: number) => `${value < 0 ? '−' : ''}$${amount.format(Math.abs(value))}`;
 const signedDollars = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}$${amount.format(Math.abs(value))}`;
 const native = (value: number, currency: CashFlowCurrency) => currency === 'JPY' ? `¥${yen.format(value)}` : `$${amount.format(value)}`;
-const tone = (value: number) => Math.abs(value) < 0.005 ? '' : value > 0 ? 'positive' : 'negative';
 const syncKey = 'optionflow-cashflow-sync';
 
 type Draft = { date: string; kind: CashFlowKind; amount: string; currency: CashFlowCurrency; note: string };
@@ -221,7 +221,7 @@ export default function CashFlowLedger({ flows, error, trades, usdJpyRate, accou
       <article><p>累計提領</p><strong>{dollars(summary.withdrawn)}</strong><span>{summary.withdrawalCount} 筆</span></article>
       <article><p>淨投入</p><strong>{dollars(summary.net)}</strong><span>存入 − 提領{summary.hasYen ? `（日圓以 ${usdJpyRate.toFixed(1)} 換算）` : ''}</span></article>
       <article><p>帳戶淨值（估）</p><strong>{dollars(value)}</strong><span>現金 {dollars(accountValue.cash)} ＋ 持倉 {dollars(accountValue.positions)}</span></article>
-      <article className="cf-return"><p>投入報酬</p><strong className={tone(gain)}>{list.length ? signedDollars(gain) : '—'}</strong><span className={tone(gain)}>{list.length && gainPct !== null ? `${gainPct >= 0 ? '+' : '−'}${amount.format(Math.abs(gainPct * 100))}%` : '先記錄存入金額'}</span></article>
+      <article className="cf-return"><p>投入報酬</p><strong className={list.length ? signTone(gain) : undefined}>{list.length ? signedDollars(gain) : '—'}</strong><span className={list.length ? signTone(gain) : undefined}>{list.length && gainPct !== null ? `${gainPct >= 0 ? '+' : '−'}${amount.format(Math.abs(gainPct * 100))}%` : '先記錄存入金額'}</span></article>
     </div>
 
     <form className="cf-form" onSubmit={(event) => void add(event)}>

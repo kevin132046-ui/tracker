@@ -1,8 +1,10 @@
 'use client';
 
 import { Fragment, useMemo, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { GainCategory, GainReport, GainTotals, GainTrade } from '@/lib/gains';
 import { gainCsv, gainReport, realizedLots, unrealizedLots } from '@/lib/gains';
+import { signTone } from '@/lib/sign-tone';
 
 export type Tab = 'this' | 'last' | 'open';
 
@@ -11,15 +13,14 @@ const dollars = (value: number) => `${value < 0 ? '−' : ''}$${amount.format(Ma
 const plain = (value: number) => `${value < 0 ? '−' : ''}${amount.format(Math.abs(value))}`;
 const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${amount.format(Math.abs(value))}`;
 const percentOf = (value: number | null) => value === null ? '—' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${amount.format(Math.abs(value * 100))}%`;
-const tone = (value: number) => Math.abs(value) < 0.005 ? '' : value > 0 ? 'positive' : 'negative';
 
 function Figures({ row }: { row: Pick<GainTotals, 'proceeds' | 'cost' | 'wash' | 'gain' | 'pct'> }) {
   return <>
     <td>{dollars(row.proceeds)}</td>
     <td>{dollars(row.cost)}</td>
     <td>{plain(row.wash)}</td>
-    <td className={tone(row.gain)}>{signed(row.gain)}</td>
-    <td className={row.pct === null ? '' : tone(row.gain)}>{percentOf(row.pct)}</td>
+    <td className={signTone(row.gain)}>{signed(row.gain)}</td>
+    <td className={row.pct === null ? '' : signTone(row.gain)}>{percentOf(row.pct)}</td>
   </>;
 }
 
@@ -83,7 +84,7 @@ export default function GainsLedger({ trades, usdJpyRate, today, query, initialT
     const name = `${row.term === 'short' ? '短期' : '長期'}${unrealized ? '未實現' : '已實現'}益損總值`;
     return <Fragment key={key}>
       <tr className="wafu-gains-cat">
-        <td><button type="button" aria-expanded={expanded} onClick={() => toggle(key)}><i aria-hidden="true">›</i>{name}{row.count > 0 && <small>{row.count} 筆</small>}</button>{sub(row)}</td>
+        <td><button type="button" aria-expanded={expanded} onClick={() => toggle(key)}><i aria-hidden="true"><Icon name="forward" inline /></i>{name}{row.count > 0 && <small>{row.count} 筆</small>}</button>{sub(row)}</td>
         <Figures row={row} />
       </tr>
       {expanded && !row.tickers.length && <tr className="wafu-gains-empty"><td colSpan={6}>{unrealized ? '沒有這類未平倉部位。' : '這一年沒有這類平倉交易。'}</td></tr>}
@@ -92,7 +93,7 @@ export default function GainsLedger({ trades, usdJpyRate, today, query, initialT
         const tickerOpen = open.has(tickerKey);
         return <Fragment key={tickerKey}>
           <tr className="wafu-gains-ticker">
-            <td><button type="button" aria-expanded={tickerOpen} onClick={() => toggle(tickerKey)}><i aria-hidden="true">›</i><b>{ticker.ticker}</b><small>{ticker.count} 筆</small></button>{sub(ticker)}</td>
+            <td><button type="button" aria-expanded={tickerOpen} onClick={() => toggle(tickerKey)}><i aria-hidden="true"><Icon name="forward" inline /></i><b>{ticker.ticker}</b><small>{ticker.count} 筆</small></button>{sub(ticker)}</td>
             <Figures row={ticker} />
           </tr>
           {tickerOpen && ticker.lots.map((lot) => <tr key={lot.id} className="wafu-gains-lot">

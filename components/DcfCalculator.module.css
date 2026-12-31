@@ -15,7 +15,7 @@
 .headerActions { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .loadButton { min-height: 42px; padding: 0 13px; color: var(--wa-on-accent); white-space: nowrap; background: var(--wa-accent); border: 0; border-radius: 10px; font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: 0 7px 18px rgb(var(--wa-accent-rgb) / .17); }.loadButton:disabled { opacity: .55; cursor: wait; }
 .scenarioBar { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 16px; padding: 12px 26px; background: var(--wa-accent-soft); border-bottom: 1px solid var(--wa-line); }.scenarioBar > div:first-child { display: flex; align-items: end; gap: 7px; }.scenarioBar label { display: grid; gap: 5px; color: var(--wa-muted); font-size: 10px; font-weight: 600; }.scenarioBar input { min-height: 36px; padding: 7px 10px; color: var(--wa-ink); background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; font-weight: 500; }.scenarioBar > div:first-child > button { min-height: 36px; padding: 0 11px; color: var(--wa-accent); background: var(--wa-accent-soft); border: 1px solid var(--wa-line); border-radius: 8px; font-size: 10px; font-weight: 600; cursor: pointer; }
-.savedScenarios { min-width: 0; display: flex; justify-content: flex-end; gap: 6px; overflow-x: auto; }.savedScenarios > span { display: flex; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; }.savedScenarios button { padding: 6px 8px; color: var(--wa-ink-2); background: transparent; border: 0; font-size: 10px; font-weight: 600; cursor: pointer; }.savedScenarios button:not(:first-child) { color: var(--wa-down); border-left: 1px solid var(--wa-line); }.savedScenarios small { display: block; color: var(--wa-muted); font-size: 8px; }.savedScenarios em { color: var(--wa-muted); font-size: 10px; font-style: normal; }
+.savedScenarios { min-width: 0; display: flex; justify-content: flex-end; gap: 6px; overflow-x: auto; }.savedScenarios > span { display: flex; overflow: hidden; background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: 8px; }.savedScenarios button { padding: 6px 8px; color: var(--wa-ink-2); background: transparent; border: 0; font-size: 10px; font-weight: 600; cursor: pointer; }.savedScenarios button:not(:first-child) { color: var(--wa-down); border-left: 1px solid var(--wa-line); }.savedScenarios button :global(.ic) { width: 13px; height: 13px; } .savedScenarios small { display: block; color: var(--wa-muted); font-size: 8px; }.savedScenarios em { color: var(--wa-muted); font-size: 10px; font-style: normal; }
 .dataStatus { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 26px; color: var(--wa-ink-2); background: var(--wa-accent-soft); border-bottom: 1px solid var(--wa-line); font-size: 10px; line-height: 1.45; }.dataStatus b { color: var(--wa-accent); }.dataStatus small { margin-left: auto; color: var(--wa-muted); }
 
 .rangeHint { margin: 12px 0 0; color: var(--wa-muted); font-size: 10.5px; font-weight: 700; line-height: 1.55; }
@@ -69,8 +69,8 @@
 .aiSources { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
 .aiSources a { max-width: 200px; overflow: hidden; color: var(--wa-accent); text-decoration: underline; text-underline-offset: 2px; text-overflow: ellipsis; white-space: nowrap; }
 .aiActions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.aiActions button { min-height: 26px; padding: 0 10px; color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border: 1px solid var(--wa-accent); border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
-.aiActions button.aiAlt { color: var(--wa-ink-2); background: none; border-color: var(--wa-line); }
+.aiActions button { --ic-dot: currentColor; min-height: 26px; padding: 0 10px; color: var(--wa-on-accent, var(--wa-bg)); background: var(--wa-accent); border: 1px solid var(--wa-accent); border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.aiActions button.aiAlt { --ic-dot: var(--wa-accent); color: var(--wa-ink-2); background: none; border-color: var(--wa-line); }
 .aiWorking { color: var(--wa-accent); }
 .aiError { color: var(--wa-down); }
 /* AI 預填 of the forecast inputs. */
@@ -85,6 +85,8 @@
 .belowCell .cellGap { color: var(--wa-down); }
 .fieldGrid { align-items: start; }
 .fieldGrid > label { align-content: start; }
+.unit { display: inline-block; font-style: normal; white-space: nowrap; }
+.corner { white-space: nowrap; }
 /* The field badge stays one short line; the reasons live in the block under the table. */
 .aiFieldNote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .aiDiagnosis { margin-top: 14px; padding: 12px 14px; color: var(--wa-ink-2); background: rgb(var(--wa-accent-rgb) / .06); border: 1px dashed rgb(var(--wa-accent-rgb) / .4); border-radius: 10px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -109,3 +111,33 @@
 :global(:root[data-desktop]) :is(.tickerControl input, .loadButton, .closeButton, .scenarioBar input, .scenarioBar > div:first-child > button, .inputShell input) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: 13px; }
 :global(:root[data-desktop]) .tickerControl > div { height: var(--ctl); padding: 2px; }
 :global(:root[data-desktop]) .tickerControl button { min-height: 0; font-size: 13px; }
+:global(:root[data-desktop]) :is(.closeButton, .scenarioBar > div:first-child > button, .aiActions button.aiAlt) { color: var(--wa-ink); font-weight: 500; background: var(--btn-bg); border: 0; border-radius: var(--btn-r); box-shadow: var(--btn-edge); }
+:global(:root[data-desktop]) :is(.closeButton, .scenarioBar > div:first-child > button, .aiActions button.aiAlt):hover { background: var(--btn-over); }
+:global(:root[data-desktop]) :is(.loadButton, .aiActions button:not(.aiAlt)) { font-weight: 500; border: 0; border-radius: var(--btn-r); }
+:global(:root[data-desktop]) .aiActions button { min-height: 28px; font-size: 12px; }
+/* The page of a stock is the panel: this one brings no second box, and its blocks start at the edge of the tabs. */
+:global(:root[data-desktop]) .workspace { container-name: dcf; margin: 0; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:global(:root[data-desktop]) .header { padding: 0 0 16px; }
+:global(:root[data-desktop]) .identity h2 { font-size: 22px; }
+:global(:root[data-desktop]) :is(.scenarioBar, .dataStatus, .summaryGrid, .note) { padding-inline: 0; background: none; }
+:global(:root[data-desktop]) .mainGrid { border-top: 1px solid var(--wa-line); }
+:global(:root[data-desktop]) :is(.identity p, .cardHeading p) { display: none; }
+:global(:root[data-desktop]) .assumptions { padding: 20px 0 22px; }
+:global(:root[data-desktop]) .results { padding: 20px 0 22px; background: none; }
+/* The chart is as high as the assumptions beside it, and the table has the whole width under both. */
+@container dcf (width > 860px) {
+  :global(:root[data-desktop]) .mainGrid { gap: 22px; padding: 20px 0 22px; }
+  :global(:root[data-desktop]) .assumptions { padding: 0; border: 0; }
+  :global(:root[data-desktop]) .results { display: contents; }
+  :global(:root[data-desktop]) .resultCard:first-child { display: flex; flex-direction: column; }
+  :global(:root[data-desktop]) .resultCard:first-child .projectionChart { flex: 1; height: auto; min-height: 270px; }
+  :global(:root[data-desktop]) .resultCard:last-child { grid-column: 1 / -1; }
+}
+/* In one row the names end on one line, the fields and the notes under them start on one. */
+:global(:root[data-desktop]) .fieldGrid { gap: 6px 12px; }
+:global(:root[data-desktop]) .fieldGrid > label { grid-row: span 3; grid-template-rows: subgrid; }
+:global(:root[data-desktop]) .fieldGrid > label > :first-child { align-self: end; }
+:global(:root[data-desktop]) .corner { padding-inline: 2px; font-size: 11px; }
+:global(:root[data-desktop]) .cardHeading { align-items: baseline; }
+:global(:root[data-desktop]) .cardHeading h3 { margin: 0; }
+:global(:root[data-desktop]) .bridge .unit { display: block; margin-top: 1px; color: var(--wa-muted); font-size: 11px; font-weight: 400; }

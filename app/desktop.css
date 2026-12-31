@@ -24,6 +24,9 @@
   zoom: var(--z);
   --t-s: calc(var(--s) / var(--z)); --t-m: calc(var(--m) / var(--z)); --t-l: calc(var(--l) / var(--z)); --t-xl: calc(var(--xl) / var(--z)); --t-xxl: calc(var(--xxl) / var(--z));
 }
+/* Figures in the face of the text beside them (its numerals are all of one width). Only pasted tables, which line up by character, stay monospaced; so does NASA, whose labels are. */
+:root[data-desktop][data-wafu]:not([data-tone='nasa']) { --wa-f-mono: var(--wa-f-body); }
+:root[data-desktop] .import-paste-text { --wa-f-mono: 'IBM Plex Mono', ui-monospace, Consolas, 'Noto Sans TC', monospace; }
 /* A ticker's seal is a drawing: its characters keep the sizes they were cut in. */
 :root[data-desktop] .hanko { --t-s: initial; --t-m: initial; --t-l: initial; --t-xl: initial; --t-xxl: initial; }
 /* Where the page starts beside the sidebar. Handed to the parts that need it and not inherited, or every opening and closing of the
@@ -165,12 +168,20 @@
 /* ---------- Controls: one height and one size of type on every page ----------
  * Buttons, fields and segmented controls that stand in a row are --ctl high. */
 :root[data-desktop] { --ctl: 32px; }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) { display: inline-flex; flex-wrap: nowrap; align-self: center; gap: 0; height: var(--ctl); margin: 0; padding: 2px; overflow: visible; background: var(--desk-fill); border: 0; border-radius: 8px; box-shadow: none; }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) > button { flex: 0 0 auto; height: auto; min-height: 0; min-width: 0; padding: 0 13px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: none; border: 0; border-radius: 6px; box-shadow: none; }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) > button:is(.on, .active, .selected) { background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
-:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .import-mode-tabs, .ntc-seg) > button::after { display: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) { display: inline-flex; flex-wrap: nowrap; align-self: center; gap: 0; height: var(--ctl); margin: 0; padding: 2px; overflow: visible; background: var(--desk-fill); border: 0; border-radius: 8px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button { flex: 0 0 auto; height: auto; min-height: 0; min-width: 0; padding: 0 13px; color: var(--wa-ink); font: 500 13px var(--desk-font); background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button:is(.on, .active, .selected) { background: rgb(var(--wa-raise-rgb) / .2); box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+:root[data-desktop][data-wafu] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button::after { display: none; }
 :root[data-desktop][data-wafu] .wafu-research-tabs { align-self: flex-start; }
-:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .primary-button, .secondary-button, .filter-row > button, .column-picker-trigger, .filter-sub > button, .technical-close, .technical-overlay-switches > button, .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .exposure-custom-row select, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lots-heading > button, .stock-lot-actions > button, .stock-lot-row input, .stock-lot-money, .cf-form :is(input, select), .cf-edit-row :is(input, select), .allocation-history-controls :is(input, button)) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: 13px; }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .primary-button, .secondary-button, .filter-row > button, .column-picker-trigger, .filter-sub > button, .technical-close, .technical-overlay-switches > button, .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .exposure-custom-row select, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lots-heading > button, .stock-lot-actions > button, .stock-lot-row input, .stock-lot-money, .cf-form :is(input, select), .cf-edit-row :is(input, select), .allocation-history-controls input) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+/* Each kind of button has one look: what a page is there for in the accent, everything else in ink on a quiet ground, what deletes in red. */
+:root[data-desktop] { --btn-r: 8px; --btn-bg: var(--desk-fill); --btn-over: rgb(var(--wa-raise-rgb) / .15); --btn-edge: inset 0 0 0 1px var(--wa-line); }
+:root[data-desktop][data-tone='concrete'] { --btn-r: 1px; --btn-bg: var(--cc-lit); --btn-over: #f7f5f1; --btn-edge: inset 0 0 0 1px var(--cc-seam), 2px 2px 0 var(--cc-shadow); }
+:root[data-desktop][data-tone='nasa'] { --btn-r: 0px; --btn-bg: var(--nasa-white); --btn-over: var(--nasa-hull); --btn-edge: inset 0 0 0 1px var(--nasa-ink); }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .secondary-button, .column-picker-trigger, .technical-close:not(.is-active), .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lot-actions > button:not(.lot-save, .delete), .metric-card-action > span) { color: var(--wa-ink); background: var(--btn-bg); border: 0; border-radius: var(--btn-r); box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] .dashboard :is(.toolbar-io-button, .secondary-button, .column-picker-trigger, .technical-close:not(.is-active), .macro-refresh-button, .exposure-toggle, .exposure-open, .exposure-add, .wafu-kpis-head > button, .wafu-regime-empty > button, .wafu-gains-actions > button, .recon-banner button, .stock-lot-actions > button:not(.lot-save, .delete), .metric-card-action > span):hover { color: var(--wa-ink); background: var(--btn-over); }
+:root[data-desktop][data-wafu] .dashboard :is(.primary-button, .stock-lots-heading > button, .stock-lot-actions > button, .technical-close) { border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] .dashboard .metric-card-action > span { font-weight: 500; }
 :root[data-desktop][data-wafu] .dashboard .cf-kind { height: var(--ctl); padding: 2px; }
 :root[data-desktop][data-wafu] .dashboard .cf-kind > button { min-height: 0; font-size: 13px; }
 :root[data-desktop] .filter-row button span { padding-block: 1px; }
@@ -178,15 +189,45 @@
 :root[data-desktop] .positions-toolbar { padding: 20px 28px 14px; }
 :root[data-desktop][data-wafu] .toolbar-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
 :root[data-desktop] .toolbar-io { display: flex; gap: 8px; margin-left: auto; }
-/* Cards in rows of up to four; the last row fills the width too. */
+/* Cards in rows; the last row fills the width too. 存提款 has five: all in one row, or three and two. */
 :root[data-desktop] :is(.option-risk-strip dl, .cf-summary) { display: flex; flex-wrap: wrap; }
-:root[data-desktop] :is(.option-risk-strip dl > div, .cf-summary > article) { flex: 1 1 calc(25% - 8px); min-width: 150px; }
+:root[data-desktop] .option-risk-strip dl > div { flex: 1 1 calc(25% - 8px); min-width: 150px; }
+:root[data-desktop] .cf-summary > article { flex: 1 1 calc(33% - 10px); min-width: 150px; }
+@container desk (width > 840px) { :root[data-desktop] .cf-summary > article { flex-basis: calc(20% - 10px); } }
+:root[data-desktop] .cf-form .cf-sync { min-height: var(--ctl); }
+/* 風險: however few the groups are, they share the width. */
+:root[data-desktop] .exposure-legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+/* The controls of a panel stand at its top edge. */
+:root[data-desktop] .macro-panel .panel-heading { align-items: flex-start; }
+:root[data-desktop][data-wafu] .panel-heading > .segmented { align-self: flex-start; }
+/* 總覽: the button stands under the text of its card. */
+:root[data-desktop] .metric-card-link .metric-card-action { justify-content: flex-start; margin-top: 12px; padding: 0; }
+/* 收益: the chart takes the width, the figures stand under it. Side by side, a page this wide leaves a hole under the chart. */
+@container desk (width <= 1100px) { :root[data-desktop] .wafu-perf-body { grid-template-columns: minmax(0, 1fr); } }
+/* 持倉配置: the dates in one line, no box around them; the ring and its list beside each other. */
+:root[data-desktop][data-wafu] .allocation-panel .allocation-history-controls { align-items: center; margin-top: 16px; padding: 0; background: none; border: 0; box-shadow: none; }
+:root[data-desktop] .allocation-history-controls label { display: flex; align-items: center; gap: 10px; }
+@container desk (width > 720px) {
+  :root[data-desktop][data-wafu] .allocation-content { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  :root[data-desktop][data-wafu] .allocation-content .legend { grid-template-columns: minmax(0, 1fr); }
+}
 :root[data-desktop] .option-risk-strip dd small { overflow: visible; white-space: normal; }
 /* The two lists use the width there is; a very narrow window folds a holding on to three lines, its figures with their names. */
 :root[data-desktop][data-wafu] :is(.visual-head, .visual-position-row) { min-width: 0; grid-template-columns: minmax(180px, 2.7fr) minmax(88px, 1fr) minmax(88px, 1fr) minmax(136px, 1.35fr) minmax(94px, 1fr) minmax(60px, .8fr); gap: 12px; }
 :root[data-desktop] .visual-positions { padding-inline: 20px; overflow-x: clip; }
-/* The state of a quote reads on from the lines above it, and a row is as high as its text. */
-:root[data-desktop][data-wafu] .position-data-status { padding: 1px 0 1px 3px; background: none; }
+/* A holding takes three lines: its name with the company, what is held, and where the quote comes from; the extra figures stand under the others. */
+:root[data-desktop][data-wafu] .position-data-status { margin: 0; padding: 1px 0 1px 3px; background: none; }
+:root[data-desktop] .visual-quantity-name { display: none; }
+:root[data-desktop][data-wafu] .visual-asset-copy { flex: 1; flex-flow: row wrap; align-items: baseline; gap: 1px 8px; margin: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > * { margin: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > span { flex: 1 1 0; min-width: 0; }
+:root[data-desktop][data-wafu] .visual-asset-copy > small { flex: 1 0 100%; }
+@container desk (width > 760px) {
+  :root[data-desktop][data-wafu] .visual-position-row { row-gap: 5px; padding-block: 10px; }
+  :root[data-desktop][data-wafu] .has-fields > .visual-asset { grid-row: 1 / span 2; }
+  :root[data-desktop][data-wafu] .has-fields > :not(.visual-asset) { align-self: start; }
+  :root[data-desktop][data-wafu] .has-fields > .wafu-vstrip { grid-column: 2 / -1; gap: 2px 18px; margin: 0; padding: 0; border: 0; }
+}
 :root[data-desktop][data-wafu] .visual-price-flow { min-height: 0; }
 @container desk (max-width: 760px) {
   :root[data-desktop][data-wafu] .visual-head { display: none; }
@@ -209,7 +250,13 @@
 :root[data-desktop][data-wafu] .wafu-research .technical-grid { gap: 14px; padding: 16px 0 0; background: none; }
 :root[data-desktop][data-wafu] .wafu-research .price-card { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
 :root[data-desktop][data-wafu] .wafu-research .technical-chart-controls { margin: 0 0 14px; padding: 0; background: none; border: 0; box-shadow: none; }
-:root[data-desktop] .wafu-research .technical-note { padding-inline: 0; }
+:root[data-desktop][data-wafu] .wafu-research .technical-note { padding: 14px 0 0; background: none; border: 0; }
+:root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel { box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel::before, :root[data-desktop][data-wafu] .wafu-research .stock-analysis-panel::after { display: none; }
+/* One heading for each block, in ink; the accent is for what can be pressed or is chosen. */
+:root[data-desktop] .wafu-research :is(.eyebrow, .technical-card-heading > div:first-child > span) { display: none; }
+:root[data-desktop] .wafu-research :is(.technical-card-heading, .stock-lots-heading) { align-items: flex-start; }
+:root[data-desktop][data-wafu] .wafu-research :is(h3, .technical-card-heading strong, .technical-quote > strong, .stock-lot-summary strong, .stock-lot-identity strong, .stock-lot-readonly strong, .stock-lot-row input):not(.positive, .negative) { color: var(--wa-ink); }
 :root[data-desktop] .stock-lot-readonly strong { min-height: var(--ctl); }
 :root[data-desktop][data-wafu] .wafu-research .stock-lots-section { padding: 0; background: none; border-top: 0; }
 
@@ -255,7 +302,7 @@
 :root[data-desktop] .desk-list[data-fold]:has(th:nth-child(13)) tr[data-trade-id] { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 .desk-sort { padding: 0; color: inherit; font: inherit; letter-spacing: inherit; background: none; border: 0; white-space: nowrap; }
 .desk-sort:hover { color: var(--wa-ink); }
-.desk-sort i { display: inline-block; min-width: 1em; font-style: normal; text-align: center; }
+.desk-sort i { display: inline-block; min-width: 15px; }
 
 /* ---------- Menus ---------- */
 .desk-menu { position: fixed; z-index: 1000; min-width: calc(210px * var(--z)); max-height: calc(100vh - 16px); overflow: auto; padding: 5px; color: var(--wa-ink); font: 13px/1.3 var(--desk-font); background: var(--wa-panel-solid); border-radius: 8px; outline: 0; box-shadow: inset 0 0 0 1px var(--wa-line-2), 0 12px 36px rgb(0 0 0 / .45); }
@@ -295,7 +342,10 @@
 :root[data-desktop][data-wafu] .wafu-mq { padding-top: 0; }
 :root[data-desktop][data-wafu] .wafu-mq > header { margin-inline: -22px; }
 :root[data-desktop][data-wafu] :is(.editor-actions, .import-footer) { min-height: 52px; padding: 9px 20px; }
-:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.primary-button, .secondary-button, .cancel-button, .confirm-delete-button, .editor-delete-button) { min-height: var(--ctl); height: var(--ctl); padding: 0 16px; font-size: 13px; line-height: 1.2; }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.primary-button, .secondary-button, .cancel-button, .confirm-delete-button, .editor-delete-button, .import-selection-actions button) { min-height: var(--ctl); height: var(--ctl); padding: 0 16px; font-size: 13px; font-weight: 500; line-height: 1.2; letter-spacing: 0; border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.secondary-button, .cancel-button, .import-selection-actions button) { color: var(--wa-ink); background: var(--btn-bg); border: 0; box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] :is(.modal-backdrop, .confirm-backdrop) :is(.secondary-button, .cancel-button, .import-selection-actions button):hover { background: var(--btn-over); }
+:root[data-desktop] .import-section-heading h3 { color: var(--wa-ink); font-size: 15px; }
 
 /* A question before something is deleted: icon, question, what it does, two buttons. */
 :root[data-desktop][data-wafu] .delete-confirm { width: min(380px, 100%); padding: 22px 22px 20px; }
@@ -403,6 +453,8 @@
 /* ---------- AI 助理: a pane at the right ---------- */
 :root[data-desktop] .wafu-assistant-backdrop { inset: var(--desk-bar) 0 0 auto; z-index: 28; width: calc(340px + 40px * var(--z)); background: none; }
 :root[data-desktop] .wafu-assistant { width: 100%; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-assistant-close { width: 30px; height: 30px; background: none; border: 0; border-radius: 6px; box-shadow: none; }
+:root[data-desktop][data-wafu] .wafu-assistant-close:hover { background: var(--desk-fill); }
 @media (max-width: 1099.98px) { :root[data-desktop] .wafu-assistant { box-shadow: -18px 0 40px -14px rgb(0 0 0 / .4); } }
 
 /* ---------- 設定: a window of its own over the page, moved by its title ---------- */
@@ -431,6 +483,23 @@
 :root[data-desktop][data-wafu] .settings-body :is(input, select, textarea, .free-quota-line) { font-weight: 400; }
 /* In the light tones the browser's own parts, such as an empty tick box or the calendar button, are light too. */
 :root[data-desktop]:is([data-tone='washi'], [data-tone='nasa'], [data-tone='concrete']) :is(input, select, textarea) { color-scheme: light; }
+/* Its controls are as high as those of the pages, and look like them: --btn-* above. */
+:root[data-desktop][data-wafu] .settings-body :is(.primary-button, .secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-batch > button, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .settings-danger-button, .exposure-settings-reset) { height: var(--ctl); min-height: 0; padding: 0 14px; font-weight: 500; letter-spacing: 0; border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu] .settings-body :is(.secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .exposure-settings-reset) { color: var(--wa-ink); background: var(--btn-bg); border: 0; box-shadow: var(--btn-edge); }
+:root[data-desktop][data-wafu] .settings-body :is(.secondary-button, .wafu-intro-preview, .wafu-chart-color-reset, .wafu-media-row button, .ai-settings-key-actions > button, .digest-open-button, .dividend-save-button, .dividend-credit-on > button, .exposure-settings-reset):hover:enabled { background: var(--btn-over); }
+:root[data-desktop][data-wafu] .settings-body .dividend-credit-on > button.active { color: var(--wa-accent); background: rgb(var(--wa-accent-rgb) / .14); }
+:root[data-desktop][data-wafu] .settings-body :is(input:not([type='checkbox'], [type='range'], [type='color']), select) { height: var(--ctl); min-height: 0; color: var(--wa-ink); }
+:root[data-desktop][data-wafu] .wafu-intro-choices { flex-wrap: wrap; height: auto; min-height: var(--ctl); }
+:root[data-desktop][data-wafu] .wafu-intro-choices > button { height: calc(var(--ctl) - 4px); }
+/* A switch as small as a switch is, with its word before it. */
+:root[data-desktop][data-wafu] .settings-toggle { --knob: var(--wa-panel-solid); flex: none; width: auto; height: 20px; min-height: 0; padding: 0 44px 0 0; color: var(--wa-muted); background: none; border-radius: 0; box-shadow: none; }
+:root[data-desktop][data-wafu] .settings-toggle.is-on { color: var(--wa-ink); background: none; }
+:root[data-desktop][data-wafu] .settings-toggle i { left: auto; right: 0; width: 36px; height: 20px; background: rgb(var(--wa-raise-rgb) / .18); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--wa-line-2); transform: none; transition: background .2s; }
+:root[data-desktop][data-wafu] .settings-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--wa-ink-2); border-radius: 50%; transition: transform .2s cubic-bezier(.22, .88, .36, 1); }
+:root[data-desktop][data-wafu] .settings-toggle.is-on i { background: var(--wa-accent); box-shadow: none; }
+:root[data-desktop][data-wafu] .settings-toggle.is-on i::after { background: var(--wa-on-accent); transform: translateX(16px); }
+:root[data-desktop][data-wafu]:is([data-tone='concrete'], [data-tone='nasa']) .settings-toggle i { border-radius: var(--btn-r); }
+:root[data-desktop][data-wafu]:is([data-tone='concrete'], [data-tone='nasa']) .settings-toggle i::after { border-radius: 0; }
 /* Rows with a switch: the same space above and below, and the note uses the width there is. */
 :root[data-desktop] .settings-body .settings-feature-actions { padding: 12px 0; }
 :root[data-desktop] .settings-body .settings-feature-actions:last-child { padding-bottom: 0; }

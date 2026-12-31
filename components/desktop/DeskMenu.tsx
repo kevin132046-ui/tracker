@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import Icon from '@/components/Icon';
 
 export type DeskMenuItem =
   | { kind?: 'item'; label: string; keys?: string; run: () => void; disabled?: boolean; checked?: boolean }
@@ -52,7 +53,7 @@ export default function DeskMenu({ x, y, alignRight, items, onClose }: DeskMenuS
       : item.kind === 'title' ? <h4 key={index}>{item.label}</h4>
         : item.kind === 'custom' ? <div key={item.id}>{item.render(onClose)}</div>
           : <button key={index} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} disabled={item.disabled} onClick={() => { onClose(); item.run(); }}>
-            <i aria-hidden="true">{item.checked ? '✓' : ''}</i><span>{item.label}</span>{item.keys && <kbd>{item.keys}</kbd>}
+            <i aria-hidden="true">{item.checked && <Icon name="check" />}</i><span>{item.label}</span>{item.keys && <kbd>{item.keys}</kbd>}
           </button>)}
   </div>;
 }

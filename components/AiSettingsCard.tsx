@@ -54,8 +54,7 @@ function KeyBadge({ check, checking }: { check: KeyCheck | undefined; checking: 
   if (checking && !check) return <span className="ai-key-badge is-checking">檢查中…</span>;
   if (!check) return null;
   const source = check.source === 'server' ? '（伺服器金鑰）' : '';
-  const mark = check.state === 'ok' ? '✓ ' : check.state === 'missing' ? '' : '✗ ';
-  return <span className={`ai-key-badge is-${check.state}`} title={check.message}>{`${mark}${keyStateLabel[check.state]}${source}`}</span>;
+  return <span className={`ai-key-badge is-${check.state}`} title={check.message}>{check.state !== 'missing' && <Icon name={check.state === 'ok' ? 'check' : 'close'} inline />}{`${keyStateLabel[check.state]}${source}`}</span>;
 }
 
 /** Keys, default model and the analysis question list for the AI features. Everything stays in this browser. */

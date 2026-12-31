@@ -2,6 +2,7 @@
 
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 
 const defaultTitle = '桐生桔梗';
 // While the title is one of the characters' own names it follows the theme; a custom title stays.
@@ -148,7 +149,7 @@ export default function EditableHeroTitle({ onNotify, theme = 'kikyo' }: { onNot
 
   return <h1 className="editable-hero-title">
     <button type="button" className="hero-title-display" onClick={() => setEditing(true)} title="點擊編輯網頁標題" aria-label={`編輯網頁標題：${title}`}>
-      {verticalChars(parts.base)}<span className="hero-title-accent">{verticalChars(parts.accent)}</span><span className="hero-title-edit-icon" aria-hidden="true">✎</span>
+      {verticalChars(parts.base)}<span className="hero-title-accent">{verticalChars(parts.accent)}</span><span className="hero-title-edit-icon" aria-hidden="true"><Icon name="edit" /></span>
     </button>
   </h1>;
 }

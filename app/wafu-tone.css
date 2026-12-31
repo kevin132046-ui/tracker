@@ -13,6 +13,7 @@
   --wa-ink: #f3e9d8; --wa-ink-rgb: 243 233 216; --wa-ink-2: #d9c9ae; --wa-ink-2-rgb: 217 201 174;
   --wa-muted: #a8977b; --wa-muted-rgb: 168 151 123;
   --wa-gold: #e6b778; --wa-gold-rgb: 230 183 120; --wa-gold-soft: rgb(230 183 120 / .14);
+  --wa-chart-2: #7fa8dc; /* here gold is the accent as well, so a chart's second line is the dusk outside */
   --wa-up: #a3d394; --wa-up-rgb: 163 211 148; --wa-up-soft: rgb(163 211 148 / .13);
   --wa-down: #ec937c; --wa-down-rgb: 236 147 124; --wa-down-soft: rgb(236 147 124 / .13);
   --wa-seal: #e07a5f;

@@ -4,7 +4,9 @@
  * the page around it does not have.
  */
 .ic { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-/* Beside a word in a button the icon is the size of the word. */
+/* Beside a word: as tall as the word and centred on it. */
+.ic-in { display: inline-block; width: 1.25em; height: 1.25em; margin-right: .35em; vertical-align: -.245em; }
+.ic-after { margin: 0 0 0 .3em; }
 .toolbar-io-button .ic { width: 16px; height: 16px; margin-left: -2px; } .price-button .ic { width: 13px; height: 13px; opacity: .6; }
 .ic-dot { fill: var(--ic-dot); stroke: none; }
 .ic-ink { fill: currentColor; stroke: none; }
@@ -26,6 +28,21 @@
 :root[data-wafu][data-tone='washi'] { --em-flower: #4f55a3; --em-heart: #d9a441; }
 :root[data-wafu][data-tone='nasa'] { --ic-dot: var(--nasa-red); --em-flower: #1b1b1b; --em-heart: #d63a2c; }
 :root[data-wafu][data-tone='concrete'] { --em-flower: #43488f; --em-heart: #efede8; }
+
+/* Alone in a button: in its middle, smaller in the small ones. */
+:where(.close-button, .settings-close, .wafu-research-close, .wafu-assistant-close, .column-picker-close, .holiday-notice-close, .wafu-notify-dismiss, .exposure-remove, .earnings-manual > button, .digest-nav > button, .date-picker-nav, .inline-price > button, .wafu-quick-music > button) { display: grid; place-items: center; padding: 0; }
+:is(.holiday-notice-close, .wafu-notify-dismiss, .exposure-remove, .earnings-manual > button, .inline-price > button, .hero-title-edit-icon) > .ic { width: 16px; height: 16px; }
+:is(.wafu-music-toggle, .wafu-music-play, .wafu-music-next, .wafu-quick-music > button, .search > span, .date-picker-trigger) > .ic { width: 18px; height: 18px; }
+:is(.wafu-quick-grid i, .import-dropzone-icon) > .ic { width: 24px; height: 24px; }
+/* A tick in a small round field, and the mark that says which way a list is sorted: heavier lines, or they vanish. */
+:is(.summary-tip i, .toast > span, .clear-trades-scope li) > .ic { width: 12px; height: 12px; stroke-width: 2.6; }
+.desk-menu button > i > .ic { width: 15px; height: 15px; margin: auto; stroke-width: 2; }
+.desk-sort .ic { width: 12px; height: 12px; margin: 0 0 -1px 3px; stroke-width: 2.4; } .desk-sort .is-up .ic { rotate: 180deg; }
+.exposure-open .ic, .wafu-gains-table td button i > .ic { display: block; width: 14px; height: 14px; margin: 0; stroke-width: 1.8; }
+/* The button's own gap stands between the two, or the chip's. */
+:is(.exposure-add, .wafu-regime-chip i) > .ic { margin-right: 0; }
+/* On a filled button the accent is the ground: the whole icon in the ink of its text. */
+:is(.primary-button, .toast, .wafu-music-toggle:hover, .wafu-music.is-playing .wafu-music-toggle, .date-picker-trigger) { --ic-dot: currentColor; }
 
 /* The desktop's title bar keeps to one ink; the count sits on the bell's shoulder and grows away from it. */
 .desk-toolbar, .desk-sidebar-bar, .desk-foot { --ic-dot: currentColor; }

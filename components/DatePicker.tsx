@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import {
   addDaysToKey,
   dateKey,
@@ -210,7 +211,7 @@ export default function DatePicker({ label, value, onChange, todayKey, kind, mar
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={() => (open ? close(false) : openPicker())}
-    ><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2.5" /><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" /><circle cx="10" cy="12.4" r="1.3" /></svg></button>
+    ><Icon name="calendar" /></button>
     {open && <div
       ref={popoverRef}
       className={`date-picker-popover ${alignRight ? 'align-right' : ''}`}
@@ -224,9 +225,9 @@ export default function DatePicker({ label, value, onChange, todayKey, kind, mar
       }}
     >
       <div className="date-picker-head">
-        <button type="button" className="date-picker-nav" aria-label="上個月" onClick={() => setFocusKey(shiftMonths(focusKey, -1))}>‹</button>
+        <button type="button" className="date-picker-nav" aria-label="上個月" onClick={() => setFocusKey(shiftMonths(focusKey, -1))}><Icon name="back" /></button>
         <strong id={titleId} aria-live="polite">{`${focusDate.year}年${focusDate.month}月`}</strong>
-        <button type="button" className="date-picker-nav" aria-label="下個月" onClick={() => setFocusKey(shiftMonths(focusKey, 1))}>›</button>
+        <button type="button" className="date-picker-nav" aria-label="下個月" onClick={() => setFocusKey(shiftMonths(focusKey, 1))}><Icon name="forward" /></button>
       </div>
       {chips.length > 0 && <div className="date-picker-chips" role="group" aria-label={kind === 'expiry' ? '快速選擇到期日' : '快速選擇日期'}>
         {chips.map((chip) => <button type="button" key={`${chip.label}-${chip.key}`} className={chip.key === value ? 'active' : ''} title={chip.title} disabled={disabled(chip.key)} onClick={() => select(chip.key)}>{chip.label}{chip.hint && <small>{chip.hint}</small>}</button>)}

@@ -85,12 +85,12 @@ const prefsLeftOut = new Set([
   'optionflow-assistant-session',
   'optionflow-ai-models',
   'optionflow-op-photo',
+  'optionflow-op-clip',
   'optionflow-custom-background',
   'optionflow-pending-background',
   'optionflow-pending-background-mode',
   'optionflow-perf-probed',
   'optionflow-wafu-intro-lite-auto',
-  'optionflow-wafu-intro-last',
 ]);
 export const isBackupPref = (key: string) => /^optionflow-[a-z0-9-]+$/.test(key) && !prefsLeftOut.has(key);
 

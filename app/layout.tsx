@@ -3,7 +3,6 @@ import { headers } from 'next/headers';
 import './globals.css';
 import './wafu.css';
 import './wafu-opening.css';
-import './wafu-opening-scenes.css';
 import './wafu-media.css';
 import './wafu-assistant.css';
 import './wafu-mobile.css';
@@ -15,7 +14,7 @@ import './icons.css';
 import './wafu-nasa.css';
 import './wafu-concrete.css';
 import './desktop.css';
-import { wafuBootScript, wafuFontsHref } from '@/lib/wafu/theme';
+import { wafuBootScript, wafuClipScript, wafuFontsHref } from '@/lib/wafu/theme';
 import StaticOpening from '@/components/wafu/opening/StaticOpening';
 
 const title = 'OptionFlow — Visual Options Tracker';
@@ -56,5 +55,5 @@ const appHead = <>
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // The server renders 桔梗; the boot script switches <html data-wafu> to the chosen theme before the first paint.
-  return <html lang="zh-Hant" data-wafu="kikyo" suppressHydrationWarning><head>{appHead}<link id="wafu-fonts" rel="stylesheet" href={wafuFontsHref} /><script dangerouslySetInnerHTML={{ __html: wafuBootScript }} /></head><body><StaticOpening />{children}</body></html>;
+  return <html lang="zh-Hant" data-wafu="kikyo" suppressHydrationWarning><head>{appHead}<link id="wafu-fonts" rel="stylesheet" href={wafuFontsHref} /><script dangerouslySetInnerHTML={{ __html: wafuBootScript }} /></head><body><StaticOpening /><script dangerouslySetInnerHTML={{ __html: wafuClipScript }} />{children}</body></html>;
 }

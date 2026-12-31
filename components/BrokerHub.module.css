@@ -48,6 +48,7 @@
 .capsuleToggle { width: 34px; height: 34px; display: grid; place-items: center; }
 .capsuleToggle > i, .checklist button > i { width: 22px; height: 22px; display: grid; place-items: center; color: var(--wa-on-accent); border: 1.5px solid var(--wa-line-2); border-radius: min(7px, var(--pill)); font-size: 12px; font-style: normal; font-weight: 700; }
 .brokerCapsule.selected .capsuleToggle > i { background: var(--mark); border-color: var(--mark); }
+:is(.capsuleToggle, .checklist button) > i > :global(.ic) { width: 14px; height: 14px; stroke-width: 2.4; }
 .capsuleMain { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 14px; text-align: left; }
 .capsuleMain span { display: grid; gap: 1px; }
 .capsuleMain :is(strong, b) { color: var(--wa-ink); font-size: 13px; font-weight: 600; }
@@ -169,6 +170,7 @@
 .confirm { background: var(--wa-panel-solid); }
 .confirm > p { text-wrap: balance; }
 .confirm > span { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto 16px; color: var(--good); background: var(--wa-up-soft); border-radius: 50%; font-size: 22px; font-weight: 700; }
+.confirm > span > :global(.ic) { width: 24px; height: 24px; stroke-width: 2; }
 .confirm label { gap: 6px; margin: 18px 0; color: var(--wa-ink-2); font-size: 13px; text-align: left; }
 .confirm input { min-height: 42px; font-size: 15px; }
 .confirm footer button { font-size: 14px; }

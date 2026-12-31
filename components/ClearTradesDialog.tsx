@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { CsvTrade } from '@/lib/trade-csv';
 import { tradesToCsv } from '@/lib/trade-csv';
 import { clearAllPhrase } from '@/lib/trade-batch';
@@ -69,11 +70,11 @@ export default function ClearTradesDialog({ trades, cashFlows, onClose, onCleare
       <h2 id={titleId}>清除所有交易資料</h2>
       <p id={`${titleId}-text`}>會刪除全部 <b>{stored.length}</b> 筆交易，方便重新匯入更新後的資料。按下清除時會先下載一份備份 CSV（之後可再匯入還原）。</p>
       <ul className="clear-trades-scope">
-        <li className="gone">交易紀錄（股票、選擇權、現金）{stored.length} 筆</li>
+        <li className="gone"><Icon name="close" />交易紀錄（股票、選擇權、現金）{stored.length} 筆</li>
         {cashFlows && cashFlows.count > 0 && <li className={alsoCash ? 'gone' : 'kept'}>
-          <label><input type="checkbox" checked={alsoCash} disabled={busy} onChange={(event) => setAlsoCash(event.target.checked)} />同時清除存提款紀錄（{cashFlows.count} 筆，也會先下載備份）</label>
+          <Icon name={alsoCash ? 'close' : 'check'} /><label><input type="checkbox" checked={alsoCash} disabled={busy} onChange={(event) => setAlsoCash(event.target.checked)} />同時清除存提款紀錄（{cashFlows.count} 筆，也會先下載備份）</label>
         </li>}
-        <li className="kept">保留：設定、素材、DCF 情境、AI 金鑰{cashFlows && cashFlows.count > 0 && !alsoCash ? '、存提款紀錄' : ''}</li>
+        <li className="kept"><Icon name="check" />保留：設定、素材、DCF 情境、AI 金鑰{cashFlows && cashFlows.count > 0 && !alsoCash ? '、存提款紀錄' : ''}</li>
       </ul>
       <label className="clear-trades-type">輸入「{confirmWord}」以確認
         <input ref={inputRef} value={typed} disabled={busy} autoComplete="off" spellCheck={false} placeholder={confirmWord} onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void clear(false); }} />

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import {
-  aggregateCandles, candlePaths, candleWidth, chartBounds, histogramPaths, technicalBandPolygon, technicalPoints, technicalX, technicalY, volumeBar, volumePaths,
+  aggregateCandles, candlePaths, candleWidth, chartBounds, histogramPaths, technicalBandPolygon, technicalIndex, technicalPoints, technicalX, technicalY, volumeBar, volumePaths,
 } from '@/lib/technical-chart';
 import { keepTechnicalPeriod, knownTechnical, loadTechnical, technicalIsFresh, technicalPeriod, warmTechnical } from '@/lib/technical-data';
 
@@ -30,18 +30,20 @@ describe('the scale of a chart', () => {
   test('the highest value stands 7 from the top and the lowest 7 from the bottom', () => {
     assert.equal(technicalY(20, 10, 20), 7);
     assert.equal(technicalY(10, 10, 20), 93);
-    assert.equal(technicalX(0, 5), 0);
-    assert.equal(technicalX(4, 5), 100);
-    assert.equal(technicalX(0, 1), 50);
+  });
+  test('a point stands in the middle of its share of the width, and the pointer finds it anywhere in there', () => {
+    assert.deepEqual([technicalX(0, 5), technicalX(4, 5), technicalX(0, 1)], [10, 90, 50]);
+    assert.deepEqual([0, .19, .21, .5, .99, 1, -.1, 1.1].map((ratio) => technicalIndex(ratio, 5)), [0, 0, 1, 2, 4, 4, 0, 4]);
+    for (let index = 0; index < 126; index++) assert.equal(technicalIndex(technicalX(index, 126) / 100, 126), index);
   });
 });
 
 describe('lines', () => {
   test('a gap is left out and the others keep their place', () => {
-    assert.equal(technicalPoints([20, null, 10], 10, 20), '0,7 100,93');
+    assert.equal(technicalPoints([20, null, 10], 10, 20), '16.667,7 83.333,93');
   });
   test('the band runs along the upper line and back along the lower one', () => {
-    assert.equal(technicalBandPolygon([20, 20, 20], [10, null, 10], 10, 20), '0,7 100,7 100,93 0,93');
+    assert.equal(technicalBandPolygon([20, 20, 20], [10, null, 10], 10, 20), '16.667,7 83.333,7 83.333,93 16.667,93');
     assert.equal(technicalBandPolygon([20, null], [10, 10], 10, 20), '', 'one point is no band');
   });
 });
@@ -69,6 +71,15 @@ describe('candles', () => {
     near(body.y + body.height, technicalY(12, 10, 20));
     near(body.x + body.width / 2, 50);
     near(body.width, candleWidth(3));
+  });
+  test('the first and the last are whole, however many there are', () => {
+    for (const count of [1, 2, 22, 126, 180]) {
+      const candles = Array.from({ length: count }, () => candle(10, 20, 10, 20, 5));
+      for (const list of [boxes(candlePaths(candles, 10, 20).rising.bodies), boxes(volumePaths(candles, 5).rising)]) {
+        assert.equal(list.length, count);
+        assert.ok(list[0].x >= 0 && list.at(-1).x + list.at(-1).width <= 100, `${count} candles`);
+      }
+    }
   });
   test('one that closes where it opened is a dash', () => {
     const { rising, falling } = candlePaths([candle(15, 20, 10, 15), candle(10, 20, 10, 20)], 10, 20);

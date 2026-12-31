@@ -1,29 +1,28 @@
 import type { CSSProperties } from 'react';
 import Emblem, { haloHeart, haloRing } from '@/components/wafu/Emblem';
-import { InkFlowers, Paws, SnowSlope, Stoat } from '@/components/wafu/opening/InkArt';
-import OneCup from '@/components/wafu/opening/OneCup';
-import OneMove from '@/components/wafu/opening/OneMove';
-import { kikyoOutline } from '@/lib/wafu/marks';
+import { InkFlowers, Paws } from '@/components/wafu/opening/InkArt';
 import { paperFibre } from '@/lib/wafu/ink';
 
 /**
  * The 和風 opening's markup, rendered with the page itself (in the layout) so it is on screen from the first frame,
- * before any script runs. It is shown while <html data-wafu-intro> is set (the boot script sets it); of the four, only
- * the one of the current theme and style (<html data-op-style>) is visible. The two here are 水墨 (ink); the illustrated
- * ones are OneMove (桔梗 · 一手) and OneCup (時雨 · 一杯).
+ * before any script runs. It is shown while <html data-wafu-intro> is set (the boot script sets it) and only the current
+ * theme's half is visible.
  *
  * 桔梗 · 墨染: a drop of ink falls on washi and spreads; the character (the backdrop picture), or bellflowers when there
- * is no picture, shows in the ink. Her cat has stepped in it and walks a step at a time to where the 桔梗 seal is then
- * pressed; the ink floods the page and lifts away.
- * 時雨 · 一筆: a white stoat runs up the rainy night and draws one dry-brush stroke behind it with the dark tip of its
- * tail (her tail has one too), with the character or a snowy slope inside the stroke. An ensō goes all the way round her
- * halo and closes, her flask appears under it, and the stroke opens over the whole screen.
+ * is no picture, shows in the ink. Her cat has stepped in it and walks off a step at a time; the ink floods the page and
+ * lifts away.
+ * 時雨 · 一筆: one dry-brush stroke crosses the rainy night, with the character (or a wash of her halo's colours) inside it.
+ * An ensō goes all the way round her halo and closes, her flask appears under it, and the stroke opens over the whole screen.
+ *
+ * An uploaded film (開場影片) takes the picture's place in either: its first image lies still in the ink, and at 時雨's also
+ * faintly in the dark round the stroke; it plays once the ink has opened over the screen, with nothing else in front of it.
  *
  * Every motion is a transform or opacity change (wafu-opening.css), so the compositor runs it even while the page
  * underneath is still loading. The picture never moves: it lies still underneath, and the ink is a sheet of plain bitmaps
  * (app/ink) that only scale, blended over it so the picture shows through where the ink is. Nothing is masked or re-drawn
- * while it plays. The controller (Opening.tsx) switches stages on <html> (data-op, data-op-step, --op-p), sets the
- * picture (--op-photo), the uploaded silhouette (--op-sil) and emblem (--op-icon), and writes the step text.
+ * while it plays. The controller (Opening.tsx) switches stages on <html> (data-op, data-op-step) and sets the
+ * picture (--op-photo), the film (data-op-clip), the uploaded silhouette (--op-sil) and emblem (--op-icon). Nothing is
+ * written but her name.
  */
 type Vars = CSSProperties & Record<`--${string}`, string>;
 const blots: Array<{ key: string; cx: string; cy: string }> = [
@@ -32,9 +31,14 @@ const blots: Array<{ key: string; cx: string; cy: string }> = [
   { key: 'c', cx: '57vw', cy: '60vh' },
 ];
 
+/** The film's address is set by a script (theme.ts, Opening.tsx); without one it loads nothing. */
+function Clip() {
+  return <video className="ink-clip" muted playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture suppressHydrationWarning />;
+}
+
 function Kikyo() {
-  return <div className="op-theme op-kikyo op-ink">
-    <div className="ink-base"><i className="ink-ground" /><InkFlowers /><i className="ink-photo" /><i className="ink-sil" /></div>
+  return <div className="op-theme op-kikyo">
+    <div className="ink-base"><i className="ink-ground" /><InkFlowers /><i className="ink-photo" /><i className="ink-sil" /><Clip /></div>
     {/* White paper with black blots, screened over the picture: the picture is left where the ink is,
         white elsewhere. The paper (its colour and fibres) is then multiplied in, so the blacks stay black. */}
     <div className="ink-sheet">
@@ -44,20 +48,17 @@ function Kikyo() {
     <i className="ink-drop" />
     <Paws />
     <div className="ink-title" aria-hidden="true">桔梗</div>
-    <div className="ink-seal" aria-hidden="true"><svg viewBox="-1.25 -1.25 2.5 2.5"><path d={kikyoOutline()} /></svg></div>
     <i className="ink-icon" />
   </div>;
 }
 
 function Shigure() {
-  return <div className="op-theme op-shigure op-ink">
-    <div className="ink-base"><i className="ink-ground" /><SnowSlope /><i className="ink-photo" /><i className="ink-sil" /></div>
-    {/* A white stroke on black, multiplied over the picture (the picture stays only in the stroke);
-        the night colour is then screened over it, so outside the stroke it is plain night. */}
-    <div className="ink-sheet"><i className="ink-stroke" /></div>
+  return <div className="op-theme op-shigure">
+    <div className="ink-base"><i className="ink-ground" /><i className="ink-photo" /><i className="ink-sil" /><Clip /></div>
+    {/* A white stroke on black, multiplied over the picture (the picture stays only in the stroke), with a sheet that slides
+        off it as it is drawn; the night colour is then screened over it, so outside the stroke it is plain night. */}
+    <div className="ink-sheet"><i className="ink-stroke" /><i className="stroke-cover" /></div>
     <div className="ink-night" />
-    <i className="stroke-cover" />
-    <Stoat />
     <div className="ink-rain">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
     <div className="ink-title" aria-hidden="true">時雨</div>
     <div className="enso" aria-hidden="true">
@@ -79,17 +80,11 @@ export default function StaticOpening() {
     <div className="op-bg" />
     <Kikyo />
     <Shigure />
-    <OneMove />
-    <OneCup />
     <button type="button" className="opening-sound" id="op-sound" aria-pressed="false" aria-label="音效">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" /><g className="on"><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></g><path className="off" d="M16 9.5l5 5M21 9.5l-5 5" />
       </svg>
       <span id="op-sound-label">音效</span>
     </button>
-    <div className="opening-caption">
-      <span className="opening-bar"><i /></span>
-      <div className="opening-label"><span className="opening-step" id="op-label" /><span className="opening-pct" id="op-pct">00%</span></div>
-    </div>
   </div>;
 }

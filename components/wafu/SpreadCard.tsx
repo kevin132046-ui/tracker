@@ -44,7 +44,7 @@ export default function SpreadCard() {
 
   return <article className={`macro-market-card wafu-spread-card ${direction} ${inverted ? 'is-inverted' : ''}`} aria-label="美債 30 年減 10 年利差">
     <header><div><span>UST</span><div><h4>30Y − 10Y 利差</h4><small>基點（bp）</small></div></div><b>SPREAD</b></header>
-    <div className="macro-market-quote"><strong>{bp(longSpread)}<small> bp</small></strong><span>{longChange === null ? (failed ? '暫無資料' : '等待更新') : <><b aria-hidden="true">{longChange > 0 ? '▲' : longChange < 0 ? '▼' : '•'}</b><em>{bp(longChange)} bp</em></>}</span></div>
+    <div className="macro-market-quote"><strong>{bp(longSpread)}{longSpread !== null && <small> bp</small>}</strong><span>{longChange === null ? (failed ? '暫無資料' : '等待更新') : <><b aria-hidden="true">{longChange > 0 ? '▲' : longChange < 0 ? '▼' : '•'}</b><em>{bp(longChange)} bp</em></>}</span></div>
     <div className="macro-history-chart">
       {known.length >= 2 ? <>
         <svg viewBox="0 0 100 54" preserveAspectRatio="none" role="img" aria-label={known.map((point) => `${point.tenor} ${point.latest.toFixed(2)}%`).join('，')}>
@@ -55,6 +55,6 @@ export default function SpreadCard() {
         {known.map((point) => <small key={point.id} className="wafu-spread-tenor" style={{ left: `${x(point.id)}%` }} aria-hidden="true">{point.tenor}</small>)}
       </> : <span>{failed || points ? '暫時沒有殖利率資料' : '讀取殖利率…'}</span>}
     </div>
-    <footer><span>10Y − 3M <b className={inverted ? 'negative' : ''}>{bp(termSpread)} bp{inverted ? ' · 倒掛' : ''}</b></span><span>3M → 30Y</span></footer>
+    <footer><span>10Y − 3M <b className={inverted ? 'negative' : ''}>{bp(termSpread)}{termSpread !== null && ' bp'}{inverted ? ' · 倒掛' : ''}</b></span><span>3M → 30Y</span></footer>
   </article>;
 }

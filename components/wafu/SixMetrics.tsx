@@ -94,7 +94,9 @@ function SixChart({ curve, view, colors }: { curve: EquityCurve; view: 'equity' 
   const spyValues = view === 'drawdown' ? data.map((point) => point.spyDd) : [];
   const allValues = [...values, ...spyValues.flatMap((item) => item === null ? [] : [item])];
   const scale = view === 'equity' ? 1 : 100;
-  const { lo, hi, ticks } = niceTicks(Math.min(0, ...allValues) * scale, Math.max(0, ...allValues, view === 'drawdown' ? 0 : 1) * scale);
+  // Room for a line of text under the lowest point: the note of the deepest fall stands there, clear of the curve.
+  const [lowest, highest] = [Math.min(0, ...allValues) * scale, Math.max(0, ...allValues, view === 'drawdown' ? 0 : 1) * scale];
+  const { lo, hi, ticks } = niceTicks(lowest - (highest - lowest) * (24 / innerHeight), highest);
   const x = (index: number) => pad.l + (count === 1 ? innerWidth / 2 : (index / (count - 1)) * innerWidth);
   const y = (amount: number) => pad.t + (1 - (amount * scale - lo) / (hi - lo || 1)) * innerHeight;
   const zero = y(0);
@@ -129,6 +131,9 @@ function SixChart({ curve, view, colors }: { curve: EquityCurve; view: 'equity' 
   const troughIndex = extreme ? data.findIndex((point) => point.date === extreme.trough) : -1;
   const extremeLabel = extreme ? (view === 'equity' ? `最大回撤 ${signedMoney(extreme.depth, false)}` : `最大回撤 ${signedPercent(extreme.depth)}`) : '';
   const labelLeft = troughIndex > count * 0.62;
+  // The last figure stands on the side the curve does not come from; above it, too, when the note of the fall is there.
+  const falling = values[count - 1] < values[Math.max(0, count - 1 - Math.ceil(count * 0.08))];
+  const lastBelow = falling && !(troughIndex >= 0 && x(count - 1) - x(troughIndex) < 140);
 
   const indexAt = (clientX: number, rect: DOMRect) => Math.max(0, Math.min(count - 1, Math.round(((clientX - rect.left) / rect.width) * (count - 1))));
   const onMove = (event: ReactPointerEvent<SVGRectElement>) => setHover(indexAt(event.clientX, event.currentTarget.getBoundingClientRect()));
@@ -174,7 +179,7 @@ function SixChart({ curve, view, colors }: { curve: EquityCurve; view: 'equity' 
       </g>}
       {view === 'equity' && <g>
         <circle cx={x(count - 1)} cy={y(values[count - 1])} r={4} fill={colors.line} stroke="var(--wa-bg)" strokeWidth={2} />
-        <text x={x(count - 1) - 8} y={y(values[count - 1]) - 10} textAnchor="end" className="six-note">{signedMoney(values[count - 1], false)}</text>
+        <text x={x(count - 1) - 8} y={y(values[count - 1]) + (lastBelow ? 19 : -10)} textAnchor="end" className="six-note">{signedMoney(values[count - 1], false)}</text>
       </g>}
 
       {point && hover !== null && <g>

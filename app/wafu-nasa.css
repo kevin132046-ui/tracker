@@ -34,7 +34,7 @@
   --wa-f-display: 'Archivo', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
   --wa-f-title: 'Noto Sans TC', 'Archivo', sans-serif;
   --wa-f-body: 'Noto Sans TC', 'Archivo', 'Hiragino Sans', system-ui, sans-serif;
-  --wa-f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --wa-f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', 'Noto Sans TC', monospace;
   --wa-shell-bg: radial-gradient(rgb(27 27 27 / .045) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(#ece5d6, #ece5d6);
   /* The SPY line in 收益分析 (page.tsx perfColors): the stripe's slate, apart from the ink of 我的組合. */
   --wa-chart-spy: #4c5a68;

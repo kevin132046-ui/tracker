@@ -97,7 +97,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .wafu-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .wafu-quick-grid button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; color: var(--wa-ink); background: rgb(255 255 255 / .03); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg); font-size: 12.5px; cursor: pointer; animation: wafu-guide-in .4s calc(.04s * var(--k)) cubic-bezier(.2, .8, .2, 1) backwards; }
 .wafu-quick-grid button:hover, .wafu-quick-grid button:focus-visible { border-color: var(--wa-accent); background: var(--wa-accent-soft); }
-.wafu-quick-grid i { color: var(--wa-accent); font-size: 20px; font-style: normal; }
+.wafu-quick-grid i { color: var(--wa-ink-2); }
 .wafu-quick-sections { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0; }
 .wafu-quick-sections button { height: 30px; padding: 0 12px; color: var(--wa-ink-2); background: transparent; border: 1px solid var(--wa-line-2); border-radius: var(--wa-r); font-size: 12px; cursor: pointer; }
 .wafu-quick-sheet.is-shigure .wafu-quick-sections button { border-radius: 999px; }

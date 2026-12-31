@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from '@/components/Icon';
 import {
   normalizeTradeColumns,
   presetForColumns,
@@ -88,7 +89,7 @@ export default function TradeColumnPicker({ columns, onChange }: { columns: Trad
         if (next && !event.currentTarget.contains(next) && !triggerRef.current?.contains(next)) setPlacement(null);
       }}
     >
-      <header><div><p className="eyebrow">Table columns</p><strong>顯示欄位</strong></div><button type="button" className="column-picker-close" onClick={() => close(true)} aria-label="收合欄位選單">×</button></header>
+      <header><div><p className="eyebrow">Table columns</p><strong>顯示欄位</strong></div><button type="button" className="column-picker-close" onClick={() => close(true)} aria-label="收合欄位選單"><Icon name="close" /></button></header>
       <div className="column-picker-presets" role="group" aria-label="欄位組合">
         {tradeColumnPresets.map((preset) => <button type="button" key={preset.id} className={activePreset === preset.id ? 'active' : ''} aria-pressed={activePreset === preset.id} onClick={() => onChange(normalizeTradeColumns(preset.columns))}>{preset.label}</button>)}
       </div>

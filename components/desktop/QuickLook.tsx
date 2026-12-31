@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import Icon from '@/components/Icon';
 
 export type QuickLookData = { id: number; symbol: string; title: string; figure: string; tone: 'positive' | 'negative' | ''; sub: string; chart?: ReactNode; facts: Array<[string, string]>; notes: string };
 
@@ -15,7 +16,7 @@ export default function QuickLook({ data, onClose, onEdit }: { data: QuickLookDa
   }, []);
   return <div className="modal-backdrop desk-look-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="desk-look" role="dialog" aria-modal="true" aria-label={data.symbol} tabIndex={-1} ref={ref} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}>
-      <header><div><b>{data.symbol}</b><span>{data.title}</span></div><button type="button" className="secondary-button" onClick={onEdit}>編輯</button><button type="button" className="close-button" onClick={onClose} aria-label="關閉">×</button></header>
+      <header><div><b>{data.symbol}</b><span>{data.title}</span></div><button type="button" className="secondary-button" onClick={onEdit}>編輯</button><button type="button" className="close-button" onClick={onClose} aria-label="關閉"><Icon name="close" /></button></header>
       <strong className={`desk-look-figure ${data.tone}`}>{data.figure}</strong>
       <p>{data.sub}</p>
       {data.chart && <div className="desk-look-chart">{data.chart}</div>}

@@ -171,9 +171,9 @@ p.settings-backup-error { margin-top: 12px; }
 .clear-trades-confirm > p b { color: var(--wa-down); }
 .clear-trades-scope { display: grid; gap: 6px; margin: 16px 0 14px; padding: 12px 14px; list-style: none; text-align: left; background: var(--wa-raise); border: 1px solid var(--wa-line); border-radius: 11px; font-size: 13px; line-height: 1.5; }
 .clear-trades-scope li { position: relative; padding-left: 20px; color: var(--wa-ink-2); }
-.clear-trades-scope li::before { position: absolute; left: 0; top: 0; width: 14px; text-align: center; font-weight: 800; }
-.clear-trades-scope li.gone::before { content: '×'; color: var(--wa-down); }
-.clear-trades-scope li.kept::before { content: '✓'; color: var(--wa-up); }
+.clear-trades-scope li > .ic { position: absolute; left: 0; top: .28em; }
+.clear-trades-scope li.gone > .ic { color: var(--wa-down); }
+.clear-trades-scope li.kept > .ic { color: var(--wa-up); }
 .clear-trades-scope label { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
 .clear-trades-scope input { margin: 3px 0 0; accent-color: var(--wa-down); }
 .clear-trades-type { display: grid; gap: 6px; margin-bottom: 14px; color: var(--wa-ink-2); font-size: 13px; font-weight: 600; text-align: left; }

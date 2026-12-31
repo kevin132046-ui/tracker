@@ -171,7 +171,7 @@ export default function NotifyCenter({ items, openSignal = 0, bar = true, count 
                   <span className="wafu-notify-text">{item.text}{item.action && <em>{item.action.label}</em>}</span>
                   <small>{item.when}</small>
                 </button>
-                <button type="button" className="wafu-notify-dismiss" aria-label={`關閉「${item.label} ${item.text}」`} onClick={() => dismiss(item.id)}>×</button>
+                <button type="button" className="wafu-notify-dismiss" aria-label={`關閉「${item.label} ${item.text}」`} onClick={() => dismiss(item.id)}><Icon name="close" /></button>
               </li>;
             })}
           </ul>

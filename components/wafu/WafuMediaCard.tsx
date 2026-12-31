@@ -14,6 +14,7 @@ import type { WafuTheme } from '@/lib/wafu/theme';
 const kinds: ReadonlyArray<{ kind: WafuAssetKind; label: string; accept: string; hint: string }> = [
   { kind: 'bg', label: '背景圖', accept: 'image/jpeg,image/png,image/webp', hint: '會縮到 2400 px 並轉成 JPEG' },
   { kind: 'sil', label: '開場剪影', accept: 'image/png,image/webp,image/jpeg', hint: '去背 PNG 最好；一般圖片以邊緣顏色自動去背' },
+  { kind: 'clip', label: '開場影片', accept: 'video/mp4,video/webm,.mp4,.webm', hint: `會動的開場背景，筆刷打開時播放；MP4 或 WebM，${maxAssetBytes.clip / 1024 / 1024} MB 內` },
   { kind: 'icon', label: '開場圖標', accept: 'image/png,image/webp,image/jpeg', hint: '取代開場中央的圖騰；彩色保留，單色背景會自動去除' },
   { kind: 'bgm', label: '背景音樂', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.webm', hint: `MP3、M4A、OGG、WAV、FLAC，${maxAssetBytes.bgm / 1024 / 1024} MB 內` },
 ];
@@ -27,13 +28,15 @@ const toggles: ReadonlyArray<{ key: keyof Pick<WafuMediaPrefs, 'photo' | 'effect
   { key: 'musicDock', label: '頂欄音樂播放器' },
   { key: 'sfx', label: '開場與介面音效' },
 ];
-/** Which kind and theme a file from a batch is, by its name (桔梗／kikyo, 時雨／shigure; 剪影 → silhouette; audio → music; other pictures → backdrop). */
+/** Which kind and theme a file from a batch is, by its name (桔梗／kikyo, 時雨／shigure; 剪影 → silhouette; audio → music; video → the opening's moving picture; other pictures → backdrop). */
 function targetForFile(file: File): { kind: WafuAssetKind; theme: WafuTheme } | null {
   const name = file.name.toLowerCase();
   const theme: WafuTheme | null = /桔梗|kikyo/.test(name) ? 'kikyo' : /時雨|shigure/.test(name) ? 'shigure' : null;
   if (!theme) return null;
   const audio = file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac|webm)$/.test(name);
-  const kind: WafuAssetKind = audio ? 'bgm' : /剪影|silhouette|sil/.test(name) ? 'sil' : /圖標|icon|emblem/.test(name) ? 'icon' : 'bg';
+  // A .webm is music unless its name says otherwise (browsers call every .webm a video).
+  const video = /\.(mp4|m4v)$/.test(name) || (/\.webm$/.test(name) && /影片|開場|clip|video/.test(name));
+  const kind: WafuAssetKind = video ? 'clip' : audio ? 'bgm' : /剪影|silhouette|sil/.test(name) ? 'sil' : /圖標|icon|emblem/.test(name) ? 'icon' : 'bg';
   return { kind, theme };
 }
 const sizeLabel = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -52,7 +55,7 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
     const kind = assetKind(slot);
     const body = kind === 'bg' ? await prepareBackdrop(file) : kind === 'sil' ? await prepareSilhouette(file) : kind === 'icon' ? await prepareIcon(file) : file;
     if (body.size > maxAssetBytes[kind]) throw new Error(`檔案超過 ${maxAssetBytes[kind] / 1024 / 1024} MB。`);
-    await uploadWafuAsset(slot, body, kind === 'bgm' ? file.name : undefined);
+    await uploadWafuAsset(slot, body, kind === 'bgm' || kind === 'clip' ? file.name : undefined);
   };
   const upload = async (slot: WafuAssetSlot, file: File | undefined) => {
     if (!file || busy || batch) return;
@@ -138,9 +141,9 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
       }} /><span>{toggle.label}</span></label>)}
     </div>
     <div className="wafu-media-batch">
-      <input ref={batchRef} className="visually-hidden" type="file" multiple accept="image/*,audio/*,.mp3,.m4a,.ogg,.wav,.flac,.zip,application/zip" tabIndex={-1} onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ''; void uploadAll(files); }} />
+      <input ref={batchRef} className="visually-hidden" type="file" multiple accept="image/*,audio/*,video/mp4,video/webm,.mp3,.m4a,.ogg,.wav,.flac,.mp4,.webm,.zip,application/zip" tabIndex={-1} onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ''; void uploadAll(files); }} />
       <button type="button" disabled={Boolean(busy) || batch} onClick={() => batchRef.current?.click()}>一次上傳全部</button>
-      <small>可以直接選 zip 壓縮檔（例如和風素材.zip），或一次選多個檔案；依檔名放進對應欄位：含「桔梗」或「時雨」；含「剪影」的是剪影，音檔是背景音樂，其餘圖片是背景圖。</small>
+      <small>可以直接選 zip 壓縮檔（例如和風素材.zip），或一次選多個檔案；依檔名放進對應欄位：含「桔梗」或「時雨」；含「剪影」的是剪影，影片是開場影片，音檔是背景音樂，其餘圖片是背景圖。</small>
     </div>
     {status === 'error' && <p className="wafu-media-note is-error" role="alert">{`無法讀取已上傳的檔案：${loadError}`}</p>}
     {themes.map((item) => <div key={item.id} className="wafu-media-theme">
@@ -158,11 +161,11 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
             const adding = !asset && filled.length > 0;
             return <div key={slot} className={`wafu-media-row${adding ? ' is-add' : ''}`}>
               <div className={`wafu-media-thumb is-${kind.kind}`} aria-hidden="true">
-                {asset && kind.kind !== 'bgm' ? <span style={{ [kind.kind === 'bg' || kind.kind === 'icon' ? 'backgroundImage' : 'maskImage']: `url("${asset.url}")`, ...(kind.kind === 'sil' ? { WebkitMaskImage: `url("${asset.url}")` } : {}) }} /> : <span>{adding ? '＋' : kind.kind === 'bgm' ? '♪' : '—'}</span>}
+                {asset && kind.kind === 'clip' ? <video src={asset.url} muted playsInline preload="metadata" /> : asset && kind.kind !== 'bgm' ? <span style={{ [kind.kind === 'bg' || kind.kind === 'icon' ? 'backgroundImage' : 'maskImage']: `url("${asset.url}")`, ...(kind.kind === 'sil' ? { WebkitMaskImage: `url("${asset.url}")` } : {}) }} /> : <span>{adding ? <Icon name="add" /> : kind.kind === 'bgm' ? <Icon name="music" /> : '—'}</span>}
               </div>
               <div className="wafu-media-info">
                 <b>{adding ? `新增${kind.label}` : `${kind.label}${filled.length > 1 || index > 0 ? ` ${index + 1}` : ''}`}</b>
-                <small>{working ? '處理中…' : asset ? `${kind.kind === 'bgm' && asset.name ? `${asset.name} · ` : ''}${sizeLabel(asset.size)}` : adding ? `還可以放 ${assetSlotCount[kind.kind] - filled.length} 個${kind.kind === 'bgm' ? '（依序播放）' : '（每次造訪隨機選一張）'}` : kind.kind === 'sil' ? `未上傳 · ${item.sil}` : `未上傳 · ${kind.hint}`}</small>
+                <small>{working ? '處理中…' : asset ? `${(kind.kind === 'bgm' || kind.kind === 'clip') && asset.name ? `${asset.name} · ` : ''}${sizeLabel(asset.size)}` : adding ? `還可以放 ${assetSlotCount[kind.kind] - filled.length} 個${kind.kind === 'bgm' ? '（依序播放）' : '（每次造訪隨機選一張）'}` : kind.kind === 'sil' ? `未上傳 · ${item.sil}` : `未上傳 · ${kind.hint}`}</small>
               </div>
               <input ref={(element) => { inputs.current[slot] = element; }} className="visually-hidden" type="file" accept={kind.accept} tabIndex={-1} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(slot, file); }} />
               <button type="button" disabled={Boolean(busy) || batch} onClick={() => inputs.current[slot]?.click()}>{asset ? '更換' : '上傳'}</button>

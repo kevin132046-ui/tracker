@@ -12,6 +12,7 @@ const icons = {
   returns: <><path d="M2.750 12.750 6.750 8.500l3.500 3 4.900-6" /><circle className="ic-dot" cx="15.700" cy="4.900" r="2.700" /><path d="M2.750 16.750h14.500" /></>,
   market: <><path d="M5.750 2.500v3M5.750 14v3.500" /><rect x="3.250" y="5.750" width="5" height="8" rx=".75" /><path d="M14.250 2.500v2M14.250 11.500v6" /><rect className="ic-dot" x="11" y="4.500" width="6.500" height="8" rx="1.250" /></>,
   risk: <><path className="ic-dot" d="M10 3.600v12.900c3.300-1.400 5-3.800 5-7V5.400Z" /><path d="m10 2.250 6.250 2.350v4.900c0 3.900-2.200 6.700-6.250 8.250-4.050-1.550-6.250-4.350-6.250-8.250V4.600Z" /></>,
+  research: <><rect className="ic-dot" x="7" y="5.250" width="3.500" height="7" rx="1" /><circle cx="8.750" cy="8.750" r="6" /><path d="m13.250 13.250 4 4" /></>,
   broker: <><path className="ic-dot" d="M10 5.900a5.250 5.250 0 0 1 0 8.200 5.250 5.250 0 0 1 0-8.200Z" /><circle cx="7.250" cy="10" r="5" /><circle cx="12.750" cy="10" r="5" /></>,
 
   // ---- Toolbar ----
@@ -20,6 +21,10 @@ const icons = {
   forward: <path d="M7.750 4.250 13.500 10l-5.750 5.750" />,
   refresh: <><path d="M16.250 10a6.250 6.250 0 1 1-1.850-4.440" /><path d="M14.750 2.250v3.500h-3.500" /></>,
   add: <path d="M10 3.750v12.500M3.750 10h12.500" />,
+  close: <path d="m5 5 10 10M15 5 5 15" />,
+  check: <path d="m4 10.750 4 4 8-9.250" />,
+  down: <path d="M4.500 7.500 10 13l5.500-5.500" />,
+  external: <><path d="M8.250 4.250h-2.500a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2.500" /><path className="ic-line" d="M11.750 3.250h5v5M16.500 3.500 9.500 10.500" /></>,
   bell: <><path d="M5 14V9a5 5 0 0 1 10 0v5l1.250 1.250H3.750Z" /><path className="ic-dot" d="M7.900 16.750h4.200a2.100 2.100 0 0 1-4.200 0Z" /></>,
   ai: <><path d="M8.250 3.250c.75 3.900 1.850 5 5.750 5.750-3.900.75-5 1.850-5.750 5.750-.75-3.900-1.850-5-5.750-5.750 3.900-.75 5-1.850 5.750-5.750Z" /><path className="ic-dot" d="M15.500 11.750c.35 1.850.9 2.400 2.750 2.750-1.850.35-2.400.9-2.750 2.750-.35-1.850-.9-2.400-2.750-2.750 1.850-.35 2.400-.9 2.750-2.750Z" /></>,
   search: <><circle cx="8.750" cy="8.750" r="5.250" /><path d="m12.750 12.750 4 4" /></>,
@@ -44,6 +49,14 @@ const icons = {
   fan: <><path className="ic-dot" d="M8.47 11.92L6.59 5.59A12 12 0 0 1 13.41 5.59L11.53 11.92A5.4 5.4 0 0 0 8.47 11.92Z" /><path d="M5.92 13.56L0.94 9.23A12 12 0 0 1 19.06 9.23L14.08 13.56A5.4 5.4 0 0 0 5.92 13.56Z" /><path d="M5.92 13.56L10 17.1L14.08 13.56M10 17.100v-5.400" /></>,
   picture: <><rect x="2.750" y="3.750" width="14.500" height="12.500" rx="2" /><circle className="ic-dot" cx="13" cy="7.750" r="2" /><path d="m3 14.500 4-4.250 3.250 3.250 2-2 4.750 4.250" /></>,
 
+  // ---- Player ----
+  play: <path className="ic-ink" d="M6 4.300v11.400a1 1 0 0 0 1.540.840l8.800-5.700a1 1 0 0 0 0-1.680l-8.800-5.700A1 1 0 0 0 6 4.300Z" />,
+  pause: <><rect className="ic-ink" x="5" y="4" width="3.500" height="12" rx="1" /><rect className="ic-ink" x="11.500" y="4" width="3.500" height="12" rx="1" /></>,
+  next: <><path className="ic-ink" d="M4 4.800v10.400a.8.8 0 0 0 1.260.650l7.300-5.200a.8.8 0 0 0 0-1.300l-7.300-5.200A.8.8 0 0 0 4 4.800Z" /><path d="M15.250 4.750v10.500" /></>,
+  previous: <><path className="ic-ink" d="M16 4.800v10.400a.8.8 0 0 1-1.260.650l-7.300-5.200a.8.8 0 0 1 0-1.300l7.300-5.200A.8.8 0 0 1 16 4.800Z" /><path d="M4.750 4.750v10.500" /></>,
+  shuffle: <path d="M2.750 5.750h2c4.750 0 5.250 8.500 10 8.500h2.500M2.750 14.250h2c1.700 0 2.850-1.050 3.750-2.400M11 8.150c.9-1.350 2.050-2.400 3.750-2.400h2.500M15 3.250l2.500 2.500-2.500 2.500M15 11.750l2.500 2.500-2.500 2.500" />,
+  music: <><path d="M7.750 14.500V5l9-2v9.750" /><circle className="ic-dot" cx="5.250" cy="14.500" r="3" /><circle cx="14.500" cy="12.750" r="2.250" /></>,
+
   // ---- Trades ----
   sell: <><path d="M10 2.250v9.500M5.750 7.750 10 12l4.250-4.250" /><rect className="ic-dot" x="3" y="15" width="14" height="3" rx="1.500" /></>,
   buy: <><path d="M10 12.250V2.750M5.750 6.750 10 2.500l4.250 4.250" /><rect className="ic-dot" x="3" y="15" width="14" height="3" rx="1.500" /></>,
@@ -55,6 +68,7 @@ const icons = {
 
 export type IconName = keyof typeof icons;
 
-export default function Icon({ name, className = '' }: { name: IconName; className?: string }) {
-  return <svg className={`ic ${className}`} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">{icons[name]}</svg>;
+/** `inline`: beside a word (`after`: behind it) and as tall as the word; alone it is 20 px, or what app/icons.css says for its place. */
+export default function Icon({ name, inline }: { name: IconName; inline?: boolean | 'after' }) {
+  return <svg className={!inline ? 'ic' : inline === 'after' ? 'ic ic-in ic-after' : 'ic ic-in'} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">{icons[name]}</svg>;
 }

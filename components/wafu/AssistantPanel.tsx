@@ -2,6 +2,7 @@
 
 import ChatText from '@/components/wafu/ChatText';
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { AiEntryContext } from '@/components/AiTradeEntry';
 import { freeQuotaLine, freeQuotaOpen } from '@/components/FreeQuota';
 import Emblem from '@/components/wafu/Emblem';
@@ -125,7 +126,7 @@ export default function AssistantPanel({ theme, voice, ai, snapshot, onClose }: 
       <header>
         <Emblem theme={theme} size={34} />
         <div><h2 id="wafu-assistant-title">{title}</h2><small>只提供分析，不會更動任何交易；不是投資建議。</small></div>
-        <button type="button" className="wafu-assistant-close" onClick={onClose} aria-label="關閉 AI 助理">×</button>
+        <button type="button" className="wafu-assistant-close" onClick={onClose} aria-label="關閉 AI 助理"><Icon name="close" /></button>
       </header>
 
       <div className="wafu-assistant-log" ref={listRef} aria-live="polite">

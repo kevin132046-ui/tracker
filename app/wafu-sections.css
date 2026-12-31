@@ -25,6 +25,7 @@
 :root[data-wafu] .visual-asset strong { font-family: var(--wa-f-display); font-size: 17px; font-weight: 700; letter-spacing: .04em; }
 :root[data-wafu] .visual-asset-copy > span { overflow: hidden; color: var(--wa-ink-2); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 :root[data-wafu] .visual-asset-copy > small { color: var(--wa-muted); font-size: 11px; }
+.visual-quantity-name { font-style: normal; }
 :root[data-wafu] .visual-asset-button:hover strong { color: var(--wa-accent); }
 :root[data-wafu] .position-data-status { width: fit-content; margin-top: 4px; padding: 1px 8px; color: var(--wa-ink-2); background: rgb(255 255 255 / .05); border: 0; border-radius: 999px; font-size: 10.5px; font-style: normal; font-weight: 400; }
 /* Figures in the monospaced face; the header row names the columns, so no labels inside the cells on wide screens. */
@@ -39,7 +40,7 @@
 :root[data-wafu] .visual-market-move small { display: none; }
 :root[data-wafu] .visual-gain span { margin-top: 2px; font-family: var(--wa-f-mono); font-size: 11.5px; font-weight: 400; }
 :root[data-wafu] .visual-weight { display: flex; flex-direction: column-reverse; gap: 4px; }
-:root[data-wafu] .visual-weight b { display: block; height: 6px; overflow: hidden; background: rgb(255 255 255 / .05); border-radius: 3px; }
+:root[data-wafu] .visual-weight b { display: block; height: 6px; overflow: hidden; background: rgb(var(--wa-raise-rgb) / .1); border-radius: 3px; }
 :root[data-wafu] .visual-weight b i { display: block; height: 100%; background: var(--wa-accent); border-radius: 3px; }
 :root[data-wafu] .visual-weight strong { font-size: 12px; color: var(--wa-ink-2); }
 /* Phones keep the stacked card with small labels. */
@@ -83,10 +84,10 @@
 /* ---------- 收益分析: portfolio in the accent with a glow, SPY thin ink, BOXX dotted gold (prototype) ---------- */
 :root[data-wafu] .portfolio-line { stroke: var(--wa-accent); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--wa-accent) 45%, transparent)); }
 :root[data-wafu] .spy-line { stroke: var(--wa-ink-2); stroke-width: 1.5; stroke-dasharray: none; opacity: .75; }
-:root[data-wafu] .boxx-line { stroke: var(--wa-gold); stroke-width: 1.5; stroke-dasharray: 2 3; }
+:root[data-wafu] .boxx-line { stroke: var(--wa-chart-2, var(--wa-gold)); stroke-width: 1.5; stroke-dasharray: 2 3; }
 :root[data-wafu] .portfolio-key { background: var(--wa-accent); }
 :root[data-wafu] .spy-key { background: var(--wa-ink-2); }
-:root[data-wafu] .boxx-key { background: repeating-linear-gradient(90deg, var(--wa-gold) 0 2px, transparent 2px 5px); }
+:root[data-wafu] .boxx-key { background: repeating-linear-gradient(90deg, var(--wa-chart-2, var(--wa-gold)) 0 2px, transparent 2px 5px); }
 :root[data-wafu] .return-markers span { width: 7px; height: 7px; background: var(--wa-panel-solid); border: 2px solid var(--wa-accent); box-shadow: none; }
 :root[data-wafu] .chart-grid-line { stroke: var(--wa-line); }
 :root[data-wafu] .zero-line { stroke: var(--wa-line-2); stroke-dasharray: 4 4; }
@@ -447,7 +448,7 @@
 .wafu-gains-table td.positive { color: var(--wa-up); }
 .wafu-gains-table td.negative { color: var(--wa-down); }
 .wafu-gains-table td button { display: inline-flex; align-items: center; gap: 8px; padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
-.wafu-gains-table td button i { display: inline-block; width: 12px; color: var(--wa-muted); font-style: normal; transition: transform .15s ease; }
+.wafu-gains-table td button i { display: inline-block; width: 14px; margin-right: -2px; color: var(--wa-muted); transition: transform .15s ease; }
 .wafu-gains-table td button[aria-expanded='true'] i { transform: rotate(90deg); }
 .wafu-gains-table td small { margin-left: 4px; color: var(--wa-muted); font-size: 11px; }
 .wafu-gains-ticker td { background: rgb(255 255 255 / .02); font-size: 12.5px; }
@@ -471,7 +472,7 @@
   .wafu-gains-table td:first-child { width: 100%; white-space: normal; }
   .wafu-gains-table th:not(:first-child), .wafu-gains-table td:not(:first-child) { width: 1%; padding-left: 6px; }
   .wafu-gains-table td button { display: inline; text-align: left; }
-  .wafu-gains-table td button i { margin-right: 6px; }
+  .wafu-gains-table td button i { margin-right: 6px; vertical-align: -2px; }
   .wafu-gains-cat td button { font-size: 13px; }
   .wafu-gains-table td small.wafu-gains-sub { display: block; margin: 3px 0 0 20px; font-size: 10.5px; }
   .wafu-gains-lot td small.wafu-gains-sub, .wafu-gains-total td small.wafu-gains-sub { margin-left: 0; }
@@ -582,7 +583,7 @@
 .cf-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; padding: 10px 12px; color: var(--wa-ink-2, var(--wa-ink)); background: var(--wa-accent-soft); border: 1px solid var(--wa-accent); border-radius: 10px; font-size: 12.5px; }
 .cf-restore span { flex: 1 1 260px; }
 .cf-restore button { min-height: 32px; padding: 0 12px; }
-.cf-table td, .cf-table th { text-align: left !important; }
+.cf-table td, .cf-table th { text-align: left !important; } .cf-table .wafu-gains-empty td { padding-left: 14px; }
 .cf-table td:nth-child(3), .cf-table th:nth-child(3) { text-align: right !important; font-variant-numeric: tabular-nums; }
 .cf-table td.positive { color: var(--wa-up); }
 .cf-table td.negative { color: var(--wa-down); }

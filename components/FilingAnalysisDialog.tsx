@@ -2,6 +2,7 @@
 
 import { requestModel } from '@/lib/ai-models';
 import { useState } from 'react';
+import Icon from '@/components/Icon';
 import type { AiProvider } from '@/lib/earnings';
 import type { AiKeys, CompanyFilings, EarningsFiling, FilingAnalysis, QuarterRow } from '@/lib/filings';
 import { aiKeyHeaders, maxFollowUps, maxQuestionLength } from '@/lib/filings';
@@ -135,7 +136,7 @@ export default function FilingAnalysisDialog({ symbol, company, status, keys, de
     <section className="filing-modal" role="dialog" aria-modal="true" aria-labelledby="filing-modal-title">
       <header>
         <div><p className="eyebrow">Earnings filing</p><h2 id="filing-modal-title">財報解讀 · {symbol}</h2><span>{company.name}</span></div>
-        <button className="close-button" type="button" onClick={onClose} disabled={Boolean(busy)} aria-label="關閉財報解讀">×</button>
+        <button className="close-button" type="button" onClick={onClose} disabled={Boolean(busy)} aria-label="關閉財報解讀"><Icon name="close" /></button>
       </header>
       <div className="filing-modal-body">
         {!filings.length ? <p className="filing-empty">SEC 上找不到這家公司最近的財報申報。</p> : <>

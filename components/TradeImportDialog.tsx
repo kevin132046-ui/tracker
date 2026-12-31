@@ -2,6 +2,7 @@
 
 import type { DragEvent, ReactNode } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { AiEntryContext, AiEntryResult } from '@/components/AiTradeEntry';
 import AiTradeEntry from '@/components/AiTradeEntry';
 import { claudeModelLabel } from '@/lib/ai-models';
@@ -183,7 +184,7 @@ function ImportPreview({ titleId, rows, selected, imported, importing, lineLabel
           const cash = trade?.type === 'CASH';
           return <tr key={row.line} className={`is-${state}${linked ? ' is-linked' : ''}`}>
             <td><input type="checkbox" aria-label={`匯入${lineLabel(row.line)}`} checked={selected.has(row.group) && actionable.has(row.group)} disabled={!canToggle} onChange={() => onToggle(row.group)} /></td>
-            <td>{lineLabel(row.line).replace(/^第 |\s?[列筆]$/g, '')}{linked && <small className="import-link" title="與這些列一起匯入">{row.group === row.line ? `連動 ${groupSize.get(row.group)} 列` : `↳ ${lineLabel(row.group)}`}</small>}</td>
+            <td>{lineLabel(row.line).replace(/^第 |\s?[列筆]$/g, '')}{linked && <small className="import-link" title="與這些列一起匯入">{row.group === row.line ? `連動 ${groupSize.get(row.group)} 列` : `連動${lineLabel(row.group)}`}</small>}</td>
             <td><span className={`import-state ${state}`}>{stateLabels[state]}</span></td>
             {row.flow ? <FlowCells flow={row.flow} /> : <>
             <Cell diff={diff.get('ticker')}>{trade?.ticker ?? '—'}</Cell>
@@ -202,7 +203,7 @@ function ImportPreview({ titleId, rows, selected, imported, importing, lineLabel
             <td className="import-messages">
               {row.errors.map((message) => <span className="error" key={message}>{message}</span>)}
               {main && <span className="change">更新現有交易 #{main.id}{status ? `：${status.before} → ${status.after}` : ''}</span>}
-              {others.map((op, index) => <span className={`op-${op.kind}`} key={`${op.kind}-${index}`}>{op.kind === 'create' ? `＋ 新增：${op.note || `${contractLabel(op.trade)} ${money.format(op.trade.quantity)}`}` : op.kind === 'update' ? `↻ 更新現有 #${op.id}（${contractLabel(op.before)}）：${diffText(op.diffs)}` : op.kind === 'delete' ? `－ ${op.note}` : ''}</span>)}
+              {others.map((op, index) => <span className={`op-${op.kind}`} key={`${op.kind}-${index}`}>{op.kind !== 'flow' && <Icon name={op.kind === 'create' ? 'add' : op.kind === 'update' ? 'refresh' : 'bin'} inline />}{op.kind === 'create' ? `新增：${op.note || `${contractLabel(op.trade)} ${money.format(op.trade.quantity)}`}` : op.kind === 'update' ? `更新現有 #${op.id}（${contractLabel(op.before)}）：${diffText(op.diffs)}` : op.kind === 'delete' ? op.note : ''}</span>)}
               {row.warnings.map((message) => <span className={state === 'same' || state === 'merged' || state === 'imported' ? 'note' : 'warning'} key={message}>{message}</span>)}
               {state === 'new' && !row.warnings.length && <span className="ok">OK</span>}
             </td>
@@ -537,7 +538,7 @@ export default function TradeImportDialog({ existingTrades, existingFlows, onClo
     <section className="import-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header>
         <div><p className="eyebrow">{mode === 'ai' ? 'Quick entry' : 'Import trades'}</p><h2 id={titleId}>{mode === 'ai' ? '用一句話記錄交易' : '匯入交易'}</h2></div>
-        <button type="button" className="close-button" onClick={onClose} disabled={importing} aria-label="關閉匯入視窗">×</button>
+        <button type="button" className="close-button" onClick={onClose} disabled={importing} aria-label="關閉匯入視窗"><Icon name="close" /></button>
       </header>
       <div className="import-body">
         <div className="import-mode-tabs" role="tablist" aria-label="匯入方式">
@@ -553,7 +554,7 @@ export default function TradeImportDialog({ existingTrades, existingFlows, onClo
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
-            <span className="import-dropzone-icon" aria-hidden="true">⇪</span>
+            <span className="import-dropzone-icon" aria-hidden="true"><Icon name="transfer" /></span>
             <div>
               <strong>{reading || (file && file.source !== 'text' ? file.name : '拖放 CSV、Excel 或 PDF 到這裡')}</strong>
               <small>{file && file.source !== 'text' && table ? `${table.rows.length} 列資料 · 分隔符號：${delimiterLabels[table.delimiter]} ${file.source === 'csv' ? ` · 編碼：${decoded?.encoding === 'utf-8' ? 'UTF-8' : decoded?.encoding === 'shift_jis' ? 'Shift_JIS' : 'Big5'}` : ''}` : 'CSV（逗號、Tab、分號）、Excel（.xlsx）與券商 PDF 對帳單；檔案只在你的瀏覽器裡讀取，不會上傳。也能辨識常見券商欄位（英文／中文／日本語）。'}</small>

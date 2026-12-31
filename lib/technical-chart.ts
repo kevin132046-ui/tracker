@@ -24,6 +24,7 @@ export type TechnicalPoint = {
   bollLower: number | null;
 };
 type Value = number | null;
+const short = (value: number) => String(Math.round(value * 1000) / 1000);
 
 export function chartBounds(values: ReadonlyArray<Value>, includeZero = false, paddingRatio = .1) {
   const valid = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
@@ -40,14 +41,16 @@ export function chartBounds(values: ReadonlyArray<Value>, includeZero = false, p
   return { min, max };
 }
 
-/** Where point `index` of `count` stands across the chart. */
-export const technicalX = (index: number, count: number) => count === 1 ? 50 : index / (count - 1) * 100;
+/** Where point `index` of `count` stands across the chart: in the middle of its share of the width, so the first and the last candle are whole. */
+export const technicalX = (index: number, count: number) => (index + .5) / count * 100;
+/** The point under a pointer that is `ratio` (0 to 1) of the way across. */
+export const technicalIndex = (ratio: number, count: number) => Math.max(0, Math.min(count - 1, Math.floor(ratio * count)));
 export const technicalY = (value: number, min: number, max: number) => 7 + ((max - value) / (max - min || 1)) * 86;
 
 /** `points` of a polyline; gaps in the values are left out. */
 export function technicalPoints(values: ReadonlyArray<Value>, min: number, max: number) {
   return values.flatMap((value, index) => typeof value === 'number' && Number.isFinite(value)
-    ? [`${technicalX(index, values.length)},${technicalY(value, min, max)}`]
+    ? [`${short(technicalX(index, values.length))},${short(technicalY(value, min, max))}`]
     : []).join(' ');
 }
 
@@ -58,10 +61,10 @@ export function technicalBandPolygon(upper: ReadonlyArray<Value>, lower: Readonl
     return typeof value === 'number' && Number.isFinite(value) && typeof low === 'number' && Number.isFinite(low) ? [{ index, upper: value, lower: low }] : [];
   });
   if (valid.length < 2) return '';
-  const x = (index: number) => technicalX(index, upper.length);
+  const at = (index: number, value: number) => `${short(technicalX(index, upper.length))},${short(technicalY(value, min, max))}`;
   return [
-    ...valid.map((point) => `${x(point.index)},${technicalY(point.upper, min, max)}`),
-    ...valid.toReversed().map((point) => `${x(point.index)},${technicalY(point.lower, min, max)}`),
+    ...valid.map((point) => at(point.index, point.upper)),
+    ...valid.toReversed().map((point) => at(point.index, point.lower)),
   ].join(' ');
 }
 
@@ -86,7 +89,6 @@ export function aggregateCandles(points: TechnicalPoint[], maximum = 180) {
   return result;
 }
 
-const short = (value: number) => String(Math.round(value * 1000) / 1000);
 const box = (x: number, y: number, width: number, height: number) => `M${short(x)} ${short(y)}h${short(width)}v${short(height)}h${short(-width)}z`;
 export const candleWidth = (count: number) => Math.max(.28, Math.min(1.35, 62 / count));
 

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '@/components/Icon';
 import type { EarningsInsight } from '@/lib/earnings-insight';
 import { hasInsight, parseEarningsInsight } from '@/lib/earnings-insight';
 import type { FuturesCurve, IndexQuote, RatioPoint, RegimeId, RegimeReading } from '@/lib/market-regime';
@@ -212,7 +213,7 @@ function Fundamentals({ active }: { active: boolean }) {
         <span className="wafu-regime-src">Yardeni Research</span>
         <b>{source.title}</b>
         <ul>{source.charts.map(([number, title]) => <li key={number}><i>{number}</i><span>{title}</span></li>)}</ul>
-        <a className="wafu-regime-go-link" href={source.href} target="_blank" rel="noreferrer">打開圖表 ↗</a>
+        <a className="wafu-regime-go-link" href={source.href} target="_blank" rel="noreferrer">打開圖表<Icon name="external" inline="after" /></a>
       </article>)}
       <article className="wafu-regime-card is-factset" aria-busy={status === 'loading'}>
         <span className="wafu-regime-src">{`FactSet Earnings Insight${date ? ` · ${date.replaceAll('-', '/')}` : ''}${stale && insight && status === 'ready' ? ' · 上一期' : ''}`}</span>
@@ -223,7 +224,7 @@ function Fundamentals({ active }: { active: boolean }) {
           {insight.epsGrowth !== null && quarter && <Metric label={`${quarter} ${insight.growthKind === 'estimated' ? '預估 EPS 成長' : '綜合 EPS 成長'}`} value={signed(insight.epsGrowth)} tone={insight.epsGrowth >= 0 ? 'positive' : 'negative'} sub={insight.revenueGrowth !== null ? `營收 ${signed(insight.revenueGrowth)}` : undefined} />}
           {insight.guidanceNegative !== null && insight.guidancePositive !== null && <Metric label={`${insight.guidanceQuarter?.split(' ')[0] ?? ''} EPS 財測`} value={`${insight.guidanceNegative} / ${insight.guidancePositive}`} sub="負面 / 正面 家數" />}
         </div> : <p className="wafu-regime-wait">{status === 'error' ? '這週的報告暫時讀不到，請直接打開 PDF。' : '正在讀取本週 FactSet 報告…'}</p>}
-        <a className="wafu-regime-go-link" href={url ?? 'https://www.factset.com/earningsinsight'} target="_blank" rel="noreferrer">打開最新一期 PDF ↗</a>
+        <a className="wafu-regime-go-link" href={url ?? 'https://www.factset.com/earningsinsight'} target="_blank" rel="noreferrer">打開最新一期 PDF<Icon name="external" inline="after" /></a>
       </article>
     </div>
     <p className="wafu-regime-note">Yardeni 的條款不允許轉貼或嵌入圖表，所以這裡只放連結和要看的圖號。FactSet 的數字每週從最新一期 PDF 自動讀出。</p>
@@ -307,7 +308,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
         </div>
         <p className="wafu-regime-advice">{advice[current]}</p>
         <div className="wafu-regime-chips">
-          {current >= 1 && checks[current as 1 | 2 | 3 | 4 | 5].filter((check) => check.ok).map((check, index) => <span key={index} className="wafu-regime-chip"><i className="is-yes">✓</i>{check.text}</span>)}
+          {current >= 1 && checks[current as 1 | 2 | 3 | 4 | 5].filter((check) => check.ok).map((check, index) => <span key={index} className="wafu-regime-chip"><i className="is-yes"><Icon name="check" inline /></i>{check.text}</span>)}
           {reading.elevated && <span className="wafu-regime-chip is-warn">VIX 高於 22，偏高</span>}
           {nine !== null && nine > 1 && <span className="wafu-regime-chip is-warn">事件提醒：VIX9D ÷ VIX {nine.toFixed(2)}，短期壓力偏高</span>}
           {reading.shortHistory && <span className="wafu-regime-chip">歷史資料不足 30 天，④⑤ 僅供參考</span>}
@@ -328,7 +329,7 @@ export default function MarketRegime({ beta = null }: { beta?: number | null }) 
       {([1, 2, 3, 4, 5] as const).map((id) => <li key={id} className={`wafu-regime-rule ${current === id ? 'is-current' : ''}`} aria-current={current === id ? 'true' : undefined}>
         <b>{circled[id]} {regimeNames[id]}{current === id && <em> · 目前</em>}</b>
         <p>{ruleText[id]}</p>
-        <div className="wafu-regime-checks">{checks[id].map((check, index) => <span key={index} className={check.ok ? 'is-yes' : check.ok === null ? 'is-info' : ''}>{check.ok === null ? '·' : check.ok ? '✓' : '✗'} {check.text}</span>)}</div>
+        <div className="wafu-regime-checks">{checks[id].map((check, index) => <span key={index} className={check.ok ? 'is-yes' : check.ok === null ? 'is-info' : ''}><i>{check.ok === null ? '·' : <Icon name={check.ok ? 'check' : 'close'} inline />}</i>{check.text}</span>)}</div>
       </li>)}
     </ol>
 

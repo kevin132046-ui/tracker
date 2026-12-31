@@ -93,6 +93,7 @@
 .wafu-media-theme h4 { margin: 0 0 8px; font-family: var(--wa-f-display); font-size: 14px; color: var(--wa-ink); }
 .wafu-media-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .wafu-media-thumb { width: 52px; height: 38px; flex: none; display: grid; place-items: center; overflow: hidden; color: var(--wa-muted); background: rgb(var(--wa-raise-rgb) / .05); border: 1px solid var(--wa-line); border-radius: var(--wa-r); }
+.wafu-media-thumb > video { width: 100%; height: 100%; object-fit: cover; }
 .wafu-media-thumb > span { width: 100%; height: 100%; display: grid; place-items: center; background-size: cover; background-position: center; }
 .wafu-media-thumb.is-sil { background: #d9cfb7; }
 .wafu-media-thumb.is-sil > span[style] { background: #1c1712; mask-size: contain; mask-position: center; mask-repeat: no-repeat; -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; }

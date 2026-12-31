@@ -100,6 +100,7 @@
 .wafu-media-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .wafu-media-info b { font-size: 13px; color: var(--wa-ink); }
 .wafu-media-info small { color: var(--wa-muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wafu-media-info small.is-hint { white-space: normal; }
 .wafu-media-row button { flex: none; padding: 5px 11px; font-size: 12.5px; color: var(--wa-accent); background: transparent; border: 1px solid var(--wa-accent); border-radius: var(--wa-r); cursor: pointer; }
 .wafu-media-row button.is-quiet { color: var(--wa-muted); border-color: var(--wa-line-2); }
 .wafu-media-row button:disabled { opacity: .5; cursor: default; }

@@ -20,7 +20,7 @@
 
   --wa-bg: #ece5d6; --wa-bg-rgb: 236 229 214;
   --wa-panel: #f6f4ee; --wa-panel-solid: #f6f4ee; --wa-panel-hi: #fbfaf6;
-  --wa-raise: rgb(27 27 27 / .04); --wa-raise-rgb: 27 27 27;
+  --wa-raise: rgb(27 27 27 / .04); --wa-raise-rgb: 27 27 27; --wa-well: rgb(27 27 27 / .05);
   --wa-line: #c9c1b0; --wa-line-2: rgb(27 27 27 / .42); --wa-line-2-rgb: 27 27 27;
   --wa-ink: #1b1b1b; --wa-ink-rgb: 27 27 27; --wa-ink-2: #3a3833; --wa-ink-2-rgb: 58 56 51;
   --wa-muted: #5f5a4f; --wa-muted-rgb: 95 90 79;
@@ -64,6 +64,8 @@
 :root[data-wafu][data-tone='nasa'] :is(.metric-card, .panel, .metric-grid > .metric-card, .metric-grid > .metric-card:not(:hover)) {
   background: var(--nasa-rivets), var(--nasa-white); border: 0; border-radius: 2px; box-shadow: var(--nasa-seams); outline: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+/* A stock's page is one panel already. */
+:root[data-wafu][data-tone='nasa'] .wafu-research .stock-analysis-panel.is-embedded { background: none; box-shadow: none; }
 :root[data-wafu][data-tone='nasa'] .metric-card::after { display: none; }
 :root[data-wafu][data-tone='nasa'] .metric-grid > .metric-card :is(p, strong, span, small) { text-shadow: none !important; }
 :root[data-wafu][data-tone='nasa'] .metric-grid { counter-reset: nasa-card; }
@@ -213,7 +215,7 @@
 :root[data-wafu='shigure'][data-tone='nasa'][data-wafu-intro] body::after { background: #07141a; }
 
 /* ---------- Hard edges: controls and boxes lose their rounding (dots, rings and the patch stay round) ---------- */
-:root[data-wafu][data-tone='nasa'] :is(.topbar, .dashboard, .settings-panel, .trade-modal) :is(button, input, select, textarea, label, div, section, article, dl, p, span.wafu-perf-legend-item):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, [class*='healthRing']) { border-radius: 0; }
+:root[data-wafu][data-tone='nasa'] :is(.topbar, .dashboard, .settings-panel, .modal-backdrop > *, .confirm-backdrop > *) :is(button, input, select, textarea, label, div, section, article, dl, p, span.wafu-perf-legend-item):not(.wafu-color-dot, .donut, .donut-center, .wafu-six-gauge, [class*='healthRing']) { border-radius: 0; }
 :root[data-wafu][data-tone='nasa']:not([data-desktop]) .toast { border-radius: 0; box-shadow: 0 0 0 3px var(--nasa-white), 0 0 0 4px var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] :is(.primary-button, .secondary-button, .toolbar-io-button) { white-space: nowrap; }
 :root[data-wafu][data-tone='nasa'] .topbar-notice .wafu-notify-toggle { color: var(--wa-ink); background: var(--nasa-hull); border: 1px solid var(--nasa-seam); }
@@ -279,3 +281,9 @@
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp > div:not(:first-child) { border-left-color: var(--nasa-seam); }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dt { font: var(--nasa-label); letter-spacing: .1em; }
 :root[data-wafu][data-tone='nasa'] .settings-data-stamp dd { font-stretch: 112%; font-weight: 700; }
+
+/* ---------- The desktop app (app/desktop.css): what is chosen is a black plate with white type, as on the website ---------- */
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) { padding: 0; background: var(--nasa-white); border-radius: 0; box-shadow: inset 0 0 0 1px var(--nasa-ink); }
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button { border: 0; border-radius: 0; }
+:root[data-desktop][data-wafu][data-tone='nasa'] :is(.wafu-research-tabs, .view-switch, .segmented, .exposure-switch, .allocation-chart-switch, .allocation-presets, .import-mode-tabs, .ntc-seg, .wafu-intro-choices) > button:is(.on, .active, .selected) { color: var(--nasa-white); background: var(--nasa-ink); box-shadow: none; }
+:root[data-desktop][data-wafu][data-tone='nasa'] .trade-modal :is(.market-choice, .compact-choice > div) button.active { color: var(--nasa-white); background: var(--nasa-ink); box-shadow: none; }

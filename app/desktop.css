@@ -534,7 +534,6 @@
 @media (max-width: 1300px) { :root[data-desktop] .import-preview-table :is(th, td) { white-space: normal; } :root[data-desktop] .import-preview-table td.import-messages { min-width: 120px; } }
 :root[data-desktop] .roc-breakdown-table :is(th, td) { padding-inline: 10px; }
 :root[data-desktop][data-wafu] .wafu-research { padding: 18px 20px 20px; background: var(--wa-panel); border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); }
-:root[data-desktop][data-wafu] .wafu-research-body > .technical-panel { margin: 0; }
 
 .desk-symbol { display: flex; align-items: center; gap: 6px; }
 .desk-chart { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--wa-muted); background: none; border: 0; border-radius: 6px; }

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Icon from '@/components/Icon';
+import { useDesktop } from '@/lib/desktop';
 import type { WafuAssetKind, WafuAssetSlot } from '@/lib/wafu/asset-slots';
 import { assetKind, assetSlotCount, maxAssetBytes, themeSlots } from '@/lib/wafu/asset-slots';
 import { isZipFile, unzip } from '@/lib/wafu/unzip';
@@ -13,14 +14,14 @@ import type { WafuTheme } from '@/lib/wafu/theme';
 
 const kinds: ReadonlyArray<{ kind: WafuAssetKind; label: string; accept: string; hint: string }> = [
   { kind: 'bg', label: '背景圖', accept: 'image/jpeg,image/png,image/webp', hint: '會縮到 2400 px 並轉成 JPEG' },
-  { kind: 'sil', label: '開場剪影', accept: 'image/png,image/webp,image/jpeg', hint: '去背 PNG 最好；一般圖片以邊緣顏色自動去背' },
-  { kind: 'clip', label: '開場影片', accept: 'video/mp4,video/webm,.mp4,.webm', hint: `會動的開場背景，筆刷打開時播放；MP4 或 WebM，${maxAssetBytes.clip / 1024 / 1024} MB 內` },
-  { kind: 'icon', label: '開場圖標', accept: 'image/png,image/webp,image/jpeg', hint: '取代開場中央的圖騰；彩色保留，單色背景會自動去除' },
+  { kind: 'sil', label: '開場剪影', accept: 'image/png,image/webp,image/jpeg', hint: '沒放背景圖時，墨裡映出這個影子；去背 PNG 最好' },
+  { kind: 'clip', label: '開場影片', accept: 'video/mp4,video/webm,.mp4,.webm', hint: `會動的開場背景；MP4 或 WebM，${maxAssetBytes.clip / 1024 / 1024} MB 內` },
+  { kind: 'icon', label: '開場圖標', accept: 'image/png,image/webp,image/jpeg', hint: '放在開場的名字旁（桔梗）或圓圈裡（時雨）；單色背景會自動去除' },
   { kind: 'bgm', label: '背景音樂', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac,.webm', hint: `MP3、M4A、OGG、WAV、FLAC，${maxAssetBytes.bgm / 1024 / 1024} MB 內` },
 ];
-const themes: ReadonlyArray<{ id: WafuTheme; label: string; sil: string }> = [
-  { id: 'kikyo', label: '桔梗', sil: '映在障子上的影子' },
-  { id: 'shigure', label: '時雨', sil: '染在暖簾上的白抜き圖樣' },
+const themes: ReadonlyArray<{ id: WafuTheme; label: string }> = [
+  { id: 'kikyo', label: '桔梗' },
+  { id: 'shigure', label: '時雨' },
 ];
 const toggles: ReadonlyArray<{ key: keyof Pick<WafuMediaPrefs, 'photo' | 'effects' | 'musicDock' | 'sfx'>; label: string }> = [
   { key: 'photo', label: '顯示背景圖' },
@@ -45,6 +46,7 @@ const sizeLabel = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1
 export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
   const { status, assets, error: loadError } = useWafuAssets();
   const prefs = useMediaPrefs();
+  const desktop = useDesktop();
   const [busy, setBusy] = useState<WafuAssetSlot | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const inputs = useRef<Partial<Record<WafuAssetSlot, HTMLInputElement | null>>>({});
@@ -132,7 +134,7 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
 
   return <section className="settings-feature-card wafu-media-card is-enabled">
     <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="picture" /></span><div><p>Backdrop &amp; music</p><h3>和風背景與音樂</h3></div><span className="settings-feature-status">{status === 'loading' ? '讀取中' : `${Object.keys(assets).length} 個檔案`}</span></div>
-    <p>每個主題可以放多張背景圖（最多 5 張，每次造訪隨機一張）、開場剪影（最多 3 張）與背景音樂（最多 8 首，依序播放）。檔案只存在你的 Cloudflare R2，不會進 GitHub。</p>
+    <p>桔梗和時雨各有自己的背景圖、開場畫面和背景音樂。{desktop ? '檔案只存在這台電腦。' : '檔案只存在你的 Cloudflare R2，不會進 GitHub。'}</p>
     <div className="wafu-media-toggles">
       {toggles.map((toggle) => <label key={toggle.key}><input type="checkbox" checked={prefs[toggle.key]} onChange={(event) => {
         const on = event.target.checked;
@@ -165,7 +167,7 @@ export default function WafuMediaCard({ theme }: { theme: WafuTheme }) {
               </div>
               <div className="wafu-media-info">
                 <b>{adding ? `新增${kind.label}` : `${kind.label}${filled.length > 1 || index > 0 ? ` ${index + 1}` : ''}`}</b>
-                <small>{working ? '處理中…' : asset ? `${(kind.kind === 'bgm' || kind.kind === 'clip') && asset.name ? `${asset.name} · ` : ''}${sizeLabel(asset.size)}` : adding ? `還可以放 ${assetSlotCount[kind.kind] - filled.length} 個${kind.kind === 'bgm' ? '（依序播放）' : '（每次造訪隨機選一張）'}` : kind.kind === 'sil' ? `未上傳 · ${item.sil}` : `未上傳 · ${kind.hint}`}</small>
+                <small className={asset || adding || working ? undefined : 'is-hint'}>{working ? '處理中…' : asset ? `${(kind.kind === 'bgm' || kind.kind === 'clip') && asset.name ? `${asset.name} · ` : ''}${sizeLabel(asset.size)}` : adding ? `還可以放 ${assetSlotCount[kind.kind] - filled.length} 個${kind.kind === 'bgm' ? '（依序播放）' : '（每次開啟隨機選一張）'}` : `未上傳 · ${kind.hint}`}</small>
               </div>
               <input ref={(element) => { inputs.current[slot] = element; }} className="visually-hidden" type="file" accept={kind.accept} tabIndex={-1} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(slot, file); }} />
               <button type="button" disabled={Boolean(busy) || batch} onClick={() => inputs.current[slot]?.click()}>{asset ? '更換' : '上傳'}</button>

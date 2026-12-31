@@ -102,6 +102,7 @@
 /* 色調 → 清水 (app/wafu-concrete.css): square, plain bars, and shadows as hard as everywhere else. */
 :global([data-tone='concrete']) :is(.identity p, .cardHeading p) { color: var(--wa-muted); }
 :global([data-tone='concrete']) :is(.sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 1px; }
+:global([data-tone='nasa']) :is(.sectionHeading b, .inputShell, .projectionChart i, .sensitivity b, .sensitivity span, .corner) { border-radius: 0; }
 :global([data-tone='concrete']) :is(.workspace, .projectionChart i) { box-shadow: none; }
 :global([data-tone='concrete']) .projectionChart i { background: var(--wa-accent); }
 :global([data-tone='concrete']) .loadButton { box-shadow: 2px 2px 0 var(--cc-shadow); }

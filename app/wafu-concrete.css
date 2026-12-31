@@ -26,7 +26,7 @@
 
   --wa-bg: #c9c8c3; --wa-bg-rgb: 201 200 195;
   --wa-panel: #dddbd6; --wa-panel-solid: #dddbd6; --wa-panel-hi: #e8e6e1;
-  --wa-raise: rgb(30 32 34 / .05); --wa-raise-rgb: 30 32 34;
+  --wa-raise: rgb(30 32 34 / .05); --wa-raise-rgb: 30 32 34; --wa-well: rgb(30 32 34 / .05);
   --wa-line: rgb(30 32 34 / .17); --wa-line-2: rgb(30 32 34 / .32); --wa-line-2-rgb: 30 32 34;
   --wa-ink: #202224; --wa-ink-rgb: 32 34 36; --wa-ink-2: #3a3c3d; --wa-ink-2-rgb: 58 60 61;
   --wa-muted: #4c4e4b; --wa-muted-rgb: 76 78 75;

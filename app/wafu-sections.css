@@ -19,7 +19,7 @@
 :root[data-wafu] .visual-head { padding: 10px 8px; color: var(--wa-muted); background: none; border-bottom: 1px solid var(--wa-line); font-size: 11.5px; font-weight: 400; letter-spacing: .06em; }
 :root[data-wafu] .visual-head > :first-child, :root[data-wafu] .position-rank { display: none; }
 :root[data-wafu] .visual-position-row { min-height: 0; align-items: center; padding: 12px 8px; background: none; border-bottom: 1px solid var(--wa-line); transition: background .2s; }
-:root[data-wafu] .visual-position-row:hover { background: rgb(255 255 255 / .025); }
+:root[data-wafu] .visual-position-row:hover { background: var(--wa-raise); }
 :root[data-wafu] .visual-asset { gap: 12px; }
 :root[data-wafu] .visual-asset-copy { display: flex; flex-direction: column; min-width: 0; }
 :root[data-wafu] .visual-asset strong { font-family: var(--wa-f-display); font-size: 17px; font-weight: 700; letter-spacing: .04em; }
@@ -440,10 +440,10 @@
 .wafu-gains-tabs { display: flex; gap: 4px; margin-bottom: 10px; overflow-x: auto; border-bottom: 1px solid var(--wa-line); scrollbar-width: none; }
 .wafu-gains-tabs button { padding: 9px 12px; color: var(--wa-muted); background: none; border: 0; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .wafu-gains-tabs button.on { color: var(--wa-ink); border-bottom-color: var(--wa-accent); }
-.wafu-gains-wrap { container-type: inline-size; overflow-x: auto; background: rgb(0 0 0 / .12); border: 1px solid var(--wa-line); border-radius: 10px; }
+.wafu-gains-wrap { container-type: inline-size; overflow-x: auto; background: var(--wa-well); border: 1px solid var(--wa-line); border-radius: 10px; }
 .wafu-gains-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .wafu-gains-table th { padding: 11px 14px; color: var(--wa-ink-2, var(--wa-ink)); border-bottom: 1px solid var(--wa-line); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; }
-.wafu-gains-table td { padding: 11px 14px; color: var(--wa-ink); border-bottom: 1px solid rgb(255 255 255 / .05); font-size: 13px; text-align: right; white-space: nowrap; }
+.wafu-gains-table td { padding: 11px 14px; color: var(--wa-ink); border-bottom: 1px solid rgb(var(--wa-raise-rgb) / .08); font-size: 13px; text-align: right; white-space: nowrap; }
 .wafu-gains-table th:first-child, .wafu-gains-table td:first-child { text-align: left; }
 .wafu-gains-table td.positive { color: var(--wa-up); }
 .wafu-gains-table td.negative { color: var(--wa-down); }
@@ -451,7 +451,7 @@
 .wafu-gains-table td button i { display: inline-block; width: 14px; margin-right: -2px; color: var(--wa-muted); transition: transform .15s ease; }
 .wafu-gains-table td button[aria-expanded='true'] i { transform: rotate(90deg); }
 .wafu-gains-table td small { margin-left: 4px; color: var(--wa-muted); font-size: 11px; }
-.wafu-gains-ticker td { background: rgb(255 255 255 / .02); font-size: 12.5px; }
+.wafu-gains-ticker td { background: rgb(var(--wa-raise-rgb) / .03); font-size: 12.5px; }
 .wafu-gains-ticker td:first-child { padding-left: 34px; }
 .wafu-gains-ticker td b { color: var(--wa-ink); letter-spacing: .03em; }
 .wafu-gains-lot td { color: var(--wa-ink-2, var(--wa-ink)); font-size: 12px; }
@@ -555,7 +555,7 @@
 /* ---- 存提款紀錄 (fourth tab of 交易與持倉): deposits, withdrawals and return on what was put in ---- */
 .wafu-cashflows { padding: 0 28px 22px; }
 .cf-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
-.cf-summary article { min-width: 0; padding: 12px 14px; background: rgb(0 0 0 / .12); border: 1px solid var(--wa-line); border-radius: 12px; }
+.cf-summary article { min-width: 0; padding: 12px 14px; background: var(--wa-well); border: 1px solid var(--wa-line); border-radius: 12px; }
 .cf-summary p { margin: 0; color: var(--wa-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
 .cf-summary strong { display: block; margin-top: 5px; color: var(--wa-ink); font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .cf-summary span { display: block; margin-top: 3px; color: var(--wa-muted); font-size: 11px; line-height: 1.45; }
@@ -571,7 +571,7 @@
 .cf-amount input { width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
 .cf-note { flex: 1 1 180px; }
 .cf-note input { width: 100%; }
-.cf-kind { display: inline-flex; padding: 3px; background: rgb(0 0 0 / .14); border: 1px solid var(--wa-line); border-radius: 10px; }
+.cf-kind { display: inline-flex; padding: 3px; background: var(--wa-well); border: 1px solid var(--wa-line); border-radius: 10px; }
 .cf-kind button { min-height: 30px; padding: 0 12px; color: var(--wa-muted); background: none; border: 0; border-radius: 7px; font-size: 13px; font-weight: 650; cursor: pointer; }
 .cf-kind button.on.deposit { color: var(--wa-on-accent); background: var(--wa-up); }
 .cf-kind button.on.withdrawal { color: var(--wa-on-accent); background: var(--wa-down); }

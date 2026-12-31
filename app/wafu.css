@@ -51,7 +51,7 @@
 }
 
 /* ---------- Page ---------- */
-:root[data-wafu] { color-scheme: dark; }
+:root[data-wafu] { color-scheme: dark; --wa-well: rgb(0 0 0 / .14); /* the ground of what is let into a panel; on the light tones their own light tint */ }
 :root[data-wafu] body { color: var(--wa-ink); background: var(--wa-bg); font-family: var(--wa-f-body); -webkit-font-smoothing: antialiased; }
 :root[data-wafu] .shell { background: var(--wa-shell-bg); background-attachment: fixed; }
 :root[data-wafu] .shell.has-custom-background:before { background-color: var(--wa-bg); background-image: linear-gradient(180deg, rgb(var(--wa-bg-rgb) / .35) 0%, rgb(var(--wa-bg-rgb) / .72) 45%, rgb(var(--wa-bg-rgb) / .9) 100%), var(--custom-background); }
@@ -163,9 +163,9 @@
 :root[data-wafu='shigure'] .filter-row button { border-radius: 999px; }
 
 /* ---------- Tables and lists ---------- */
-:root[data-wafu] th { color: var(--wa-muted); background: rgb(0 0 0 / .18); letter-spacing: .08em; font-weight: 500; }
+:root[data-wafu] th { color: var(--wa-muted); background: var(--wa-well); letter-spacing: .08em; font-weight: 500; }
 :root[data-wafu] td { border-color: var(--wa-line); }
-:root[data-wafu] tbody tr:hover td { background: rgb(255 255 255 / .025); }
+:root[data-wafu] tbody tr:hover td { background: var(--wa-raise); }
 :root[data-wafu] .visual-positions, :root[data-wafu] .table-wrap { scrollbar-color: rgb(var(--wa-line-2-rgb) / .4) transparent; }
 
 /* ---------- Dialogs and the settings panel ---------- */

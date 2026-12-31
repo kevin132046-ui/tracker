@@ -38,7 +38,7 @@
   color-scheme: light;
   --wa-bg: #f2eadc; --wa-bg-rgb: 242 234 220;
   --wa-panel: rgb(251 246 236 / .93); --wa-panel-solid: #fbf6ec; --wa-panel-hi: rgb(255 251 244 / .98);
-  --wa-raise: rgb(90 60 30 / .045); --wa-raise-rgb: 90 60 30;
+  --wa-raise: rgb(90 60 30 / .045); --wa-raise-rgb: 90 60 30; --wa-well: rgb(90 60 30 / .05);
   --wa-line: rgb(110 80 40 / .18); --wa-line-2: rgb(110 80 40 / .3); --wa-line-2-rgb: 110 80 40;
   --wa-ink: #2b241c; --wa-ink-rgb: 43 36 28; --wa-ink-2: #4a4034; --wa-ink-2-rgb: 74 64 52;
   --wa-muted: #786a56; --wa-muted-rgb: 120 106 86;

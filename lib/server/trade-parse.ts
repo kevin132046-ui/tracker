@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { claudeExtras, openAiReasoning } from '@/lib/ai-models';
 import type { AiTradeParse } from '@/lib/ai-trade-entry';
 import { cleanAiTradeParse, entryImageTypes, extractJson, maxEntryImageBytes } from '@/lib/ai-trade-entry';
@@ -63,6 +62,7 @@ export function tradeParseRequest(entry: string, image: EntryImage | null, today
 }
 
 async function claudeParse(apiKey: string, model: string, request: TradeParseRequest) {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey, timeout: requestTimeoutMs, maxRetries: 1 });
   const response = await client.beta.messages.create({
     model,

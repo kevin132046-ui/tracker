@@ -81,50 +81,84 @@ export function reconcileTrades(items: readonly ReconItem[], options: { today: s
   const { today, label } = options;
   const noteLabel = options.noteLabel ?? label;
   const usable = items.filter((item) => item.trade.quantity > eps && item.trade.type.toUpperCase() !== 'CASH' && item.trade.ticker);
-  const closedRecords = usable.filter((item) => item.trade.closeDate);
-  // Quantity of each closed record not yet claimed by a fill it already shows.
-  const shownLeft = new Map(closedRecords.map((item) => [item.ref, item.trade.quantity]));
-  const lots = new Map<number, Lot>();
-  const matched = new Map<number, { ref: number; date: string; price: number; fees: number }>();
+  const pending = usable.filter((item) => !item.trade.closeDate);
+  if (!pending.length) return { changes: [], added: [] };
+  const keyOf = (type: string, contract: string) => JSON.stringify([type, contract]);
+  // The dashboard often has years of history and only a handful of live positions.
+  const possibleClosings = new Set(pending.filter((item) => item.closing !== 'no').map((item) => item.trade.ticker));
+  // Both indexes share the same remaining quantity. A manual correction consumes
+  // the whole record, and even one partial claim rules out a later correction.
+  type Closed = { item: ReconItem; left: number };
+  const byContract = new Map<string, Closed[]>();
+  const byClose = new Map<string, Closed[]>();
+  for (const item of usable) {
+    if (!item.trade.closeDate || !possibleClosings.has(item.trade.ticker)) continue;
+    const key = keyOf(item.trade.type, contractOf(item.trade));
+    const record = { item, left: item.trade.quantity };
+    const bucket = byContract.get(key);
+    if (bucket) bucket.push(record);
+    else byContract.set(key, [record]);
+  }
+  for (const [key, records] of byContract) {
+    records.sort((a, b) => a.item.trade.openDate.localeCompare(b.item.trade.openDate) || a.item.ref - b.item.ref);
+    for (const record of records) {
+      const dateKey = key + record.item.trade.closeDate;
+      const bucket = byClose.get(dateKey);
+      if (bucket) bucket.push(record);
+      else byClose.set(dateKey, [record]);
+    }
+  }
+  // Keep the full insertion order for the preview, but consume each contract's
+  // own FIFO queue. Removing a filled lot never shifts the remaining lots.
+  const lots: Lot[] = [];
+  const open = new Map<string, Set<Lot>>();
+  const matched = new Map<number, { record: CsvTrade; ref: number; date: string; price: number; fees: number }>();
   const closings: Array<{ item: ReconItem; feeUnit: number; used: Array<{ ref: number; quantity: number; shown?: boolean }>; orphan: number; type: string }> = [];
   // Closed records that already show this fill: same contract and side, closed on its date at its price.
-  const showing = (type: string, contract: string, fill: CsvTrade) => closedRecords
-    .filter((record) => (shownLeft.get(record.ref) ?? 0) > eps && !matched.has(record.ref) && record.trade.type === type && contractOf(record.trade) === contract
-      && record.trade.closeDate === fill.openDate && record.trade.currentPrice !== null && Math.abs(record.trade.currentPrice - fill.entryPrice) < 1e-6)
-    .sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate) || a.ref - b.ref);
+  const showsFill = (record: Closed, fill: CsvTrade) => record.left > eps && record.item.trade.currentPrice !== null
+    && Math.abs(record.item.trade.currentPrice - fill.entryPrice) < 1e-6;
 
   // Openings of a day come before its closings, so a same-day round trip pairs whatever the row order.
-  const pending = usable.filter((item) => !item.trade.closeDate)
-    .sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate) || Number(a.closing === 'yes') - Number(b.closing === 'yes') || a.ref - b.ref);
+  pending.sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate) || Number(a.closing === 'yes') - Number(b.closing === 'yes') || a.ref - b.ref);
   for (const item of pending) {
     const trade = item.trade;
     const contract = contractOf(trade);
-    const openLots = (type: string) => [...lots.values()].filter((lot) => lot.left > eps && lot.item.trade.type === type && contractOf(lot.item.trade) === contract);
     let positionType = trade.type;
     let closing = item.closing === 'yes';
-    if (item.closing === 'maybe' && isOptionRecord(trade) && (openLots(oppositeSide(trade.type)).length || showing(oppositeSide(trade.type), contract, trade).length)) {
-      closing = true;
-      positionType = oppositeSide(trade.type);
+    if (item.closing === 'maybe' && isOptionRecord(trade)) {
+      const opposite = oppositeSide(trade.type);
+      const other = keyOf(opposite, contract);
+      if (open.get(other)?.size || byClose.get(other + trade.openDate)?.some((record) => showsFill(record, trade))) {
+        closing = true;
+        positionType = opposite;
+      }
     }
+    const key = keyOf(positionType, contract);
+    const queue = open.get(key);
     if (!closing) {
-      lots.set(item.ref, { item, left: trade.quantity, portions: [] });
+      const lot: Lot = { item, left: trade.quantity, portions: [] };
+      lots.push(lot);
+      if (queue) queue.add(lot);
+      else open.set(key, new Set([lot]));
       continue;
     }
     const feeUnit = trade.fees / trade.quantity;
     let need = trade.quantity;
     const used: Array<{ ref: number; quantity: number; shown?: boolean }> = [];
     // Already in the data (imported or reconciled before): nothing changes.
-    for (const record of showing(positionType, contract, trade)) {
+    for (const record of byClose.get(key + trade.openDate) ?? []) {
       if (need <= eps) break;
-      const take = Math.min(need, shownLeft.get(record.ref)!);
-      shownLeft.set(record.ref, shownLeft.get(record.ref)! - take);
+      if (!showsFill(record, trade)) continue;
+      const take = Math.min(need, record.left);
+      record.left -= take;
       need -= take;
-      used.push({ ref: record.ref, quantity: take, shown: true });
+      used.push({ ref: record.item.ref, quantity: take, shown: true });
     }
-    for (const lot of openLots(positionType)) {
+    if (queue) for (const lot of queue) {
       if (need <= eps) break;
       const take = Math.min(need, lot.left);
       lot.left -= take;
+      if (lot.left <= eps) queue.delete(lot);
       need -= take;
       lot.portions.push({ quantity: take, closeDate: trade.openDate, price: trade.entryPrice, fees: feeUnit * take, reason: 'paired', related: [item.ref] });
       used.push({ ref: lot.item.ref, quantity: take });
@@ -132,15 +166,12 @@ export function reconcileTrades(items: readonly ReconItem[], options: { today: s
     if (need > eps) {
       // The same round trip already recorded as closed (entered by hand): the broker's fill wins. Records
       // closed by an earlier pairing keep their fill.
-      const done = closedRecords
-        .filter((record) => !matched.has(record.ref) && shownLeft.get(record.ref) === record.trade.quantity && !record.trade.notes.includes('平倉成交見')
-          && record.trade.type === positionType && contractOf(record.trade) === contract
-          && record.trade.openDate <= trade.openDate && Math.abs(record.trade.quantity - need) < eps)
-        .sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate) || a.ref - b.ref)[0];
+      const done = byContract.get(key)?.find(({ item: record, left }) => left === record.trade.quantity
+        && !record.trade.notes.includes('平倉成交見') && record.trade.openDate <= trade.openDate && Math.abs(left - need) < eps);
       if (done) {
-        matched.set(done.ref, { ref: item.ref, date: trade.openDate, price: trade.entryPrice, fees: feeUnit * need });
-        shownLeft.set(done.ref, 0);
-        used.push({ ref: done.ref, quantity: need });
+        matched.set(done.item.ref, { record: done.item.trade, ref: item.ref, date: trade.openDate, price: trade.entryPrice, fees: feeUnit * need });
+        done.left = 0;
+        used.push({ ref: done.item.ref, quantity: need });
         need = 0;
       }
     }
@@ -148,15 +179,15 @@ export function reconcileTrades(items: readonly ReconItem[], options: { today: s
   }
 
   // Options past expiry: assigned (an ASSIGNED stock purchase at the strike) or expired worthless.
-  const assignments = usable.filter((item) => !isOptionRecord(item.trade) && assignWords.test(item.trade.notes));
-  for (const lot of lots.values()) {
+  const assignments = usable.filter((item) => !isOptionRecord(item.trade) && assignWords.test(item.trade.notes))
+    .sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate));
+  for (const lot of lots) {
     const trade = lot.item.trade;
     if (lot.left <= eps || !isOptionRecord(trade) || !trade.expiryDate || trade.expiryDate >= today) continue;
     const strike = Number(trade.strike);
     const assigned = Number.isFinite(strike) && strike > 0
-      ? assignments.filter((stock) => stock.trade.ticker === trade.ticker && Math.abs(stock.trade.entryPrice - strike) <= Math.max(0.01, strike * 0.002)
+      ? assignments.find((stock) => stock.trade.ticker === trade.ticker && Math.abs(stock.trade.entryPrice - strike) <= Math.max(0.01, strike * 0.002)
         && stock.trade.openDate >= trade.openDate && stock.trade.openDate <= addDays(trade.expiryDate!, 3))
-        .sort((a, b) => a.trade.openDate.localeCompare(b.trade.openDate))[0]
       : undefined;
     const closeDate = assigned ? (assigned.trade.openDate < trade.expiryDate ? assigned.trade.openDate : trade.expiryDate) : trade.expiryDate;
     lot.portions.push({ quantity: lot.left, closeDate, price: 0, fees: 0, reason: assigned ? 'assigned' : 'expired', related: assigned ? [assigned.ref] : [] });
@@ -170,7 +201,7 @@ export function reconcileTrades(items: readonly ReconItem[], options: { today: s
   const describe = (portion: Portion) => portion.reason === 'paired'
     ? `${portion.closeDate} 以 ${price(portion.price)} 平倉（${label(portion.related[0])}）`
     : portion.reason === 'assigned' ? `${portion.closeDate} 被指派（股票見 ${label(portion.related[0])}），以 0 平倉` : `${portion.closeDate} 到期，以 0 平倉`;
-  for (const lot of lots.values()) {
+  for (const lot of lots) {
     if (!lot.portions.length) continue;
     const trade = lot.item.trade;
     const feeUnit = trade.fees / trade.quantity;
@@ -198,7 +229,7 @@ export function reconcileTrades(items: readonly ReconItem[], options: { today: s
     }
   }
   for (const [ref, fill] of matched) {
-    const record = closedRecords.find((item) => item.ref === ref)!.trade;
+    const { record } = fill;
     changes.push({
       ref, reason: 'matched', related: [fill.ref],
       detail: `與 ${label(fill.ref)} 的平倉成交是同一筆：平倉日 ${record.closeDate} → ${fill.date}，平倉價 ${price(record.currentPrice)} → ${price(fill.price)}`,

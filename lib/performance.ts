@@ -435,7 +435,9 @@ export function buildDailyBook(trades: ReadonlyArray<PerformanceTrade>, options:
   const optionBuys = new Float64Array(count);
   const collateral = new Float64Array(count);
   const shares = new Map<string, Float64Array>();
-  const shortCalls: Array<{ symbol: string; first: number; final: number; contracts: number; notional: number; usd: (native: number, index: number) => number }> = [];
+  type ShortCall = { symbol: string; first: number; final: number; contracts: number; notional: number; usd: (native: number, index: number) => number };
+  const shortCalls: ShortCall[] = [];
+  const callsBySymbol = new Map<string, ShortCall[]>();
   const estimated = new Set<string>();
   const tradePnl: Record<number, number> = {};
   const windowStart = options.pnlWindow && isDateKey(options.pnlWindow.start) ? toDayNumber(options.pnlWindow.start) : -Infinity;
@@ -581,17 +583,20 @@ export function buildDailyBook(trades: ReadonlyArray<PerformanceTrade>, options:
 
   // Written calls are covered by the shares held that day, oldest call first; the uncovered part needs collateral.
   shortCalls.sort((a, b) => a.first - b.first);
-  for (const symbol of new Set(shortCalls.map((call) => call.symbol))) {
-    const calls = shortCalls.filter((call) => call.symbol === symbol);
+  for (const call of shortCalls) {
+    const bucket = callsBySymbol.get(call.symbol);
+    if (bucket) bucket.push(call);
+    else callsBySymbol.set(call.symbol, [call]);
+  }
+  for (const [symbol, calls] of callsBySymbol) {
+    // Shares is a scratch ledger. Consume each day's cover once, visiting only
+    // the days the contract was alive, including its closing day.
     const held = shares.get(symbol);
-    const from = Math.min(...calls.map((call) => call.first));
-    const to = Math.max(...calls.map((call) => call.final));
-    for (let index = from; index <= to; index += 1) {
-      let available = Math.max(0, held?.[index] ?? 0);
-      for (const call of calls) {
-        if (index < call.first || index > call.final) continue;
+    for (const call of calls) {
+      for (let index = call.first; index <= call.final; index += 1) {
+        const available = Math.max(0, held?.[index] ?? 0);
         const covered = Math.min(call.contracts, available / 100);
-        available -= covered * 100;
+        if (held) held[index] = available - covered * 100;
         const uncovered = call.contracts > 0 ? (call.contracts - covered) / call.contracts : 0;
         if (uncovered > 1e-9) collateral[index] += call.usd(call.notional * uncovered, index);
       }

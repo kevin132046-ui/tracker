@@ -34,6 +34,12 @@ jobs:
           node-version: 22
       - name: Install
         run: npx -y pnpm@10 install --frozen-lockfile
+      - name: Test application, access policies and backup recovery
+        run: npm test
+      - name: Check production dependencies for critical advisories
+        run: |
+          npx -y pnpm@10 audit --prod --audit-level critical
+          npm --prefix desktop audit --omit=dev --audit-level=critical
       - name: Build
         run: npm run build
       - uses: actions/upload-artifact@v4
@@ -224,7 +230,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'EOF'
-          OptionFlow 桌面版：和網站同一份程式，資料存在你自己的電腦。
+          OptionFlow 桌面版在本機執行。既有資料會沿用，不需要登入 Cloudflare。
+
+          0.2.5 會分批更新股息，遇到費用查詢限流會暫停重試並標示未核對。手動輸入的 AI 金鑰預設只在本次使用。如需保留，請在「AI 設定」選擇加密儲存。若偵測到舊版金鑰，請先確認可用再移除舊資料。
 
           | 你的電腦 | 下載哪一個 |
           | --- | --- |

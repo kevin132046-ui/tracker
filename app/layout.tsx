@@ -53,7 +53,8 @@ const appHead = <>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 </>;
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get('x-optionflow-nonce') ?? undefined;
   // The server renders 桔梗; the boot script switches <html data-wafu> to the chosen theme before the first paint.
-  return <html lang="zh-Hant" data-wafu="kikyo" suppressHydrationWarning><head>{appHead}<link id="wafu-fonts" rel="stylesheet" href={wafuFontsHref} /><script dangerouslySetInnerHTML={{ __html: wafuBootScript }} /></head><body><StaticOpening /><script dangerouslySetInnerHTML={{ __html: wafuClipScript }} />{children}</body></html>;
+  return <html lang="zh-Hant" data-wafu="kikyo" suppressHydrationWarning><head>{appHead}<link id="wafu-fonts" rel="stylesheet" href={wafuFontsHref} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: wafuBootScript }} /></head><body><StaticOpening /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: wafuClipScript }} />{children}</body></html>;
 }

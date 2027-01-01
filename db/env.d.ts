@@ -2,6 +2,9 @@ declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
     BACKGROUND_IMAGES: R2Bucket;
+    /** Production only, private bucket, separate from media and branch previews. */
+    DB_SNAPSHOTS?: R2Bucket;
+    OPTIONFLOW_PREVIEW?: string;
     // Cloudflare Access in front of /api/ai (team domain, e.g. myteam.cloudflareaccess.com, and the
     // application AUD tags, comma-separated when workers.dev and preview URLs are separate applications).
     ACCESS_TEAM_DOMAIN?: string;

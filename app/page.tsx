@@ -1242,6 +1242,8 @@ export default function Home() {
   const [dividendLoading, setDividendLoading] = useState(true);
   const [dividendSaving, setDividendSaving] = useState(false);
   const [dividendError, setDividendError] = useState('');
+  const dividendRefreshId = useRef(0);
+  const hasCompleteDividends = useRef(false);
   const [dividendUpdatedAt, setDividendUpdatedAt] = useState<string | null>(null);
   const [usdJpyRate, setUsdJpyRate] = useState(initialUsdJpyRate);
   const [usdJpyUpdatedAt, setUsdJpyUpdatedAt] = useState<string | null>(initialUsdJpyUpdatedAt);
@@ -1307,25 +1309,46 @@ export default function Home() {
   }, [notify]);
 
   const refreshDividendCash = useCallback(async (announce = false) => {
+    const id = ++dividendRefreshId.current;
     setDividendLoading(true);
     try {
-      const response = await fetch('/api/dividends', { cache: 'no-store' });
-      const payload = await response.json() as { settings?: DividendSettings; cash?: DividendCash; pending?: DividendCash; events?: DividendEvent[]; adjustmentCount?: number; updatedAt?: string; failedTickers?: string[]; error?: string };
+      let cursor = 0;
+      let response: Response;
+      let payload: { settings?: DividendSettings; cash?: DividendCash; pending?: DividendCash; events?: DividendEvent[]; adjustmentCount?: number; updatedAt?: string; failedTickers?: string[]; incomplete?: boolean; nextCursor?: number; error?: string };
+      for (let pass = 0; ; pass += 1) {
+        response = await fetch(cursor ? `/api/dividends?cursor=${cursor}` : '/api/dividends', { cache: 'no-store' });
+        payload = await response.json();
+        if (id !== dividendRefreshId.current) return;
+        if (response.status !== 202) break;
+        const next = Number(payload.nextCursor);
+        if (pass >= 31 || !Number.isSafeInteger(next) || next <= cursor) throw new Error('股息資料尚未全部取得，請稍後再更新');
+        cursor = next;
+      }
       if (!response.ok || !payload.settings || !payload.cash) throw new Error(payload.error ?? '股息現金目前無法更新');
       setDividendSettings(payload.settings);
+      const incomplete = payload.incomplete || Boolean(payload.failedTickers?.length);
+      if (incomplete) {
+        const warning = `${payload.failedTickers?.join('、') || '部分股票'} 的股息資料暫時無法取得，${hasCompleteDividends.current ? '保留上次完整金額' : '目前僅顯示部分金額'}`;
+        setDividendError(warning);
+        notify(warning, 'problem');
+        if (hasCompleteDividends.current) return;
+      } else {
+        hasCompleteDividends.current = payload.settings.enabled;
+        setDividendError('');
+      }
       setDividendCash(payload.cash);
       setDividendPending(payload.pending ?? null);
       setDividendEvents(Array.isArray(payload.events) ? payload.events : []);
       setDividendAdjustmentCount(Math.max(0, Number(payload.adjustmentCount) || 0));
       setDividendUpdatedAt(payload.updatedAt ?? new Date().toISOString());
-      setDividendError(payload.failedTickers?.length ? `${payload.failedTickers.join('、')} 的股息資料暫時無法取得` : '');
-      if (announce) notify(`股息現金已更新：USD ${money.format(payload.cash.USD.net)} · JPY ${yenMoney.format(payload.cash.JPY.net)}`);
+      if (announce && !incomplete) notify(`股息現金已更新：USD ${money.format(payload.cash.USD.net)} · JPY ${yenMoney.format(payload.cash.JPY.net)}`);
     } catch (error) {
+      if (id !== dividendRefreshId.current) return;
       const message = error instanceof Error ? error.message : '股息現金目前無法更新';
       setDividendError(message);
       if (announce) notify(message, 'problem');
     } finally {
-      setDividendLoading(false);
+      if (id === dividendRefreshId.current) setDividendLoading(false);
     }
   }, [notify]);
 
@@ -1552,7 +1575,7 @@ export default function Home() {
     if (!aiEnabled || (!settingsOpen && !filingDialogSymbol)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetch(`/api/ai?model=${encodeURIComponent(openAiModel.trim())}&lookup=${encodeURIComponent(lookupModel.trim())}&tier=${openAiTier}`, { cache: 'no-store', headers: aiKeyHeaders(aiKeys), signal: controller.signal })
+      fetch(`/api/ai?model=${encodeURIComponent(openAiModel.trim())}&lookup=${encodeURIComponent(lookupModel.trim())}&tier=${openAiTier}`, { cache: 'no-store', redirect: 'error', headers: aiKeyHeaders(aiKeys), signal: controller.signal })
         .then(async (response) => {
           const payload = await response.json() as { mode?: 'access' | 'byok'; note?: string | null; providers?: Record<AiProvider, boolean>; openAiModel?: string | null; sec?: boolean; quota?: QuotaReport; error?: string };
           if (!response.ok || !payload.providers) throw new Error(payload.error ?? 'AI 查詢暫時無法使用。');
@@ -1571,6 +1594,7 @@ export default function Home() {
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', ...aiKeyHeaders(aiKeys) },
         body: JSON.stringify({ task: 'earnings-date', symbol, provider, model: requestModel(provider, lookupModel, claudeModel), usageTier: openAiTier }),
       });

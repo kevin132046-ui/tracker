@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { env } from 'cloudflare:workers';
 import { crossSiteWrite } from '@/lib/server/same-origin';
 import { dataGate } from '@/lib/server/data-gate';
+import { renderWithNonce } from '@/lib/server/page-policy';
+import { openAiUsageScope, providerKey, serverKeys } from '@/lib/server/ai-gate';
+import { massiveApiKey } from '@/lib/server/dividend-pay-sources';
 
 const site = 'https://tracker.example.workers.dev';
 const request = (method, headers = {}, url = `${site}/api/trades/batch`) => new Request(url, { method, headers });
@@ -79,9 +82,53 @@ test('the Content-Security-Policy keeps everything on the site except the two fo
     assert.deepEqual(directives['object-src'], ["'none'"]);
     assert.deepEqual(directives['frame-ancestors'], ["'self'"]);
     assert.ok(!directives['script-src'].includes("'unsafe-eval'"));
+    assert.ok(!directives['script-src'].includes("'unsafe-inline'"));
     // The only other hosts in the whole policy are Google's font hosts.
     const hosts = policy.match(/https?:\/\/[^\s;]+/g) ?? [];
     assert.deepEqual(hosts.sort(), ['https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
     assert.ok(!/(^|\s)(\*|https:|http:|ws:|wss:)(\s|;|$)/.test(policy));
   }
+});
+
+test('each HTML render gets its own trusted nonce and keeps the rest of the policy', async () => {
+  const input = new Request(site, { headers: {
+    'X-OptionFlow-Nonce': 'from-client', 'Content-Security-Policy': "script-src 'nonce-from-client'",
+  } });
+  const { default: config } = await import('../next.config.ts');
+  const policy = (await config.headers())[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+  const nonces = new Set();
+  for (let i = 0; i < 2; i++) {
+    const page = await renderWithNonce(input, async req => {
+      const nonce = req.headers.get('x-optionflow-nonce');
+      assert.match(nonce, /^[A-Za-z0-9+/]{24}$/);
+      assert.equal(req.headers.get('Content-Security-Policy'), `script-src 'self' 'nonce-${nonce}'`);
+      nonces.add(nonce);
+      return new Response(nonce, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy, ETag: 'test' } });
+    });
+    const nonce = await page.text();
+    assert.equal(page.headers.get('Content-Security-Policy').split('; ').find(s => s.startsWith('script-src ')), `script-src 'self' 'nonce-${nonce}'`);
+    assert.match(page.headers.get('Content-Security-Policy'), /object-src 'none'/);
+    assert.equal(page.headers.get('ETag'), null);
+    assert.match(page.headers.get('Cache-Control'), /no-store/);
+  }
+  assert.equal(nonces.size, 2);
+  const image = new Response('image', { headers: { 'Content-Type': 'image/svg+xml', 'Content-Security-Policy': 'sandbox' } });
+  assert.equal(await renderWithNonce(input, async () => image), image);
+});
+
+test('previews do not use paid server keys even after a valid Access sign-in', async t => {
+  reset();
+  t.after(reset);
+  Object.assign(env, { OPTIONFLOW_PREVIEW: '1', OPENAI_API_KEY: 'production', ANTHROPIC_API_KEY: 'production',
+    OPENAI_ADMIN_KEY: 'production', MASSIVE_API_KEY: 'production' });
+  const gate = { mode: 'access', email: null };
+  assert.deepEqual(serverKeys(gate), { openai: false, anthropic: false });
+  for (const key of ['openai', 'anthropic']) assert.equal(providerKey(request('GET'), gate, key), null);
+  assert.equal(await openAiUsageScope(request('GET'), gate), null);
+  assert.equal(massiveApiKey(), '');
+  const supplied = 'explicit-preview-key-for-tests';
+  assert.equal(providerKey(request('GET', { 'x-openai-key': supplied }), gate, 'openai'), supplied);
+  delete env.OPTIONFLOW_PREVIEW;
+  assert.equal(providerKey(request('GET'), gate, 'openai'), 'production');
+  assert.equal(massiveApiKey(), 'production');
 });

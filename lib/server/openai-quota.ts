@@ -1,5 +1,6 @@
 import type { AccountFreeTierGroup, FreeTierList, ModelQuota, QuotaReport, UsageTier } from '@/lib/openai-free-tier';
 import { accountFreeTierList, builtinFreeTier, freeTierArticleUrl, groupOfModel, limitFor, limitLabel, nextUtcMidnight, parseFreeTierText } from '@/lib/openai-free-tier';
+import { AdminError, readAdminDays } from '@/lib/server/openai-admin';
 import { htmlToText } from '@/lib/server/html';
 
 /**
@@ -9,15 +10,12 @@ import { htmlToText } from '@/lib/server/html';
  * calls, which the Usage API reports with a delay.
  */
 const listFreshMs = 10 * 60_000;
-const usageFreshMs = 60_000;
 const usageLagMs = 15 * 60_000;
 const timeoutMs = 8_000;
 // Leave a margin so estimates that come out slightly low still stay inside the allowance.
 const safetyMargin = 0.95;
 
 let listCache: FreeTierList | null = null;
-// Per admin key (by fingerprint): each organisation has its own usage.
-const usageCache = new Map<string, { day: string; usedByModel: Record<string, number>; fetchedAt: number }>();
 const recentCalls: Array<{ scope: string; model: string; tokens: number; at: number }> = [];
 
 /**
@@ -59,38 +57,20 @@ export async function freeTierList(now = Date.now()): Promise<FreeTierList> {
   return listCache;
 }
 
-type UsagePage = { data?: Array<{ results?: Array<{ model?: string | null; input_tokens?: number; output_tokens?: number }> }>; has_more?: boolean; next_page?: string | null };
-
-/** Tokens per model since 00:00 UTC today. */
-async function todayUsage(scope: UsageScope, now = Date.now()) {
-  const day = utcDay(now);
-  if (!scope) throw new Error('OPENAI_ADMIN_KEY is not set.');
-  const cached = usageCache.get(scope.id);
-  if (cached?.day === day && now - cached.fetchedAt < usageFreshMs) return cached.usedByModel;
-  const { adminKey } = scope;
-  const start = Math.floor(Date.parse(`${day}T00:00:00Z`) / 1000);
-  const usedByModel: Record<string, number> = {};
-  let page: string | null = null;
-  for (let guard = 0; guard < 5; guard += 1) {
-    const url = new URL('https://api.openai.com/v1/organization/usage/completions');
-    url.searchParams.set('start_time', String(start));
-    url.searchParams.set('bucket_width', '1d');
-    url.searchParams.append('group_by', 'model');
-    url.searchParams.set('limit', '1');
-    if (page) url.searchParams.set('page', page);
-    const response = await fetchWithTimeout(url.toString(), { headers: { Authorization: `Bearer ${adminKey}`, 'Content-Type': 'application/json' } });
-    if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'Admin key rejected.' : `Usage API returned ${response.status}.`);
-    const payload = await response.json() as UsagePage;
-    (payload.data ?? []).forEach((bucket) => (bucket.results ?? []).forEach((result) => {
-      const model = String(result.model ?? 'unknown').toLowerCase();
-      usedByModel[model] = (usedByModel[model] ?? 0) + (result.input_tokens ?? 0) + (result.output_tokens ?? 0);
-    }));
-    if (!payload.has_more || !payload.next_page) break;
-    page = payload.next_page;
+/** Keep yesterday's counters separate from today's token allowance. */
+export async function usageForDay(scope: UsageScope, now: number, day = utcDay(now)) {
+  const buckets = await readAdminDays(scope, 'usage/completions', now);
+  const rows = buckets.filter((bucket) => utcDay(bucket.start_time * 1000) === day);
+  if (!rows.length) throw new AdminError(`OpenAI 尚未提供 ${day}（UTC）的用量。`);
+  const totals: Record<string, number> = Object.create(null);
+  for (const bucket of rows) {
+    for (const result of bucket.results) {
+      const model = (result.model ?? 'unknown').toLowerCase();
+      const tokens = (result.input_tokens ?? 0) + (result.output_tokens ?? 0);
+      totals[model] = (totals[model] ?? 0) + tokens;
+    }
   }
-  if (usageCache.size > 50) usageCache.clear();
-  usageCache.set(scope.id, { day, usedByModel, fetchedAt: now });
-  return usedByModel;
+  return totals;
 }
 
 /** Records a call made from this site so it counts before the Usage API reports it. */
@@ -106,12 +86,9 @@ export async function quotaReport(model: string, tier: UsageTier, scope: UsageSc
   let usedByModel: Record<string, number> = {};
   let usageError: string | null = null;
   try {
-    usedByModel = { ...(await todayUsage(scope, now)) };
+    usedByModel = { ...(await usageForDay(scope, now)) };
   } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    usageError = message.includes('OPENAI_ADMIN_KEY') ? '尚未設定 OpenAI 管理金鑰（OPENAI_ADMIN_KEY），無法確認今日用量。'
-      : message.includes('rejected') ? 'OpenAI 管理金鑰無效或權限不足，無法確認今日用量。'
-      : '暫時無法讀取 OpenAI 今日用量。';
+    usageError = error instanceof AdminError ? error.message : '暫時無法讀取 OpenAI 今日用量。';
   }
   const today = utcDay(now);
   recentCalls.filter((call) => call.scope === scope?.id && utcDay(call.at) === today && now - call.at <= usageLagMs)

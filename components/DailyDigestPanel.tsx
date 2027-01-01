@@ -88,7 +88,10 @@ export default function DailyDigestPanel({ digests, startDay, onClose, onRegener
           <section><h3>OpenAI</h3>
             {body.openai?.ok === true && <p className="digest-ok">{md(body.openai.day)}（UTC）免費額度正常：清單上的模型沒有被收費{body.openai.searchCost ? ` · 搜尋費 $${body.openai.searchCost.toFixed(2)}` : ''}。</p>}
             {body.openai?.ok === false && <p className="digest-alert">{md(body.openai.day)}（UTC）免費額度內卻被收費：{body.openai.billed.map((item) => `${item.model} $${item.cost.toFixed(3)}`).join('、')}。請到 OpenAI 的 Sharing 頁確認是否仍是 enrolled，或資格清單是否改了。</p>}
-            {(!body.openai || body.openai.ok === null) && <p>{body.openai?.note ?? '這次沒有核對費用。'}</p>}
+            {(!body.openai || body.openai.ok === null) && <p className="digest-note">
+              <b>費用尚未核對。</b> {body.openai?.note ?? '本次沒有費用資料。'}
+              {body.model && ' 新聞分析已完成，實際收費仍需確認。'}
+            </p>}
           </section>
 
           {body.missing.length > 0 && <p className="digest-note">這次讀不到：{body.missing.join('、')}。</p>}

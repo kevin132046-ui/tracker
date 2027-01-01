@@ -4,13 +4,30 @@
  */
 import app from 'vinext/server/app-router-entry';
 import { runDailyDigest } from '@/lib/server/daily-digest';
+import { renderWithNonce } from '@/lib/server/page-policy';
+import { runAutomaticBackup } from '@/lib/server/automatic-backup';
 
 const worker = {
   ...app,
-  async scheduled(controller: ScheduledController, _env: unknown, ctx: ExecutionContext) {
+  async fetch(...args: Parameters<typeof app.fetch>) {
+    const [request, ...context] = args;
+    if (process.env.NODE_ENV === 'development' || new URL(request.url).pathname.startsWith('/api/')) {
+      return app.fetch(...args);
+    }
+    return renderWithNonce(request, input => app.fetch(input, ...context));
+  },
+  async scheduled(controller: ScheduledController, env: Cloudflare.Env, ctx: ExecutionContext) {
+    if (env.OPTIONFLOW_PREVIEW === '1') return;
+    if (controller.cron === '15 22 * * *') {
+      ctx.waitUntil(runAutomaticBackup(controller.scheduledTime).then(
+        () => console.log('Daily database backup completed'),
+        () => { throw new Error('Daily database backup failed'); },
+      ));
+      return;
+    }
     ctx.waitUntil(runDailyDigest(controller.scheduledTime).then(
       (run) => console.log(`Daily digest: ${run.state}${run.record ? ` (${run.record.day}, ${run.record.status})` : ''}`),
-      (error: unknown) => console.warn('Daily digest failed:', error instanceof Error ? error.message : error),
+      () => { throw new Error('Daily digest failed'); },
     ));
   },
 };

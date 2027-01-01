@@ -16,7 +16,7 @@ const shortDate = (iso: string) => new Intl.DateTimeFormat('zh-TW', { month: 'nu
  * 今日總量 in the AI settings: the two free groups (from the quota report), what was billed today and this
  * month (OpenAI Costs API), and the prepaid balance estimate with the web searches it still covers.
  */
-export default function SpendTotals({ quota, refresh }: { quota: QuotaReport | null | undefined; refresh: unknown }) {
+export default function SpendTotals({ quota, refresh, adminKey }: { quota: QuotaReport | null | undefined; refresh: unknown; adminKey: string }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,22 +24,25 @@ export default function SpendTotals({ quota, refresh }: { quota: QuotaReport | n
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/openai-spend', { cache: 'no-store', signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json() as Spend & { error?: string };
-        if (!response.ok) throw new Error(payload.error ?? `伺服器回應 ${response.status}`);
-        setLoad({ state: 'ok', data: payload });
-      })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setLoad({ state: 'error', message: error instanceof Error ? error.message : '讀不到費用資料。' }); });
-    return () => controller.abort();
-  }, [refresh]);
+    const timer = window.setTimeout(() => {
+      fetch('/api/openai-spend', { cache: 'no-store', signal: controller.signal, redirect: 'error', headers: adminKey ? { 'X-OpenAI-Admin-Key': adminKey } : {} })
+        .then(async (response) => {
+          const payload = await response.json() as Spend & { error?: string };
+          if (!response.ok) throw new Error(payload.error ?? `伺服器回應 ${response.status}`);
+          setLoad({ state: 'ok', data: payload });
+        })
+        .catch((error: unknown) => { if (!controller.signal.aborted) setLoad({ state: 'error', message: error instanceof Error ? error.message : '讀不到費用資料。' }); });
+    }, adminKey ? 700 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [refresh, adminKey]);
 
   const send = (method: 'PUT' | 'DELETE') => {
     setBusy(true);
     setSaveError(null);
-    fetch('/api/openai-spend', method === 'PUT'
-      ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: draft }) }
-      : { method })
+    const headers = new Headers();
+    if (adminKey) headers.set('X-OpenAI-Admin-Key', adminKey);
+    if (method === 'PUT') headers.set('Content-Type', 'application/json');
+    fetch('/api/openai-spend', { method, headers, redirect: 'error', body: method === 'PUT' ? JSON.stringify({ amount: draft }) : undefined })
       .then(async (response) => {
         const payload = await response.json() as Spend & { error?: string };
         if (!response.ok) throw new Error(payload.error ?? `伺服器回應 ${response.status}`);

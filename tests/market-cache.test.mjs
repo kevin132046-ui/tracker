@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { marketCacheTable } from '@/lib/server/database';
-import { dividendHistory, historyKey, massiveKey, massivePayDates, nasdaqKey, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
+import { dividendHistory, dividendRequestBatch, historyKey, massiveKey, massivePayDates, maxMassiveLookups, nasdaqKey, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
 import { MarketCache, skipLookup } from '@/lib/server/market-cache';
 
 /** Just enough of D1 over node:sqlite: prepare, bind, all, run, and a batch that is one transaction. */
@@ -154,6 +154,59 @@ describe('dividend sources through the cache', () => {
   const realFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = realFetch; });
   const json = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+
+  test('a cold portfolio continues across isolates without repeating chart requests or exceeding 40 external calls', async () => {
+    const { db, keys } = fakeD1();
+    const tickers = Array.from({ length: 32 }, (_, i) => `BATCH${i}`);
+    let requests = 0;
+    globalThis.fetch = async (url, init) => {
+      requests += 1;
+      assert.equal(init.redirect, 'error');
+      // Force both attempts for every ticker; a missing chart is not an empty dividend history.
+      if (String(url).includes('query1.')) return json({ chart: { result: null } });
+      return json({ chart: { result: [{ events: { dividends: { a: { amount: 1, date: 1770811200 } } } }] } });
+    };
+    let cursor = 0;
+    for (let pass = 0; pass < 3; pass++) {
+      const cache = await (await newIsolate(`batch-${pass}`)).open(db, 'dividend:');
+      const batch = dividendRequestBatch(cursor);
+      const before = requests;
+      const items = await Promise.allSettled(tickers.map((ticker, i) =>
+        dividendHistory(ticker, '2026-01-01', '2026-06-01', cache, () => batch.reserveHistory(i))));
+      assert.ok(requests - before + batch.payLookups + maxMassiveLookups <= 40);
+      await cache.save();
+      if (pass < 2) {
+        assert.ok(batch.nextCursor > cursor);
+        assert.equal(keys().length, batch.nextCursor);
+        cursor = batch.nextCursor;
+      } else {
+        assert.equal(batch.nextCursor, null);
+        assert.ok(items.every((item) => item.status === 'fulfilled' && item.value[0].amount === 1));
+      }
+    }
+    assert.equal(requests, tickers.length * 2);
+
+    const warm = await (await newIsolate('batch-warm')).open(db, 'dividend:');
+    const batch = dividendRequestBatch(0);
+    await Promise.all(tickers.map((ticker, i) => dividendHistory(ticker, '2026-01-01', '2026-06-01', warm, () => batch.reserveHistory(i))));
+    assert.equal(batch.nextCursor, null);
+    assert.equal(requests, tickers.length * 2);
+    assert.equal(batch.payLookups, 24);
+  });
+
+  test('an unavailable ticker stays missing on continuation and is never cached as a zero payout', async () => {
+    const { db, keys } = fakeD1();
+    let requests = 0;
+    globalThis.fetch = async () => { requests += 1; return json({ chart: { result: null } }); };
+    for (const cursor of [0, 14]) {
+      const cache = await (await newIsolate(`missing-${cursor}`)).open(db, 'dividend:');
+      const batch = dividendRequestBatch(cursor);
+      await assert.rejects(dividendHistory('NOCHART', '2026-01-01', '2026-06-01', cache, () => batch.reserveHistory(0)));
+      await cache.save();
+      assert.equal(requests, 2);
+      assert.deepEqual(keys(), []);
+    }
+  });
 
   test('the dividend history is stored from 1 January of the opening year, not from the opening day', async () => {
     const { db, sqlite } = fakeD1();

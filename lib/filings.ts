@@ -79,15 +79,42 @@ export function loadAnalyses() {
 }
 export const saveAnalyses = (analyses: Record<string, FilingAnalysis>) => write(analysesKey, pruneAnalyses(analyses));
 
-/** openaiAdmin: an OpenAI admin key, only used to read today's usage (the free-tier check). */
+/** openaiAdmin: an OpenAI admin key, used to read usage and costs. */
 export type AiKeys = { openai: string; anthropic: string; openaiAdmin: string };
 export const emptyAiKeys: AiKeys = { openai: '', anthropic: '', openaiAdmin: '' };
-export function loadAiKeys(): AiKeys {
-  const stored = read<Partial<AiKeys>>(aiKeysKey, {});
-  const text = (value: unknown) => typeof value === 'string' ? value : '';
-  return { openai: text(stored.openai), anthropic: text(stored.anthropic), openaiAdmin: text(stored.openaiAdmin) };
+/** See desktop/key-vault.mjs. The desktop returns presence markers, never raw credentials. */
+export const encryptedKey = 'optionflow:encrypted';
+declare global {
+  interface Window {
+    optionflowKeyVault?: { status: () => AiKeys | null; save: (keys: AiKeys) => Promise<AiKeys | false> };
+  }
 }
-export const saveAiKeys = (keys: AiKeys) => keys.openai || keys.anthropic || keys.openaiAdmin ? write(aiKeysKey, keys) : (() => { try { window.localStorage.removeItem(aiKeysKey); } catch { /* storage unavailable */ } })();
+
+// Only the current page holds newly typed credentials. Desktop persistence requires explicit confirmation.
+let currentKeys: AiKeys | undefined;
+export function loadAiKeys(): AiKeys {
+  if (typeof window === 'undefined') return { ...emptyAiKeys };
+  return { ...(currentKeys ?? window.optionflowKeyVault?.status() ?? emptyAiKeys) };
+}
+export function saveAiKeys(keys: AiKeys) {
+  if (typeof window !== 'undefined') currentKeys = { ...keys };
+}
+
+// Legacy copies may be the user's only copy. Neither use nor remove one without a user action.
+export function hasLegacyAiKeys(): boolean | null {
+  try { return Boolean(window.localStorage.getItem(aiKeysKey)); } catch { return null; }
+}
+export function loadLegacyAiKeys(): AiKeys {
+  const stored = read<Partial<AiKeys>>(aiKeysKey, {});
+  const text = (value: unknown) => typeof value === 'string' && value !== encryptedKey ? value : '';
+  return { openai: text(stored?.openai), anthropic: text(stored?.anthropic), openaiAdmin: text(stored?.openaiAdmin) };
+}
+export function forgetLegacyAiKeys() {
+  try {
+    window.localStorage.removeItem(aiKeysKey);
+    return window.localStorage.getItem(aiKeysKey) === null;
+  } catch { return false; }
+}
 
 export const loadDefaultProvider = (): AiProvider => read<string>(aiDefaultProviderKey, 'openai') === 'anthropic' ? 'anthropic' : 'openai';
 export const saveDefaultProvider = (provider: AiProvider) => write(aiDefaultProviderKey, provider);

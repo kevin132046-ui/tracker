@@ -99,7 +99,7 @@ export default function AiTradeEntry({ ai, existingTrades, disabled, onResult }:
     if (!keys || !usageTier) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetch(`/api/ai?model=${encodeURIComponent(openAiModel.trim())}&tier=${usageTier}`, { cache: 'no-store', headers: aiKeyHeaders(keys), signal: controller.signal })
+      fetch(`/api/ai?model=${encodeURIComponent(openAiModel.trim())}&tier=${usageTier}`, { cache: 'no-store', redirect: 'error', headers: aiKeyHeaders(keys), signal: controller.signal })
         .then(async (response) => {
           const payload = await response.json() as { providers?: Record<AiProvider, boolean>; openAiModel?: string | null; quota?: QuotaReport; error?: string };
           if (!response.ok || !payload.providers) throw new Error(payload.error ?? 'AI 暫時無法使用。');
@@ -177,6 +177,7 @@ export default function AiTradeEntry({ ai, existingTrades, disabled, onResult }:
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', ...aiKeyHeaders(ai.keys) },
         body: JSON.stringify({
           task: 'parse-trades',

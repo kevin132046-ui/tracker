@@ -2,11 +2,14 @@
 
 import { useRef, useState } from 'react';
 import Icon from '@/components/Icon';
+import type { DatabaseBackup } from '@/lib/backup';
+import { useDesktop } from '@/lib/desktop';
 import { makeBackup, openBackup, restoreBackup, type BackupProgress, type OpenedBackup } from '@/lib/backup-client';
 import { downloadBlob, localDateKey } from '@/lib/download';
 
 type Stage =
   | { kind: 'idle'; message?: string; error?: string }
+  | { kind: 'snapshots'; snapshots: DatabaseBackup[]; selected?: DatabaseBackup }
   | { kind: 'working'; progress: BackupProgress }
   | { kind: 'review'; backup: OpenedBackup; fileName: string; error?: string };
 
@@ -19,10 +22,38 @@ const backupName = () => `optionflow-backup-${localDateKey()}.zip`;
 
 /** 設定 → 資料 → 完整備份: one ZIP with every table, the uploaded art and music, and this browser's settings. */
 export default function BackupCard() {
+  const desktop = useDesktop();
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
   const [saveFirst, setSaveFirst] = useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = stage.kind === 'working';
+
+  const showSnapshots = async () => {
+    setStage({ kind: 'working', progress: { label: '讀取自動備份清單…', ratio: 0 } });
+    try {
+      const response = await fetch('/api/backup?automatic=1', { cache: 'no-store' });
+      const result = await response.json() as { snapshots?: DatabaseBackup[]; error?: string };
+      if (!response.ok || !Array.isArray(result.snapshots)) throw new Error(result.error || '無法讀取自動備份。');
+      setStage({ kind: 'snapshots', snapshots: result.snapshots });
+    } catch (error) {
+      setStage({ kind: 'idle', error: error instanceof Error ? error.message : '無法讀取自動備份。' });
+    }
+  };
+
+  const restoreSnapshot = async ({ kind, createdAt }: DatabaseBackup) => {
+    setStage({ kind: 'working', progress: { label: '保存目前資料並還原資料庫…', ratio: 0.5 } });
+    try {
+      const response = await fetch('/api/backup?automatic=1', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, createdAt, confirm: 'restore-database' }),
+      });
+      const result = await response.json() as { restored?: boolean; error?: string };
+      if (!response.ok || !result.restored) throw new Error(result.error || '無法確認還原結果，請重新整理。');
+      window.location.reload();
+    } catch (error) {
+      setStage({ kind: 'idle', error: error instanceof Error ? error.message : '無法確認還原結果，請重新整理。' });
+    }
+  };
 
   const exportBackup = async () => {
     setStage({ kind: 'working', progress: { label: '準備備份…', ratio: 0 } });
@@ -71,6 +102,7 @@ export default function BackupCard() {
     <div className="settings-data-actions">
       <button type="button" className="primary-button" disabled={busy} onClick={() => void exportBackup()}>匯出完整備份</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => fileInput.current?.click()}>從備份還原…</button>
+      {!desktop && <button type="button" className="secondary-button" disabled={busy} onClick={() => void showSnapshots()}>查看自動備份</button>}
       <input ref={fileInput} id="backup-restore-file" type="file" accept=".zip,application/zip" hidden onChange={(event) => void chooseFile(event.target.files?.[0])} />
     </div>
 
@@ -80,6 +112,24 @@ export default function BackupCard() {
     </div>}
     {stage.kind === 'idle' && stage.message && <p className="settings-backup-note" role="status">{stage.message}</p>}
     {stage.kind === 'idle' && stage.error && <p className="settings-backup-error" role="alert">{stage.error}</p>}
+
+    {stage.kind === 'snapshots' && <div className="settings-danger settings-backup-review">
+      <div>
+        <b>資料庫自動備份</b>
+        <span>保留最近 7 份每日備份及最近一次還原前的資料。素材、音樂與瀏覽器設定不會變動。</span>
+        {stage.snapshots.length ? <label>選擇還原時間
+          <select value={stage.selected ? stage.snapshots.indexOf(stage.selected) : ''} onChange={(event) => setStage({ ...stage, selected: stage.snapshots[event.target.selectedIndex - 1] })}>
+            <option value="">請選擇備份</option>
+            {stage.snapshots.map((item, index) => <option key={item.kind + item.createdAt} value={index}>{item.kind === 'daily' ? '每日' : '還原前'} · {when(item.createdAt)}</option>)}
+          </select>
+        </label> : <span>尚無自動備份。</span>}
+        {stage.selected && <span role="alert">確認後會先保存目前資料，再將整個資料庫覆寫為 {when(stage.selected.createdAt)} 的內容，包含交易 {stage.selected.trades} 筆及存提款 {stage.selected.cashFlows} 筆。</span>}
+      </div>
+      <div className="settings-backup-buttons">
+        {stage.selected && <button type="button" className="settings-danger-button" onClick={() => stage.selected && void restoreSnapshot(stage.selected)}>確認覆寫資料庫</button>}
+        <button type="button" className="secondary-button" onClick={() => setStage({ kind: 'idle' })}>取消</button>
+      </div>
+    </div>}
 
     {review && counts && <div className="settings-danger settings-backup-review">
       <div>

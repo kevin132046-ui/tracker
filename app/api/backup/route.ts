@@ -1,14 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 import {
-  backupFileLimit, backupFilePrefixes, backupFileRule, backupFormat, backupTableNames, backupTables, backupVersion,
-  chunkRows, validBackupTables, type BackupFile, type BackupRow, type BackupSnapshot, type BackupTables,
+  backupFileLimit, backupFilePrefixes, backupFileRule, backupFormat, backupTableNames, backupVersion,
+  validBackupTables, type BackupFile, type BackupSnapshot, type BackupTables,
 } from '@/lib/backup';
-import { brokerHubStateTable, cashFlowsSetup, dailyDigestTable, ensureDatabase } from '@/lib/server/database';
+import { listAutomaticBackups, readBackupTables, replaceBackupTables, restoreAutomaticBackup } from '@/lib/server/automatic-backup';
 import { guarded } from '@/lib/server/data-gate';
-import { tradesChangedStatement } from '@/lib/server/trades-changed';
-import { forgetFreeTierCache } from '@/lib/server/openai-free-tier-store';
-import { forgetModelRolesCache } from '@/lib/server/ai-model-roles-store';
 import { sniffAsset } from '@/lib/wafu/asset-slots';
 
 export const dynamic = 'force-dynamic';
@@ -25,12 +22,6 @@ const noStore = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosnif
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: noStore });
 const noBucket = () => env.BACKGROUND_IMAGES ? null : fail('這個網址沒有連到 R2 儲存空間（BACKGROUND_IMAGES 未綁定），無法備份素材。', 503);
 
-async function readyDatabase() {
-  const db = await ensureDatabase();
-  await db.batch([...cashFlowsSetup, brokerHubStateTable, dailyDigestTable].map((sql) => db.prepare(sql)));
-  return db;
-}
-
 async function storedFiles() {
   const objects: R2Object[] = [];
   for (const prefix of backupFilePrefixes) {
@@ -46,6 +37,12 @@ async function storedFiles() {
 }
 
 async function handleGET(request: Request) {
+  if (new URL(request.url).searchParams.get('automatic') === '1') {
+    if (!env.DB_SNAPSHOTS) return fail('此環境未啟用自動備份。', 503);
+    try {
+      return NextResponse.json({ snapshots: await listAutomaticBackups() }, { headers: noStore });
+    } catch { return fail('無法讀取自動備份清單。', 503); }
+  }
   const missing = noBucket();
   if (missing) return missing;
   try {
@@ -59,9 +56,7 @@ async function handleGET(request: Request) {
       });
     }
 
-    const db = await readyDatabase();
-    const results = await db.batch(backupTableNames.map((name) => db.prepare(`SELECT ${backupTables[name].join(', ')} FROM ${name}`)));
-    const tables = Object.fromEntries(backupTableNames.map((name, index) => [name, (results[index].results ?? []) as BackupRow[]])) as BackupTables;
+    const tables = await readBackupTables();
     const files: BackupFile[] = (await storedFiles())
       .filter((object) => backupFileRule(object.key))
       .map((object) => ({
@@ -110,6 +105,17 @@ async function handlePUT(request: Request) {
 }
 
 async function handlePOST(request: Request) {
+  // The separate database-only path can never fall through to the ZIP's media cleanup.
+  if (new URL(request.url).searchParams.get('automatic') === '1') {
+    if (!env.DB_SNAPSHOTS) return fail('此環境未啟用自動備份。', 503);
+    const selection = await request.json().catch(() => null) as { kind?: unknown; createdAt?: unknown; confirm?: unknown } | null;
+    if (selection?.confirm !== 'restore-database' || (selection.kind !== 'daily' && selection.kind !== 'recovery')
+      || typeof selection.createdAt !== 'string') return fail('請先選擇並確認備份時間。', 400);
+    try {
+      await restoreAutomaticBackup(selection.kind, selection.createdAt);
+      return NextResponse.json({ restored: true, removedFiles: 0 }, { headers: noStore });
+    } catch { return fail('備份驗證、建立還原點或還原失敗。請重新整理備份清單後再試。', 409); }
+  }
   const missing = noBucket();
   if (missing) return missing;
   let body: { format?: unknown; version?: unknown; tables?: unknown; keepFiles?: unknown };
@@ -121,25 +127,7 @@ async function handlePOST(request: Request) {
   const keepFiles = Array.isArray(body.keepFiles) ? body.keepFiles.filter((key): key is string => Boolean(backupFileRule(key))) : [];
 
   try {
-    const db = await readyDatabase();
-    // One batch is one transaction: if any row is refused, nothing changes.
-    const statements = backupTableNames.flatMap((name) => {
-      const columns = backupTables[name];
-      const picks = columns.map((column) => `json_extract(value, '$.${column}')`).join(', ');
-      return [
-        db.prepare(`DELETE FROM ${name}`),
-        ...chunkRows(tables[name]).map((rows) => db.prepare(`INSERT INTO ${name} (${columns.join(', ')}) SELECT ${picks} FROM json_each(?)`).bind(JSON.stringify(rows))),
-      ];
-    });
-    // The sample trades are written only into a new database; a restored one is never new.
-    statements.push(db.prepare(`INSERT INTO app_meta (key, value) VALUES ('seed_trades_v1', 'complete')
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value`));
-    // After the backup's own app_meta rows: the restore is the latest change to the trades.
-    statements.push(tradesChangedStatement(db, 'restore', tables.trades.length));
-    await db.batch(statements);
-    // app_meta was replaced, so the cached free-tier offer and model choices may be stale.
-    forgetFreeTierCache();
-    forgetModelRolesCache();
+    await replaceBackupTables(tables);
   } catch (error) {
     return fail(`資料無法還原，原本的資料沒有變動。（${error instanceof Error ? error.message : '未知錯誤'}）`, 500);
   }

@@ -112,7 +112,7 @@ export async function GET(request: Request) {
     return cached(kind, key, refresh, () => test(key, sourceOf(header, key)));
   };
   const adminTyped = headerKey(request, 'X-OpenAI-Admin-Key');
-  const adminKey = adminTyped || (gate.mode === 'access' ? env.OPENAI_ADMIN_KEY ?? '' : '');
+  const adminKey = adminTyped || (gate.mode === 'access' && env.OPTIONFLOW_PREVIEW !== '1' ? env.OPENAI_ADMIN_KEY ?? '' : '');
   const admin = !adminKey ? Promise.resolve(check('missing', 'none', [], '未設定管理金鑰：無法檢查 OpenAI 免費額度。'))
     : !apiKeyPattern.test(adminKey) ? Promise.resolve(check('invalid', 'browser', [], '管理金鑰格式不正確。'))
     : cached('openai-admin', adminKey, refresh, () => checkOpenAiAdmin(adminKey, adminTyped ? 'browser' : 'server'));

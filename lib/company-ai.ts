@@ -42,6 +42,7 @@ export async function askCompanyAi(symbol: string, ai: AiEntryContext, provider:
   try {
     const response = await fetch('/api/ai', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json', ...aiKeyHeaders(ai.keys) },
       body: JSON.stringify({ task: 'company-figures', symbol, provider, model: requestModel(provider, ai.openAiModel, ai.claudeModel), usageTier: ai.usageTier }),
     });

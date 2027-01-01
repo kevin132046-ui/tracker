@@ -9,14 +9,15 @@ import { extractJson } from '@/lib/ai-trade-entry';
 import { cashLikeList, largestExposureGroup } from '@/lib/exposure-prefs';
 import { classifyRegime, type MarketRegimePayload } from '@/lib/market-regime';
 import { accountFreeTierList, estimateTokens } from '@/lib/openai-free-tier';
-import { estimateBalance, summarizeSpend } from '@/lib/openai-spend';
+import { estimateBalance, lowBalance, summarizeSpend } from '@/lib/openai-spend';
 import { dailyDigestTable, ensureDatabase } from '@/lib/server/database';
 import { readModelRoles } from '@/lib/server/ai-model-roles-store';
 import { readExposurePrefs } from '@/lib/server/exposure-prefs-store';
 import { readFreeTier } from '@/lib/server/openai-free-tier-store';
 import { checkSources } from '@/lib/server/source-checks';
-import { checkOpenAiQuota, freeTierList, recordOpenAiUsage, usageScope } from '@/lib/server/openai-quota';
-import { readBalance, readCosts } from '@/lib/server/openai-spend-store';
+import { AdminError, AdminRateLimit } from '@/lib/server/openai-admin';
+import { checkOpenAiQuota, freeTierList, recordOpenAiUsage, usageForDay, usageScope, type UsageScope } from '@/lib/server/openai-quota';
+import { readBalance, readCostReport, reserveDigestSearch } from '@/lib/server/openai-spend-store';
 import { fetchLatestPrice } from '@/lib/server/yahoo-quote';
 
 /**
@@ -38,9 +39,6 @@ const maxNewsTickers = 5;
 // Searches are billed: skip them once today's searches cost this much, or the prepaid balance runs low.
 const searchCapUsd = 0.1;
 const local = 'https://digest.local';
-
-type WorkerEnv = { OPENAI_API_KEY?: string; OPENAI_ADMIN_KEY?: string; OPENAI_MODEL?: string };
-const secrets = () => env as unknown as WorkerEnv;
 
 let tableReady = false;
 /** The database with the digest table set up (created on first use, like cash_flows). */
@@ -96,41 +94,16 @@ async function quotesFor(symbols: readonly string[]) {
   return { quotes, failed: settled.filter((result) => result.status === 'rejected').length };
 }
 
-/** One UTC day of an organisation endpoint (costs by line item, or usage by model). */
-async function organisationDay(path: 'costs' | 'usage/completions', adminKey: string, day: string) {
-  const url = new URL(`https://api.openai.com/v1/organization/${path}`);
-  const start = Date.parse(`${day}T00:00:00Z`) / 1000;
-  url.searchParams.set('start_time', String(start));
-  url.searchParams.set('end_time', String(start + 86_400));
-  url.searchParams.set('bucket_width', '1d');
-  url.searchParams.append('group_by', path === 'costs' ? 'line_item' : 'model');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
-  try {
-    const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${adminKey}` }, cache: 'no-store', signal: controller.signal });
-    if (!response.ok) throw new Error(`OpenAI ${path} ${response.status}`);
-    const payload = await response.json() as { data?: Array<{ results?: Array<Record<string, unknown>> }> };
-    return (payload.data ?? []).flatMap((bucket) => bucket.results ?? []);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function checkYesterday(adminKey: string | undefined, groups: Awaited<ReturnType<typeof freeGroups>>, now: number): Promise<DigestOpenAi> {
+async function checkYesterday(scope: UsageScope, costs: Awaited<ReturnType<typeof readCostReport>> | AdminError, groups: Awaited<ReturnType<typeof freeGroups>>, now: number): Promise<DigestOpenAi> {
   const day = new Date(now - 86_400_000).toISOString().slice(0, 10);
-  if (!adminKey) return { day, ok: null, billed: [], searchCost: null, note: '沒有 OpenAI 管理金鑰，無法核對費用' };
-  const [costs, usage] = await Promise.all([organisationDay('costs', adminKey, day), organisationDay('usage/completions', adminKey, day)]);
-  const lines = costs.flatMap((item) => {
-    const amount = item.amount as { value?: unknown; currency?: unknown } | undefined;
-    const cost = Number(amount?.value);
-    return typeof item.line_item === 'string' && Number.isFinite(cost) && String(amount?.currency ?? 'usd').toLowerCase() === 'usd' ? [{ lineItem: item.line_item, cost }] : [];
-  });
-  const tokens: Record<string, number> = {};
-  for (const item of usage) {
-    if (typeof item.model !== 'string') continue;
-    tokens[item.model] = (tokens[item.model] ?? 0) + (Number(item.input_tokens) || 0) + (Number(item.output_tokens) || 0);
+  try {
+    if (costs instanceof AdminError) throw costs;
+    if (!costs.yesterday) throw new AdminError(`OpenAI 尚未提供 ${day}（UTC）的費用。`);
+    const tokens = await usageForDay(scope, now, day);
+    return freeTierCheck(costs.yesterday, tokens, groups.list, groups.tier, day);
+  } catch (error) {
+    return { day, ok: null, billed: [], searchCost: null, note: error instanceof AdminError ? error.message : '暫時無法核對 OpenAI 費用。' };
   }
-  return freeTierCheck(lines, tokens, groups.list, groups.tier, day);
 }
 
 async function freeGroups(db: D1Database, now: number) {
@@ -158,8 +131,8 @@ async function findNews(tickers: readonly string[], day: string, model: string, 
       body: JSON.stringify({ model, input: prompt, tools: [{ type: 'web_search', search_context_size: 'low' }], max_tool_calls: maxDigestSearches, max_output_tokens: newsMaxOutput }),
       signal: controller.signal,
     });
+    if (!response.ok) throw new Error(`OpenAI ${response.status}`);
     const payload = await response.json() as ResponsesReply;
-    if (!response.ok) throw new Error(`OpenAI ${response.status}: ${payload.error?.message ?? 'request failed'}`.slice(0, 200));
     const text = (payload.output ?? []).flatMap((item) => item.type === 'message' ? item.content ?? [] : []).filter((part) => part.type === 'output_text').map((part) => part.text ?? '').join('\n');
     return { news: cleanNews(extractJson(text), tickers), model: payload.model ?? model, tokens: payload.usage?.total_tokens ?? 0 };
   } finally {
@@ -260,8 +233,15 @@ async function gather(db: D1Database, day: string, settings: DigestSettings, now
   missing.push(...sourceCheckMissing(await checkSources(day), day));
 
   // News: 自動找資料 model, inside the free tokens, searches capped by count, by today's search cost and by the balance.
-  const keys = secrets();
+  // Cron and in-process digest generation don't pass through the browser's AI gate.
+  const preview = env.OPTIONFLOW_PREVIEW === '1';
+  const keys: Partial<Cloudflare.Env> = preview ? {} : env;
   const scope = await usageScope(keys.OPENAI_ADMIN_KEY);
+  const saved = await readBalance(db).catch(() => null);
+  const costs = preview ? new AdminError('預覽站不使用伺服器金鑰核對費用。') : await readCostReport(scope, now, saved?.at ?? null)
+    .catch((error) => error instanceof AdminError ? error : new AdminError('暫時無法讀取 OpenAI 費用。'));
+  const openai = await checkYesterday(scope, costs, groups, now);
+  if (scope && openai.ok === null) missing.push('OpenAI 費用核對');
   const roles = await readModelRoles(db, now).catch(() => null);
   const model = roles?.lookup || keys.OPENAI_MODEL || '';
   const newsTickers = largest.slice(0, maxNewsTickers);
@@ -269,18 +249,20 @@ async function gather(db: D1Database, day: string, settings: DigestSettings, now
   let newsNote: string | null = null;
   let usedModel: string | null = null;
   if (!settings.search) newsNote = '上網搜尋已關閉';
+  else if (preview) newsNote = '預覽站不使用伺服器金鑰搜尋新聞';
   else if (!keys.OPENAI_API_KEY || !model) newsNote = '伺服器沒有設定 OpenAI 金鑰或模型';
   else if (!newsTickers.length) newsNote = '沒有持股';
   else {
-    const saved = await readBalance(db).catch(() => null);
-    const costs = scope ? await readCosts(scope, now, saved?.at ?? null).catch(() => null) : null;
-    const spentToday = costs?.find((row) => row.day === new Date(now).toISOString().slice(0, 10))?.search ?? 0;
-    const balance = saved && costs ? estimateBalance(saved, summarizeSpend(costs, now, saved.at).sinceBalance) : null;
+    const today = new Date(now).toISOString().slice(0, 10);
+    const spentToday = costs instanceof AdminError ? undefined : costs.days.find((row) => row.day === today)?.search;
+    const balance = saved && !(costs instanceof AdminError) ? estimateBalance(saved, summarizeSpend(costs.days, now, saved.at).sinceBalance) : null;
     const estimate = estimateTokens(newsTickers.join(' ')) + 15_000;
     const quota = await checkOpenAiQuota(model, 'low', estimate, scope, groups.account);
-    if (spentToday >= searchCapUsd) newsNote = '今天的搜尋費已達上限，這次不搜尋';
-    else if (balance?.low) newsNote = '預付餘額偏低，這次不搜尋';
+    if (spentToday === undefined && !(costs instanceof AdminRateLimit)) newsNote = '無法確認今日費用，這次不搜尋';
+    else if (spentToday !== undefined && spentToday >= searchCapUsd) newsNote = '今天的搜尋費已達上限，這次不搜尋';
+    else if (balance?.low || (saved && saved.amount < lowBalance)) newsNote = '預付餘額偏低，這次不搜尋';
     else if (!quota.ok) newsNote = quota.message;
+    else if (!await reserveDigestSearch(db, now, spentToday !== undefined).catch(() => false)) newsNote = '今日搜尋費無法確認，暫停重複搜尋';
     else {
       try {
         const found = await findNews(newsTickers, day, model, keys.OPENAI_API_KEY);
@@ -288,14 +270,12 @@ async function gather(db: D1Database, day: string, settings: DigestSettings, now
         usedModel = found.model;
         recordOpenAiUsage(scope, found.model, found.tokens || estimate, now);
         if (!news.length) newsNote = '沒有找到值得一提的新聞';
-      } catch (error) {
+      } catch {
         newsNote = '新聞暫時查不到';
-        console.warn('Daily digest news failed:', error instanceof Error ? error.message : error);
+        console.warn('Daily digest news failed.');
       }
     }
   }
-
-  const openai = await checkYesterday(keys.OPENAI_ADMIN_KEY, groups, now).catch((error) => ({ day: new Date(now - 86_400_000).toISOString().slice(0, 10), ok: null, billed: [], searchCost: null, note: error instanceof Error ? `費用暫時讀不到（${error.message.slice(0, 60)}）` : '費用暫時讀不到' }));
 
   return {
     day,

@@ -6,7 +6,7 @@ import type { ClaudeModel, KeyCheck, ModelDetection } from '@/lib/ai-models';
 import { claudeChoices, keyStateLabel, loadModelDetection, resolveClaudeModel, saveModelDetection, watchModelDetection } from '@/lib/ai-models';
 import type { AiProvider } from '@/lib/earnings';
 import type { AiKeys } from '@/lib/filings';
-import { aiKeyHeaders, defaultAnalysisQuestions, emptyAiKeys, maxQuestionLength, maxQuestions } from '@/lib/filings';
+import { aiKeyHeaders, defaultAnalysisQuestions, emptyAiKeys, encryptedKey, forgetLegacyAiKeys, hasLegacyAiKeys, loadLegacyAiKeys, maxQuestionLength, maxQuestions } from '@/lib/filings';
 import type { QuotaReport, UsageTier } from '@/lib/openai-free-tier';
 import { groupOfModel, limitLabel, sharingSettingsUrl, tierOfAccount, usageTierLabel } from '@/lib/openai-free-tier';
 import { loadAccountTier, saveAccountTier, watchAccountTier } from '@/lib/openai-account-tier';
@@ -57,11 +57,51 @@ function KeyBadge({ check, checking }: { check: KeyCheck | undefined; checking: 
   return <span className={`ai-key-badge is-${check.state}`} title={check.message}>{check.state !== 'missing' && <Icon name={check.state === 'ok' ? 'check' : 'close'} inline />}{`${keyStateLabel[check.state]}${source}`}</span>;
 }
 
-/** Keys, default model and the analysis question list for the AI features. Everything stays in this browser. */
+/** Keys, default model and the analysis question list for the AI features. */
 export default function AiSettingsCard({ enabled, onEnabledChange, status, keys, onKeysChange, defaultProvider, onDefaultProviderChange, openAiModel, onOpenAiModelChange, lookupModel, onLookupModelChange, claudeModel, onClaudeModelChange, usageTier, onUsageTierChange, questions, onQuestionsChange }: Props) {
   const quota = status?.state === 'ok' ? status.quota : null;
   const freeGroups = quota?.list.groups ?? [];
   const [showKeys, setShowKeys] = useState(false);
+  const [legacy, setLegacy] = useState(hasLegacyAiKeys);
+  const [vault] = useState(() => typeof window === 'undefined' ? undefined : window.optionflowKeyVault);
+  const [saved, setSaved] = useState(() => vault?.status());
+  const [keyNotice, setKeyNotice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const changeKeys = (value: AiKeys) => {
+    setKeyNotice('');
+    onKeysChange(value);
+  };
+  const storeKeys = async (value: AiKeys) => {
+    if (!vault || saving) return;
+    setSaving(true);
+    try {
+      const result = await vault.save(value);
+      if (!result) { setKeyNotice('未變更本機儲存的金鑰。若未取消，請檢查金鑰格式和系統金鑰庫。'); return; }
+      setSaved(result);
+      onKeysChange(result);
+      setShowKeys(false);
+      setKeyNotice(Object.values(result).some(Boolean) ? '已加密儲存。' : '已刪除本機加密金鑰。');
+    } catch { setKeyNotice('無法儲存，請保留原始金鑰。'); }
+    finally { setSaving(false); }
+  };
+  const legacyControls = legacy === null ? <div className="ai-settings-key-actions">
+    <small>瀏覽器封鎖本機儲存，暫時無法確認或刪除舊版明文金鑰。開放本站的儲存權限後可重試。</small>
+    <button type="button" onClick={() => setLegacy(hasLegacyAiKeys())}>重新檢查舊副本</button>
+  </div> : legacy && <div className="ai-settings-key-actions">
+    <small>這台裝置仍有舊版明文金鑰，系統不會自動使用。請先備份到密碼管理器，再刪除舊副本。</small>
+    {enabled && <button type="button" disabled={saving} onClick={() => {
+      const recovered = loadLegacyAiKeys();
+      if (!Object.values(recovered).some(Boolean)) { setKeyNotice('無法讀取舊金鑰，原始副本已保留。'); return; }
+      if (!window.confirm('將舊版金鑰載入目前頁面，取代欄位並自動檢查有效性？原始副本會保留。')) return;
+      setShowKeys(false);
+      changeKeys(recovered);
+    }}>載入舊金鑰</button>}
+    <button type="button" disabled={saving} onClick={() => {
+      if (!window.confirm('確定已備份所有舊金鑰？刪除後無法復原。此操作只刪除舊版明文副本。')) return;
+      if (forgetLegacyAiKeys()) { setLegacy(false); setKeyNotice('已刪除舊版明文副本。'); }
+      else setKeyNotice('無法刪除舊副本，請檢查瀏覽器儲存權限。');
+    }}>刪除明文副本</button>
+  </div>;
   const [draft, setDraft] = useState<string | null>(null);
   const detection = useSyncExternalStore(watchModelDetection, loadModelDetection, () => null);
   const [detect, setDetect] = useState<Detect>({ state: 'idle' });
@@ -80,7 +120,7 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
   };
   const questionText = draft ?? questions.join('\n');
   const serverKey = (provider: AiProvider) => status?.state === 'ok' && status.providers[provider];
-  const keyState = (provider: AiProvider) => keys[provider].trim() ? '使用瀏覽器金鑰' : serverKey(provider) ? '使用伺服器金鑰' : '未設定';
+  const keyState = (provider: AiProvider) => keys[provider] === encryptedKey ? '使用本機加密金鑰' : keys[provider].trim() ? '使用本次輸入的金鑰' : serverKey(provider) ? '使用伺服器金鑰' : '未設定';
   const statusLine = status === null ? '確認 AI 狀態中…'
     : status.state === 'error' ? status.message
     : `${status.mode === 'access' ? '已通過 Cloudflare Access（可使用伺服器金鑰）。' : status.note ?? '自備金鑰模式。'}ChatGPT：${keyState('openai')}；Claude：${keyState('anthropic')}${status.sec ? '' : '；SEC_CONTACT 尚未設定，財報解讀停用'}。`;
@@ -93,7 +133,7 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
     const refresh = recheck > 0;
     const timer = window.setTimeout(() => {
       setDetect({ state: 'checking' });
-      fetch(`/api/ai/models${refresh ? '?refresh=1' : ''}`, { cache: 'no-store', headers: aiKeyHeaders(keys), signal: controller.signal })
+      fetch(`/api/ai/models${refresh ? '?refresh=1' : ''}`, { cache: 'no-store', redirect: 'error', headers: aiKeyHeaders(keys), signal: controller.signal })
         .then(async (response) => {
           const payload = await response.json() as ModelDetection & { error?: string };
           if (!response.ok || !payload.openai) throw new Error(payload.error ?? `伺服器回應 ${response.status}`);
@@ -137,9 +177,11 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
       <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chip" /></span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">已關閉</span></div>
       <p>AI 功能已關閉：不顯示財報解讀、AI 查財報日、AI 記錄交易與 AI 助理，也不會送出任何 AI 請求。其他功能照常。</p>
       <div className="settings-feature-actions">
-        <span>開啟後可用 Claude 或 ChatGPT；金鑰只存在這個瀏覽器。</span>
+        <span>開啟後可用 Claude 或 ChatGPT。自備金鑰預設只在目前頁面使用。</span>
         <button type="button" className="settings-toggle" role="switch" aria-checked={false} onClick={() => onEnabledChange(true)}><i /><b>關閉</b></button>
       </div>
+      {legacyControls}
+      {keyNotice && <p role="status">{keyNotice}</p>}
     </section>;
   }
 
@@ -150,6 +192,10 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
   };
 
   const ready = status?.state === 'ok' && (Boolean(keys.openai || keys.anthropic) || status.providers.openai || status.providers.anthropic);
+  const keyInput = (name: keyof AiKeys, placeholder: string) => <input type={showKeys ? 'text' : 'password'}
+    value={keys[name] === encryptedKey ? '' : keys[name]} spellCheck={false} autoComplete="off" disabled={saving}
+    placeholder={keys[name] === encryptedKey ? '已加密儲存，輸入新金鑰即可替換' : placeholder}
+    onChange={(event) => changeKeys({ ...keys, [name]: event.target.value.trim() })} />;
   return <section className="settings-feature-card ai-settings-card is-enabled">
     <div className="settings-feature-heading"><span className="settings-feature-icon" aria-hidden="true"><Icon name="chip" /></span><div><p>AI assistant</p><h3>AI 設定</h3></div><span className="settings-feature-status">{ready ? status.mode === 'byok' ? '自備金鑰' : '可使用' : '待設定金鑰'}</span></div>
     <p>用於查財報日、產生財報解讀和追問，在「匯入」用一句話或截圖記錄交易，以及 AI 助理。每次使用都會花費你的 API 額度；結果僅供參考，不是投資建議。</p>
@@ -166,13 +212,13 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
 
     <div className="ai-settings-grid">
       <label><span>OpenAI 金鑰 <KeyBadge check={detection?.openai} checking={checking} /></span>
-        <input type={showKeys ? 'text' : 'password'} value={keys.openai} spellCheck={false} autoComplete="off" placeholder={status?.state === 'ok' && status.mode === 'byok' ? 'sk-…' : 'sk-…（留空則用伺服器金鑰）'} onChange={(event) => onKeysChange({ ...keys, openai: event.target.value.trim() })} />
+        {keyInput('openai', status?.state === 'ok' && status.mode === 'byok' ? 'sk-…' : 'sk-…（留空則用伺服器金鑰）')}
       </label>
       <label><span>Claude 金鑰 <KeyBadge check={detection?.anthropic} checking={checking} /></span>
-        <input type={showKeys ? 'text' : 'password'} value={keys.anthropic} spellCheck={false} autoComplete="off" placeholder={status?.state === 'ok' && status.mode === 'byok' ? 'sk-ant-…' : 'sk-ant-…（留空則用伺服器金鑰）'} onChange={(event) => onKeysChange({ ...keys, anthropic: event.target.value.trim() })} />
+        {keyInput('anthropic', status?.state === 'ok' && status.mode === 'byok' ? 'sk-ant-…' : 'sk-ant-…（留空則用伺服器金鑰）')}
       </label>
-      <label className="ai-settings-wide"><span>OpenAI 管理金鑰（選填，只用來讀今日用量、檢查免費額度） <KeyBadge check={detection?.openaiAdmin} checking={checking} /></span>
-        <input type={showKeys ? 'text' : 'password'} value={keys.openaiAdmin} spellCheck={false} autoComplete="off" placeholder={status?.state === 'ok' && status.mode === 'access' ? 'sk-admin-…（留空則用伺服器的 OPENAI_ADMIN_KEY）' : 'sk-admin-…'} onChange={(event) => onKeysChange({ ...keys, openaiAdmin: event.target.value.trim() })} />
+      <label className="ai-settings-wide"><span>OpenAI 管理金鑰（選填，用於用量、免費額度和費用查詢） <KeyBadge check={detection?.openaiAdmin} checking={checking} /></span>
+        {keyInput('openaiAdmin', status?.state === 'ok' && status.mode === 'access' ? 'sk-admin-…（留空則用伺服器的 OPENAI_ADMIN_KEY）' : 'sk-admin-…')}
       </label>
     </div>
     <div className="ai-settings-key-actions">
@@ -238,13 +284,20 @@ export default function AiSettingsCard({ enabled, onEnabledChange, status, keys,
       <p className="free-quota-line"><b>對話用</b>　{freeQuotaLine(quota)}</p>
       <p className="free-quota-line"><b>自動找資料用</b>　{freeQuotaLine(lookupQuota(quota))}</p>
       {enforced && <FreeQuotaTable quota={quota} />}
-      {enforced && <SpendTotals quota={quota} refresh={quota} />}
+      {enforced && <SpendTotals quota={quota} refresh={quota} adminKey={keys.openaiAdmin} />}
     </>}
     <div className="ai-settings-key-actions">
-      <small>金鑰只存在這個瀏覽器，使用時經 HTTPS 送到本站伺服器轉呼叫，伺服器不保存。任何能在此網頁執行的程式都讀得到它；共用電腦請勿保存。</small>
+      <small>{vault ? saved ? '輸入的金鑰只用於本次。選擇加密儲存後，重開桌面版可繼續使用，無法顯示原文。' : '系統金鑰庫無法使用。輸入的金鑰只用於本次，既有檔案不會被覆寫。' : '自備金鑰只保留在目前頁面的記憶體，重新整理即清除。使用時經本站伺服器轉送。請勿在共用裝置輸入。'}</small>
       <button type="button" onClick={() => setShowKeys((current) => !current)}>{showKeys ? '隱藏金鑰' : '顯示金鑰'}</button>
-      <button type="button" disabled={!keys.openai && !keys.anthropic && !keys.openaiAdmin} onClick={() => { onKeysChange(emptyAiKeys); saveModelDetection(null); }}>清除金鑰</button>
+      <button type="button" disabled={saving || !Object.values(keys).some(Boolean)} onClick={() => { changeKeys(emptyAiKeys); saveModelDetection(null); }}>清空本次輸入</button>
     </div>
+    {saved && <div className="ai-settings-key-actions">
+      <small>儲存會替換整組金鑰。只有按下「刪除加密金鑰」才會清除整組本機副本。</small>
+      <button type="button" disabled={saving || !Object.values(keys).some(Boolean)} onClick={() => void storeKeys(keys)}>加密儲存</button>
+      <button type="button" disabled={saving || !Object.values(saved).some(Boolean)} onClick={() => void storeKeys(emptyAiKeys)}>刪除加密金鑰</button>
+    </div>}
+    {legacyControls}
+    {keyNotice && <p role="status">{keyNotice}</p>}
 
     <label className="ai-settings-questions"><span>財報解讀問題清單（每行一題，最多 {maxQuestions} 題）</span>
       <textarea rows={6} value={questionText} onChange={(event) => setDraft(event.target.value)} onBlur={commitQuestions} />

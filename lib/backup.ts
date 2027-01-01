@@ -23,6 +23,7 @@ export const backupTableNames = Object.keys(backupTables) as BackupTable[];
 const laterTables: ReadonlySet<BackupTable> = new Set(['daily_digest']);
 export type BackupRow = Record<string, string | number | null>;
 export type BackupTables = Record<BackupTable, BackupRow[]>;
+export type DatabaseBackup = { kind: 'daily' | 'recovery'; createdAt: string; trades: number; cashFlows: number };
 
 /** Largest number of rows restored in one go (all tables together). */
 export const maxBackupRows = 200_000;
@@ -115,21 +116,25 @@ export function chunkRows(rows: BackupRow[], maxBytes = 900_000): BackupRow[][] 
 }
 
 /** Checks the tables of a backup: every table present, each row an object of plain values. */
-export function validBackupTables(value: unknown): BackupTables {
+export function validBackupTables(value: unknown, strict = false): BackupTables {
   if (!value || typeof value !== 'object') throw new Error('備份檔缺少資料表。');
   const source = value as Record<string, unknown>;
+  // A server snapshot always uses the current schema. Only legacy ZIPs may omit tables or columns.
+  if (strict && Object.keys(source).length !== backupTableNames.length) throw new Error('資料表數量不符。');
   const tables = {} as BackupTables;
   let total = 0;
   for (const name of backupTableNames) {
-    const rows = source[name] === undefined && laterTables.has(name) ? [] : source[name];
+    const rows = !strict && source[name] === undefined && laterTables.has(name) ? [] : source[name];
     if (!Array.isArray(rows)) throw new Error(`備份檔缺少資料表「${name}」。`);
     total += rows.length;
     if (total > maxBackupRows) throw new Error('備份裡的資料超過可還原的上限。');
     tables[name] = rows.map((row) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(`資料表「${name}」裡有格式不正確的資料。`);
       const clean: BackupRow = {};
+      if (strict && Object.keys(row).length !== backupTables[name].length) throw new Error('備份欄位數量不符。');
       for (const column of backupTables[name]) {
         const cell = (row as Record<string, unknown>)[column];
+        if (strict && (cell === undefined || typeof cell === 'boolean' || (column === backupTables[name][0] && cell === null))) throw new Error('備份欄位不完整。');
         if (cell === undefined || cell === null) clean[column] = null;
         else if (typeof cell === 'string' || (typeof cell === 'number' && Number.isFinite(cell))) clean[column] = cell;
         else if (typeof cell === 'boolean') clean[column] = cell ? 1 : 0;

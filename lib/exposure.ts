@@ -106,7 +106,8 @@ export function exposureGroups(positions: ExposurePosition[], options: { mode: G
   const total = list.reduce((sum, group) => sum + Math.max(0, group.value), 0);
   list.forEach((group) => { group.share = total > 0 ? Math.max(0, group.value) / total : 0; });
   // Risk groups by size first; cash-like last so the bar ends with the hatched block.
-  list.sort((a, b) => Number(a.cashLike) - Number(b.cashLike) || b.value - a.value || a.name.localeCompare(b.name));
+  // Tied groups must rank identically in the browser and the scheduled digest.
+  list.sort((a, b) => Number(a.cashLike) - Number(b.cashLike) || b.value - a.value || a.name.localeCompare(b.name, 'en'));
   return { groups: list, total };
 }
 

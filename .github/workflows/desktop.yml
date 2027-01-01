@@ -36,10 +36,10 @@ jobs:
         run: npx -y pnpm@10 install --frozen-lockfile
       - name: Test application, access policies and backup recovery
         run: npm test
-      - name: Check production dependencies for critical advisories
+      - name: Check production dependencies for high or critical advisories
         run: |
-          npx -y pnpm@10 audit --prod --audit-level critical
-          npm --prefix desktop audit --omit=dev --audit-level=critical
+          npx -y pnpm@10 audit --prod --audit-level high
+          npm --prefix desktop audit --omit=dev --audit-level=high
       - name: Build
         run: npm run build
       - uses: actions/upload-artifact@v4

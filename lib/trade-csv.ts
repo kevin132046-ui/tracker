@@ -466,20 +466,41 @@ export function mapImportRows(table: CsvTable, mapping: ReadonlyArray<ImportFiel
   }
 
   // Stored trades, each answering at most one result: ten identical one-lot rows meet ten stored trades.
-  const exactPool = new Map<string, CsvTrade[]>();
-  const loosePool = new Map<string, CsvTrade[]>();
+  type Pool = Map<string, CsvTrade[]>;
+  const exactPool: Pool = new Map();
+  const loosePool: Pool = new Map();
+  const add = (pool: Pool, key: string, trade: CsvTrade) => {
+    const bucket = pool.get(key);
+    if (bucket) bucket.push(trade);
+    else pool.set(key, [trade]);
+  };
   for (const trade of options.existing) {
     if (trade.derived) continue;
-    exactPool.set(tradeDuplicateKey(trade), [...(exactPool.get(tradeDuplicateKey(trade)) ?? []), trade]);
-    loosePool.set(looseKey(trade), [...(loosePool.get(looseKey(trade)) ?? []), trade]);
+    add(exactPool, tradeDuplicateKey(trade), trade);
+    if (compare) add(loosePool, looseKey(trade), trade);
+  }
+  // Lowest id wins ties. Read from the end so an exact match can stop the
+  // search and used rows can be popped without shifting a large bucket.
+  for (const pool of [exactPool, loosePool]) for (const bucket of pool.values()) {
+    if (bucket.length > 1) bucket.sort((a, b) => b.id - a.id);
   }
   const used = new Set<number>();
-  const take = (pool: Map<string, CsvTrade[]>, keys: readonly string[], target: CsvTrade) => {
+  const take = (pool: Pool, keys: readonly string[], target: CsvTrade) => {
     for (const key of new Set(keys)) {
-      const candidates = (pool.get(key) ?? []).filter((trade) => !used.has(trade.id));
-      if (!candidates.length) continue;
-      const score = (trade: CsvTrade) => meaningfulDiffs(trade, target).length;
-      const best = candidates.reduce((a, b) => score(b) < score(a) || (score(b) === score(a) && b.id < a.id) ? b : a);
+      const candidates = pool.get(key);
+      if (!candidates) continue;
+      while (candidates.length && used.has(candidates[candidates.length - 1].id)) candidates.pop();
+      let best: CsvTrade | undefined;
+      let minDiffs = Infinity;
+      for (let i = candidates.length - 1; i >= 0; i -= 1) {
+        const candidate = candidates[i];
+        if (used.has(candidate.id)) continue;
+        if (!best && i === 0) { best = candidate; break; }
+        const score = meaningfulDiffs(candidate, target).length;
+        if (score < minDiffs) { best = candidate; minDiffs = score; }
+        if (score === 0) break;
+      }
+      if (!best) continue;
       used.add(best.id);
       return best;
     }

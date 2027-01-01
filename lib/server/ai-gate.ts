@@ -31,7 +31,7 @@ export async function aiGate(request: Request): Promise<AiGate> {
 export function providerKey(request: Request, gate: AiGate, provider: AiProvider): string | null | 'invalid' {
   const typed = headerKey(request, keyHeader[provider]);
   if (typed) return apiKeyPattern.test(typed) ? typed : 'invalid';
-  if (gate.mode !== 'access') return null;
+  if (gate.mode !== 'access' || env.OPTIONFLOW_PREVIEW === '1') return null;
   return (provider === 'anthropic' ? env.ANTHROPIC_API_KEY : env.OPENAI_API_KEY) ?? null;
 }
 
@@ -39,13 +39,13 @@ export function providerKey(request: Request, gate: AiGate, provider: AiProvider
 export function openAiUsageScope(request: Request, gate: AiGate) {
   const typed = headerKey(request, 'X-OpenAI-Admin-Key');
   if (typed) return usageScope(apiKeyPattern.test(typed) ? typed : null);
-  return usageScope(gate.mode === 'access' ? env.OPENAI_ADMIN_KEY : null);
+  return usageScope(gate.mode === 'access' && env.OPTIONFLOW_PREVIEW !== '1' ? env.OPENAI_ADMIN_KEY : null);
 }
 
 /** Server keys usable by this request (for the settings status line). */
 export const serverKeys = (gate: AiGate) => ({
-  anthropic: gate.mode === 'access' && Boolean(env.ANTHROPIC_API_KEY),
-  openai: gate.mode === 'access' && Boolean(env.OPENAI_API_KEY),
+  anthropic: gate.mode === 'access' && env.OPTIONFLOW_PREVIEW !== '1' && Boolean(env.ANTHROPIC_API_KEY),
+  openai: gate.mode === 'access' && env.OPTIONFLOW_PREVIEW !== '1' && Boolean(env.OPENAI_API_KEY),
 });
 
 // A simple per-IP window for byok requests (per Worker isolate; enough to stop casual abuse).

@@ -30,6 +30,27 @@ export const yahooPayKey = (ticker: string) => `dividend:yahoo:${ticker}`;
 export const massiveKey = (ticker: string) => `dividend:massive:${ticker}`;
 /** Massive's free plan allows five calls a minute: one request asks it about this many tickers at most (the rest wait for the next request; what was found stays in D1). */
 export const maxMassiveLookups = 4;
+
+// Reserve both chart hosts before starting a cache miss. Leave room for at least eight
+// pay-date calls plus Massive, and use at most 40 external calls per Worker invocation.
+export function dividendRequestBatch(cursor: number) {
+  let remaining = 40 - maxMassiveLookups;
+  let nextCursor: number | null = null;
+  return {
+    reserveHistory(index: number) {
+      if (index < cursor) return false;
+      if (remaining < yahooHosts.length + 8) {
+        nextCursor ??= index;
+        return false;
+      }
+      remaining -= yahooHosts.length;
+      return true;
+    },
+    get nextCursor() { return nextCursor; },
+    get payLookups() { return Math.min(24, remaining); },
+  };
+}
+
 /** The ticker a cache key belongs to ("dividend:nasdaq:KO" → "KO"). */
 export const tickerOfKey = (key: string) => key.split(':').slice(2).join(':');
 
@@ -56,12 +77,15 @@ export async function fetchHistory(ticker: string, from: string, endDate: string
     try {
       const response = await fetch(`https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?period1=${period1}&period2=${period2}&interval=1d&events=div`, {
         headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 OptionFlow/1.0' },
+        redirect: 'error',
         cache: 'no-store',
         signal: controller.signal,
       });
       if (!response.ok) continue;
       const payload = await response.json() as YahooChart;
-      const events = Object.values(payload.chart?.result?.[0]?.events?.dividends ?? {}).flatMap((item) => {
+      const chart = payload.chart?.result?.[0];
+      if (!chart) continue;
+      const events = Object.values(chart.events?.dividends ?? {}).flatMap((item) => {
         const amount = Number(item.amount);
         const timestamp = Number(item.date);
         if (!(amount > 0) || !(timestamp > 0)) return [];
@@ -82,9 +106,12 @@ export async function fetchHistory(ticker: string, from: string, endDate: string
  * on 1 January so the cache holds a year, not the day a position was opened; dividends before the
  * position are dropped later (no shares entitled).
  */
-export async function dividendHistory(ticker: string, startDate: string, endDate: string, cache: MarketCache): Promise<DividendPayout[]> {
+export async function dividendHistory(ticker: string, startDate: string, endDate: string, cache: MarketCache, reserve: () => boolean = () => true): Promise<DividendPayout[]> {
   const from = `${startDate.slice(0, 4)}-01-01`;
-  const history = await cache.load<DividendHistory>(historyKey(ticker), () => fetchHistory(ticker, from, endDate), {
+  const history = await cache.load<DividendHistory>(historyKey(ticker), async () => {
+    if (!reserve()) return skipLookup;
+    return fetchHistory(ticker, from, endDate);
+  }, {
     freshMs: historyFreshMs,
     retryMs,
     usable: (value) => isHistory(value) && value.from <= from,
@@ -103,6 +130,7 @@ export async function fetchNasdaqPayDates(ticker: string): Promise<KnownPayDate[
   try {
     const response = await fetch(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker.replace('-', '.'))}/dividends?assetclass=stocks`, {
       headers: { Accept: 'application/json', 'User-Agent': 'OptionFlow/1.0' },
+      redirect: 'error',
       cache: 'no-store',
       signal: controller.signal,
     });
@@ -134,7 +162,7 @@ export function nasdaqPayDates(ticker: string, latestExDate: string, budget: Req
 }
 
 /** The server's Massive API key (Cloudflare secret MASSIVE_API_KEY), or '' without one (the desktop app, local runs). */
-export const massiveApiKey = () => String(env.MASSIVE_API_KEY ?? '').trim();
+export const massiveApiKey = () => env.OPTIONFLOW_PREVIEW === '1' ? '' : String(env.MASSIVE_API_KEY ?? '').trim();
 
 /**
  * Massive's dividends of a US `ticker` (ex-date and pay date), newest first, straight from the source (no
@@ -148,6 +176,7 @@ export async function fetchMassivePayDates(ticker: string, apiKey: string): Prom
   try {
     const response = await fetch(`https://api.massive.com/stocks/v1/dividends?${params}`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}`, 'User-Agent': 'OptionFlow/1.0' },
+      redirect: 'error',
       cache: 'no-store',
       signal: controller.signal,
     });

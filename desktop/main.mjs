@@ -1,5 +1,5 @@
 // OptionFlow desktop: one window onto the site, served from this computer (server.mjs).
-import { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { roundCorners, squareWindows } from './round.mjs';
 import { defaultPort, keyHeader, seedDefaultBackground, startServer } from './server.mjs';
 import { tileBounds } from './tiles.mjs';
+import { createKeyVault } from './key-vault.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mac = process.platform === 'darwin';
@@ -160,10 +161,25 @@ const commands = {
   about,
 };
 
-function listenToPage(origin) {
+function listenToPage(origin, vault) {
+  const trusted = (event) => window && event.sender === window.webContents &&
+    event.senderFrame === window.webContents.mainFrame && event.senderFrame?.origin === origin;
+  ipcMain.on('desktop:keys-status', (event) => {
+    event.returnValue = trusted(event) ? vault.status() : null;
+  });
+  ipcMain.handle('desktop:keys-save', (event, keys) => {
+    if (!trusted(event)) return false;
+    const deleting = !keys?.openai && !keys?.anthropic && !keys?.openaiAdmin;
+    if (dialog.showMessageBoxSync(window, {
+      type: 'question', buttons: ['取消', deleting ? '刪除' : '儲存'], cancelId: 0, defaultId: 0,
+      message: deleting ? '確定刪除本機加密保存的所有 AI 金鑰？' : '將目前的 AI 金鑰加密儲存到這台電腦？',
+      detail: '這會取代原本儲存的整組金鑰，請先確認已備份。舊版的明文副本需另外刪除。',
+    }) !== 1) return false;
+    return vault.save(keys);
+  });
   ipcMain.on('desktop:run', (event, command) => {
     // Only the app's own page, in its own window.
-    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame?.origin !== origin) return;
+    if (!trusted(event)) return;
     if (typeof command !== 'string') return;
     if (command.startsWith('tile:')) tile(command.slice(5));
     else if (Object.hasOwn(commands, command)) void commands[command]();
@@ -200,10 +216,16 @@ function keepLinksOutside(contents, origin) {
   }
 }
 
-function lockDownSession(origin, key) {
+function lockDownSession(origin, key, vault) {
   // The local server answers only requests with this launch's key (server.mjs); only this window has it.
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
-    if (details.url.startsWith(`${origin}/`)) details.requestHeaders[keyHeader] = key;
+    const local = details.url.startsWith(`${origin}/`) && window && details.webContentsId === window.webContents.id;
+    if (local) details.requestHeaders[keyHeader] = key;
+    else for (const name of Object.keys(details.requestHeaders)) {
+      if (name.toLowerCase() === keyHeader.toLowerCase()) delete details.requestHeaders[name];
+    }
+    const trusted = local && (details.initiatorOrigin ?? details.frame?.origin) === origin;
+    vault.applyHeaders(details.requestHeaders, trusted ? new URL(details.url).pathname : null);
     callback({ requestHeaders: details.requestHeaders });
   });
   const allowed = new Set(['clipboard-sanitized-write', 'fullscreen']);
@@ -264,8 +286,9 @@ async function start() {
       fs.appendFileSync(path.join(logDir, 'server.log'), `${new Date().toISOString()} default background: ${error}\n`);
     }
   }
-  lockDownSession(server.url, server.key);
-  listenToPage(server.url);
+  const vault = createKeyVault(safeStorage, path.join(app.getPath('userData'), 'ai-keys.bin'));
+  lockDownSession(server.url, server.key, vault);
+  listenToPage(server.url, vault);
   buildMenu();
   const win = createWindow(server.url);
   if (smokeTest) await runSmokeTest(win);
@@ -293,6 +316,10 @@ async function runSmokeTest(win) {
       const trades = await fetch('/api/trades').then((r) => r.json());
       const background = await fetch('/api/background').then((r) => r.json());
       const root = document.documentElement;
+      const vault = window.optionflowKeyVault;
+      if (typeof vault?.save !== 'function' || typeof vault?.status !== 'function') throw new Error('Missing key vault bridge');
+      const stored = vault.status();
+      if (stored !== null && Object.values(stored).some(Boolean)) throw new Error('Smoke profile contains keys');
       return { title: document.title, trades: Array.isArray(trades.trades) ? trades.trades.length : -1, background: background.exists === true, desktop: root.dataset.desktop === '1', round: root.hasAttribute('data-desk-round') };
     })()`);
     console.log(`SMOKE ${JSON.stringify(result)}`);

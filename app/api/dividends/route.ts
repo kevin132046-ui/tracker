@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import type { CreditOn, KnownPayDate, PaySource } from '@/lib/dividend-pay-dates';
 import { entitledOnExDate, resolvePayDate } from '@/lib/dividend-pay-dates';
 import { addDaysToKey, parseDateKey, zonedDate, zonedDateKey } from '@/lib/market-calendar';
-import { dividendHistory, massiveApiKey, massivePayDates, maxMassiveLookups, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
+import { dividendHistory, dividendRequestBatch, massiveApiKey, massivePayDates, maxMassiveLookups, nasdaqPayDates, tickerOfKey, yahooNextPayDate } from '@/lib/server/dividend-pay-sources';
 import { MarketCache } from '@/lib/server/market-cache';
 import type { RequestBudget } from '@/lib/server/yahoo-summary';
 import { guarded } from '@/lib/server/data-gate';
@@ -46,7 +46,6 @@ const existingUsdCashRemovalKey = 'dividend_cash_remove_existing_usd_v1';
 const payDatesKey = 'dividend_pay_dates_v1';
 // Pay-date lookups only matter while a dividend may still be unpaid.
 const payLookupDays = 120;
-const maxPayLookups = 24;
 const defaultSettings: DividendSettings = { enabled: true, usTaxRate: 30, jpTaxRate: 15.315, creditOn: 'pay' };
 const responseHeaders = { 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' };
 
@@ -174,15 +173,25 @@ async function handleGET(request: Request) {
       grouped.set(ticker, [...(grouped.get(ticker) ?? []), trade]);
     });
     const endDate = new Date().toISOString().slice(0, 10);
-    const settled = await Promise.allSettled([...grouped.entries()].map(async ([ticker, lots]) => {
+    const cursor = Number(new URL(request.url).searchParams.get('cursor'));
+    const batch = dividendRequestBatch(Number.isSafeInteger(cursor) && cursor > 0 && cursor < grouped.size ? cursor : 0);
+    const settled = await Promise.allSettled([...grouped.entries()].map(async ([ticker, lots], index) => {
       const startDate = lots.reduce((earliest, lot) => lot.openDate < earliest ? lot.openDate : earliest, lots[0].openDate);
-      return { ticker, lots, dividends: await dividendHistory(ticker, startDate, endDate, cache) };
+      return { ticker, lots, dividends: await dividendHistory(ticker, startDate, endDate, cache, () => batch.reserveHistory(index)) };
     }));
     const historyAt = Date.now();
+    // A continuation re-reads the whole portfolio from D1. Never publish intermediate
+    // cash totals, run the one-time adjustment or spend Massive calls on an unfinished pass.
+    if (batch.nextCursor !== null) {
+      await cache.save();
+      return NextResponse.json({ incomplete: true, nextCursor: batch.nextCursor }, {
+        status: 202, headers: { ...responseHeaders, 'Cache-Control': 'private, no-store' },
+      });
+    }
 
     // Pay dates for tickers with a dividend recent enough to be unpaid; older ones are paid by now.
     const recentFrom = addDaysToKey(endDate, -payLookupDays);
-    const budget: RequestBudget = { remaining: maxPayLookups };
+    const budget: RequestBudget = { remaining: batch.payLookups };
     // Massive (every US listing, over a documented API) is asked first, with its own, smaller budget: its
     // free plan allows five calls a minute. A ticker it doesn't answer this time goes on to Nasdaq (whose
     // stored dates still count) and Yahoo. Without the MASSIVE_API_KEY secret it is skipped.
@@ -240,15 +249,16 @@ async function handleGET(request: Request) {
       });
     });
 
-    adjustments = await removeExistingUsdCashOnce(calculatedEvents, adjustments, failedTickers);
+    const incomplete = failedTickers.length > 0;
+    if (!incomplete) adjustments = await removeExistingUsdCashOnce(calculatedEvents, adjustments, failedTickers);
     const events = calculatedEvents.filter((event) => !adjustments[event.eventKey]?.excluded && event.net > 0);
     const total = (list: DividendEvent[], currency: 'USD' | 'JPY') => list.filter((event) => event.currency === currency).reduce((sum, event) => ({ gross: sum.gross + event.gross, tax: sum.tax + event.tax, adjustment: sum.adjustment + event.adjustment, net: sum.net + event.net, count: sum.count + 1 }), emptyCash());
     const credited = events.filter((event) => event.credited);
     const waiting = events.filter((event) => !event.credited);
     const cash = { USD: total(credited, 'USD'), JPY: total(credited, 'JPY') };
     const pending = { USD: total(waiting, 'USD'), JPY: total(waiting, 'JPY') };
-    return NextResponse.json({ settings, cash, pending, events, adjustmentCount: Object.keys(adjustments).length, failedTickers, updatedAt: new Date().toISOString(), source: settings.creditOn === 'ex' ? 'Yahoo Finance dividend events; credited on the ex-dividend date' : 'Yahoo Finance dividend events; credited on the pay date (Massive / Nasdaq / Yahoo / manual / estimated)' }, {
-      headers: { ...responseHeaders, 'Server-Timing': serverTiming([['db', readAt - started], ['history', historyAt - readAt], ['paydates', payDatesAt - historyAt], ['save', savedAt - payDatesAt], ['total', Date.now() - started]], cache.stats) },
+    return NextResponse.json({ settings, cash, pending, events, adjustmentCount: Object.keys(adjustments).length, incomplete, failedTickers, updatedAt: new Date().toISOString(), source: settings.creditOn === 'ex' ? 'Yahoo Finance dividend events; credited on the ex-dividend date' : 'Yahoo Finance dividend events; credited on the pay date (Massive / Nasdaq / Yahoo / manual / estimated)' }, {
+      headers: { ...responseHeaders, 'Cache-Control': incomplete ? 'private, no-store' : responseHeaders['Cache-Control'], 'Server-Timing': serverTiming([['db', readAt - started], ['history', historyAt - readAt], ['paydates', payDatesAt - historyAt], ['save', savedAt - payDatesAt], ['total', Date.now() - started]], cache.stats) },
     });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : '股息現金目前無法計算' }, { status: 502, headers: responseHeaders });

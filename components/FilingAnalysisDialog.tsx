@@ -90,6 +90,7 @@ export default function FilingAnalysisDialog({ symbol, company, status, keys, de
   const call = async (task: 'earnings-analysis' | 'filing-question', extra: Record<string, unknown>) => {
     const response = await fetch('/api/ai', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json', ...aiKeyHeaders(keys) },
       body: JSON.stringify({ task, symbol, provider, accession: filing!.accession, model: requestModel(provider, openAiModel, claudeModel), usageTier, ...extra }),
     }).finally(onUsed);

@@ -76,6 +76,7 @@ export async function askDcfAssumptions(symbol: string, ai: AiEntryContext, prov
   try {
     const response = await fetch('/api/ai', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json', ...aiKeyHeaders(ai.keys) },
       body: JSON.stringify({ task: 'dcf-assumptions', symbol, provider, model: model || undefined, usageTier: ai.usageTier, fresh }),
     });

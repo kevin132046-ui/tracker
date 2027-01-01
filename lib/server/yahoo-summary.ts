@@ -19,7 +19,7 @@ async function fetchWithTimeout(url: string, init: RequestInit) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), yahooTimeoutMs);
   try {
-    return await fetch(url, { ...init, cache: 'no-store', signal: controller.signal });
+    return await fetch(url, { redirect: 'error', ...init, cache: 'no-store', signal: controller.signal });
   } finally {
     clearTimeout(timeout);
   }

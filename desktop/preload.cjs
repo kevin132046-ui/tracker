@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld('optionflowDesktop', {
   run: (command) => { ipcRenderer.send('desktop:run', String(command)); },
 });
 
+// The renderer sees which slots are populated, never the decrypted values.
+if (process.isMainFrame) contextBridge.exposeInMainWorld('optionflowKeyVault', {
+  status: () => ipcRenderer.sendSync('desktop:keys-status'),
+  save: ({ openai, anthropic, openaiAdmin }) => ipcRenderer.invoke('desktop:keys-save', { openai, anthropic, openaiAdmin }),
+});
+
 // Windows 10 only (round.mjs): the page draws the inner side of the window's round edge (app/desktop.css) and
 // says which colour it has in the current theme, so that the outer side gets the same.
 let told = '';

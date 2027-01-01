@@ -34,7 +34,17 @@ test('the site, its data routes and the bundled background work, and the data su
     assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+$/);
     const page = await server.fetch('/');
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /OptionFlow/);
+    const html = await page.text();
+    assert.match(html, /OptionFlow/);
+    const policy = page.headers.get('content-security-policy') ?? '';
+    const scriptPolicy = policy.split(';').find(part => part.trim().startsWith('script-src ')) ?? '';
+    const nonce = scriptPolicy.match(/'nonce-([^']+)'/)?.[1];
+    assert.ok(nonce, 'the built Worker sets a document nonce');
+    assert.doesNotMatch(scriptPolicy, /unsafe-inline|unsafe-eval/);
+    const inline = [...html.matchAll(/<script\b([^>]*)>/gi)]
+      .map(match => match[1]).filter(attrs => !/\bsrc=|type="application\//i.test(attrs));
+    assert.ok(inline.length >= 2, 'the two initial theme scripts are present');
+    for (const attrs of inline) assert.ok(attrs.includes(`nonce="${nonce}"`), 'all inline scripts including streamed data use the page nonce');
     const logo = await server.fetch('/optionflow-logo.png');
     assert.equal(logo.status, 200, 'static files are served');
     await logo.arrayBuffer(); // An answer left half read keeps the server from stopping for up to a minute.

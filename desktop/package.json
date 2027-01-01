@@ -2,7 +2,7 @@
   "name": "optionflow-desktop",
   "productName": "OptionFlow",
   "desktopName": "optionflow.desktop",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "OptionFlow options and stock tracker as a desktop app: the same site, run on your own computer.",
   "author": "kevin132046-ui",
   "license": "MIT",
@@ -31,7 +31,7 @@
   },
   "overrides": {
     "undici": "7.30.1",
-    "ws": "8.23.1",
+    "ws": "8.23.4",
     "sharp": "0.35.5",
     "semver@7": "^7.8.6"
   },
@@ -45,6 +45,7 @@
     },
     "files": [
       "main.mjs",
+      "key-vault.mjs",
       "corners.mjs",
       "round.mjs",
       "server.mjs",

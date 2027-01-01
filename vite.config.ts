@@ -32,16 +32,19 @@ const r2Buckets = r2
 const localBindingConfig = {
   // vinext's app router plus the daily digest's Cron handler.
   main: './worker/index.ts',
-  triggers: { crons: ['30 21 * * *'] },
+  triggers: { crons: ['30 21 * * *', '15 22 * * *'] },
   compatibility_flags: ['nodejs_compat'],
   d1_databases: d1Databases,
-  r2_buckets: r2Buckets,
-  // Worker Previews (branch preview URLs) inherit nothing from production, so they get the same
-  // database and bucket here: the preview shows the real portfolio, and art uploaded there is the
-  // art production uses. Secrets for Previews are set separately (wrangler preview secret).
+  r2_buckets: [...r2Buckets, { binding: 'DB_SNAPSHOTS', bucket_name: 'optionflow-private-snapshots' }],
+  // No production data, media, backup binding or paid server keys in branch previews.
   previews: {
-    d1_databases: d1Databases,
-    r2_buckets: r2Buckets,
+    vars: { OPTIONFLOW_PREVIEW: '1' },
+    d1_databases: d1 ? [{
+      binding: d1,
+      database_name: 'optionflow-preview-d1',
+      database_id: '094543e2-2f55-4742-9420-09c011bb2b10',
+    }] : [],
+    r2_buckets: r2 ? [{ binding: r2, bucket_name: 'optionflow-preview-r2' }] : [],
   },
 };
 
